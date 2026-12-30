@@ -426,7 +426,7 @@ func _alarm(id:int,level:int)->void:
 	if not rising:return
 	var reason:="Shelter in place" if level==3 else "10 minutes of kits left" if level==2 else "30 minutes of kits left"
 	w._halt(reason)
-	w.report(name(id)+"   ·   "+reason,"Deliver life-support kits   ·   "+("Restart inside Hearth" if level==3 else "Check the supply belt"))
+	w.report(name(id)+"   ·   "+reason,"Restart inside Hearth" if level==3 else watch_instruction(id,level==1))
 
 func _consume(id:int,dt:float)->void:
 	var people:=members(id).size()
@@ -537,6 +537,15 @@ func kit_instruction(stock:Dictionary)->String:
 	if stock.inbound and stock.gap:
 		return "%d kit%s en route to Hearth"%[stock.inbound,"" if stock.inbound==1 else "s"]
 	return ""
+
+func watch_instruction(id:int,early:bool)->String:
+	var stock:=kit_balance(id)
+	var next:=kit_instruction(stock)
+	if next!="":return next
+	if not stock.gap:return "Crew supplied"
+	var parts:="%d kit%s"%[stock.gap,"" if stock.gap==1 else "s"]
+	if early:return "Next watch   ·   Plan "+parts
+	return "Deliver "+parts+" to Hearth"
 
 func restart_shortage(id:int)->String:
 	var missing:=maxi(0,members(id).size()-sealed(id))

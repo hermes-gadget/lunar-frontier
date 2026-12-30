@@ -175,7 +175,7 @@ func _district(w:Node)->Dictionary:
 	if where.length()>22:where="Hearth %03d"%worst
 	if count>1:where+=" +%d"%(count-1)
 	var state:="Kits "+ReturnWalk.duration(ceili(left))
-	var action:="Deliver life-support kits"
+	var action:=""
 	if level==4:
 		state="Shelter"
 		action=d.kit_instruction(d.kit_balance(worst))
@@ -184,6 +184,7 @@ func _district(w:Node)->Dictionary:
 	elif level==3:
 		state="No air"
 		action="Restore water and power"
+	else:action=d.watch_instruction(worst,level==1)
 	return {"mark":"crew","title":where+"  ·  "+state,"action":action,"brief":"H%03d  "%worst+state}
 
 func read(w:Node)->Dictionary:

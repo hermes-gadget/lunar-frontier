@@ -420,12 +420,21 @@ func districts()->void:
 	h.credit=1800.
 	d._alarm(home,1)
 	w.book.open("inventory")
-	verify("Kits 30:00" in await frame(),"First kit threshold reaches the open Pack")
+	var first:=await frame()
+	verify("Kits 30:00" in first and "Plan 1 kit" in first,"The supplied watch gives an early planning reminder in Pack")
+	var held:Dictionary=w.pilot.cargo.duplicate()
+	w.pilot.cargo.life_kit=1
+	verify("Transfer 1 kit at Hearth" in await frame(),"Point to a kit already carried instead of suggesting another")
+	w.pilot.cargo.clear()
+	w.pilot.cargo.merge(held)
+	v.exposure.tick(11.)
+	verify("Kits 30:" not in await frame(),"The advisory leaves the visor after ten seconds")
 	verify(FreightOrder.crew_route(w).is_empty(),"Do not add a freight action for a passing advisory")
 	h.credit=600.
 	d._alarm(home,2)
 	v.exposure.tick(20.)
-	verify("Kits 10:00" in await frame(),"Low supply remains visible")
+	var low:=await frame()
+	verify("Kits 10:00" in low and "Deliver 1 kit" in low,"Low supply remains visible with the count to deliver")
 	var route:=FreightOrder.crew_route(w)
 	verify(route.get("home")==home and route.get("key")=="rack","Freight and visor agree on the low rack")
 	h.air_stop=true
