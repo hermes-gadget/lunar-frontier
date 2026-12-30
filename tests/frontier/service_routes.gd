@@ -59,17 +59,23 @@ func watch_cases()->bool:
 	if not verify(d.console(home) and d.members(home).size()==1 and d.refuge(home),"Occupied local emergency watch"):return false
 	b.open("district",{"id":home})
 	if not show_row("restart"):return false
-	if not verify(b.current().verb=="Relief" and "Missing 1" in b.current().note and b.current().aux=="Kit plan","Empty rack routes to Relief with exact missing amount"):return false
+	if not verify(b.current().verb=="Relief" and b.current().note=="Rack   ·   0 of 1 sealed" and b.current().aux=="Kit plan" and b.current().details.n==1 and b.current().details.route=="relief","Empty rack shows the exact sealed count and required total before Relief"):return false
 	await view("watch-empty")
 	await pad(JOY_BUTTON_A)
 	verify(b.page=="district" and b.tab==2 and d.refuge(home),"Controller opens Relief without attempting restart")
 	if not show_row("relief/"+str(plant)):return false
 	await tap(KEY_ENTER)
 	b.rebuild()
-	verify(d.homes[home].chain==plant and b.current().verb=="Isolate","The chosen Relief circuit can be isolated without restarting")
+	verify(d.homes[home].chain==plant and b.current().verb=="Mark site" and b.current().aux=="Isolate","Relief separates wayfinding from the breaker")
 	await view("watch-relief")
 	await pad(JOY_BUTTON_A)
-	verify(d.homes[home].chain==0 and d.refuge(home),"Isolating Relief leaves the district in refuge")
+	verify(not b.visible and w.pilot.pin.get("site")==plant and d.homes[home].chain==plant and d.refuge(home),"Marking the running cell keeps Relief enabled")
+	b.open("district",{"id":home})
+	if not show_row("restart"):return false
+	await pad(JOY_BUTTON_A)
+	if not verify(b.tab==2 and b.current().id=="relief/"+str(plant) and b.current().aux=="Isolate","Relief returns to the running cell"):return false
+	await pad(JOY_BUTTON_X)
+	verify(d.homes[home].chain==0 and d.refuge(home) and w.pilot.pin.get("site")==plant,"Isolating Relief leaves the district in refuge and keeps the marker")
 	b.close()
 	w.pilot.cargo.life_kit=1
 	b.open("district",{"id":home})
