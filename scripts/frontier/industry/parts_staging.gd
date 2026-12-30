@@ -48,7 +48,7 @@ static func _nearest(origin:Vector3,sites:Array,rule:Dictionary)->Dictionary:
 		if distance<closest or (distance==closest and m.id<id):
 			id=m.id
 			closest=distance
-	return {"id":id,"metres":ceili(sqrt(closest))} if id else {}
+	return {"id":id,"metres":sqrt(closest)} if id else {}
 
 
 static func _choose(w:Node,row:Dictionary,rule:Dictionary,sites:Array,slots:Dictionary,

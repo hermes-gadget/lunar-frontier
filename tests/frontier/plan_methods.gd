@@ -126,6 +126,16 @@ func _away_from_workshop(id:int)->void:
 	for line in b.cap_texts:labels.append(line.s)
 	var text:=" ".join(labels)
 	verify("Nearest machine %03d"%id in text and "within 22 m" in text,"Name the matching machine and the planning radius at 125 percent")
+	var label:String=preload("res://scripts/frontier/geo/sounding.gd").distance(w.actor.position.distance_to(m.pos))
+	verify(label+" away" in text,"Use the visor range for this exact machine")
+	var sheet=preload("res://scripts/frontier/ui/process_sheet.gd")
+	var reading:Dictionary=row.duplicate(true)
+	reading.nearest.metres=22.1
+	verify("Step closer" in sheet.summary(w,reading),"Avoid suggesting a rounded 22 m is inside")
+	reading.nearest.metres=294.26
+	verify("294 m away" in sheet.summary(w,reading),"Round once for nearby sites")
+	reading.nearest.metres=1264.8
+	verify("1.26 km away" in sheet.summary(w,reading),"Use visor kilometres at remote sites")
 	await tap(KEY_X)
 	verify(not b.visible and w.pilot.pin.get("site")==id and w.pilot.pin.pos==m.pos,"Pin only by explicit field control")
 	verify(w.pilot.checklist==stay and w.pilot.cargo==stock and m.jobs==jobs,"Directions cannot assign a job or draw remote supplies")

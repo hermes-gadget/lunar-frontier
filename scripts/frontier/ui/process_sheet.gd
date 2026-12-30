@@ -2,6 +2,8 @@ extends RefCounted
 ## Show the selected process within one shared local inventory. These
 ## numbers are advisory. The player still queues work at each machine.
 const D:=preload("res://scripts/frontier/ui/draft.gd")
+const Sounding:=preload("res://scripts/frontier/geo/sounding.gd")
+const Supply:=preload("res://scripts/frontier/sim/supply.gd")
 
 static func find_item(row:Dictionary)->String:
 	if row.reason in ["stock","pipe"]:return row.item
@@ -22,8 +24,12 @@ static func summary(w:Node,row:Dictionary)->String:
 		"no_maker":
 			var next:Dictionary=row.get("nearest",{})
 			if next:
-				lines.append("Nearest machine %03d   ·   %d m away. Plan within 22 m."%[next.id,next.metres])
-			else:lines.append("No matching machine within 22 m.")
+				# A machine can round to 22 m on the visor while still outside the workshop.
+				var distance:=Sounding.distance(next.metres)
+				if roundi(next.metres)<=Supply.RADIUS:
+					lines.append("Nearest machine %03d   ·   Step closer to get within %s."%[next.id,Sounding.distance(Supply.RADIUS)])
+				else:lines.append("Nearest machine %03d   ·   %s away. Plan within %s."%[next.id,distance,Sounding.distance(Supply.RADIUS)])
+			else:lines.append("No matching machine within %s."%Sounding.distance(Supply.RADIUS))
 		"held":lines.append("Check power, commissioning and any hold on this machine.")
 		"busy":lines.append("Matching machines have work in progress or an active programme.")
 		"slot":lines.append("Another step needs the same machine. Run the steps in sequence.")

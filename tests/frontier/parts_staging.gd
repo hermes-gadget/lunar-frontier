@@ -116,15 +116,16 @@ func limits(d:Dictionary,p:Dictionary)->void:
 	p.pos=Vector3(-23,0,0)
 	var far:Dictionary=proposal({"wire":1}).rows[0]
 	verify(far.reason=="no_maker" and far.site==0 and not far.runs and not far.transfer,"No remote machine slot beyond the 22 m workshop")
-	verify(far.nearest=={"id":3,"metres":23},"Equidistant distant shops choose the lower ID for directions only")
+	verify(far.nearest=={"id":3,"metres":23.},"Equidistant distant shops choose the lower ID for directions only")
 	alt.pos=Vector3(22.1,0,0)
-	verify(proposal({"wire":1}).rows[0].nearest.id==7,"Use exact position before rounding the distance for display")
+	var step:Dictionary=proposal({"wire":1}).rows[0]
+	verify(step.nearest.id==7 and is_equal_approx(step.nearest.metres,22.1),"Use exact position before rounding the distance for display")
 	alt.pos=Vector3(22,0,0)
 	var boundary:Dictionary=proposal({"wire":1}).rows[0]
 	verify(boundary.site==7 and not boundary.has("nearest"),"The 22 m boundary still belongs to the workshop")
 	alt.pos=Vector3(23,0,0)
 	var pits:=[{"kind":"digger","ore":"ice","pos":Vector3.FORWARD*25.,"id":121},{"kind":"digger","ore":"ore","pos":Vector3.FORWARD*31.,"id":122}]
-	verify(Staging._nearest(Vector3.ZERO,pits,{"outputs":{"ore":1}})=={"id":122,"metres":31},"Pass an incompatible mine when looking up a remote extractor")
+	verify(Staging._nearest(Vector3.ZERO,pits,{"outputs":{"ore":1}})=={"id":122,"metres":31.},"Pass an incompatible mine when looking up a remote extractor")
 	verify(Staging._nearest(Vector3.ZERO,pits,{"outputs":{"basalt":1}}).is_empty(),"Never point to an unsuitable seam")
 	p.pos=Vector3(-12,0,0)
 	var other:Dictionary=proposal({"field_wire":1,"titanium":1,"fast_ceramic":1})
