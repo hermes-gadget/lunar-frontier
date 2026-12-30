@@ -229,6 +229,11 @@ func exercise():
 	var guide:Dictionary=w.works.walk_pin(pin,on_ramp)
 	verify(guide.get("hatch",false) and guide.pos==center and guide.name.ends_with("Airlock"),"Pin leads up the tread instead of turning back")
 	verify(w.works.walk_pin(pin,pin.pos)==guide and pin==w.works.site_pin(id),"Handoff at the foot leaves the map pin intact")
+	var plate=preload("res://scripts/frontier/ui/mission_plate.gd")
+	var desk:={"site":p,"id":id,"near":false,"distance":pin.pos.distance_to(p.pos)}
+	verify(plate.climbing(w,desk,pin.pos) and not plate.climbing(w,desk,side) and not plate.climbing(w,desk,far),"Give the uphill cue between the rails, not beside them")
+	desk.near=true
+	verify(not plate.climbing(w,desk,on_ramp) and "Review goods here" in plate.shipment_advice(w,desk),"An in-range desk needs no uphill cue")
 	var sample:={"pos":pin.pos,"id":"iron-07"}
 	verify(w.works.walk_pin(sample,on_ramp)==sample and w.works.walk_pin(pin,on_ramp+Vector3.UP*7.)==pin,"Mineral scans and overflight do not acquire a hatch")
 	w.pilot.pin=pin

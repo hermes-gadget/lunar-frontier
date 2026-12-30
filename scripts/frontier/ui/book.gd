@@ -758,7 +758,10 @@ func review_delivery(site:=0)->void:
 	elif quote.id:
 		w.pilot.pin=w.works.site_pin(quote.id)
 		var target:Dictionary=w.career.handover_target(w,quote.id)
-		tip("Marked "+WorkOrder.Plate.desk_label(target)+" · Review within 13 m")
+		if WorkOrder.Plate.climbing(w,target,w.actor.position):
+			tip("Walk up the ramp · Review within 13 m of Hearth")
+		else:
+			tip("Marked "+WorkOrder.Plate.desk_label(target)+" · Review within 13 m")
 	else:tip("Build Hearth or a depot to deliver")
 
 func populate()->void:

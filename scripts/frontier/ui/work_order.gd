@@ -202,7 +202,7 @@ static func foundations_stock(w:Node)->Dictionary:
 	var ready:bool=q.near and not q.due.is_empty() and q.missing.is_empty()
 	var status:="Ready" if ready else "Partial" if not q.giving.is_empty() else ""
 	var stock:="Shipped" if due==0 else "%d / %d %s"%[local,due,"here" if q.near else "held"]
-	return {"tiles":stock,"done":local==due,"ready":ready,"status":status,"verb":"Mark" if q.id and not q.near else "Review","desk":Plate.desk_label(q),"advice":Plate.shipment_advice(q)}
+	return {"tiles":stock,"done":local==due,"ready":ready,"status":status,"verb":"Mark" if q.id and not q.near else "Review","desk":Plate.desk_label(q),"advice":Plate.shipment_advice(w,q),"ramp":Plate.climbing(w,q,w.actor.position)}
 
 static func populate(b)->void:
 	var w:Node=b.w
@@ -231,7 +231,7 @@ static func populate(b)->void:
 		b.row("links",routes.name,routes.note,"",routes.verb,"","",b.TEXT,{"routed":feed or output,"missing_leg":feed!=output})
 		var stock:=foundations_stock(w)
 		b.row("basalt","Sintered tiles","Suit uses basalt. Press takes basalt or iron.","","Suit recipe","",stock.tiles,b.TEXT,{"done":stock.done})
-		b.row("handover","Foundations shipment",stock.desk,stock.advice,stock.verb,"",stock.status,b.TEXT,{"done":stock.ready})
+		b.row("handover","Foundations shipment",stock.desk,stock.advice,stock.verb,"",stock.status,b.TEXT,{"done":stock.ready,"ramp":stock.ramp})
 		if not fault or not fault.panel:
 			b.row("shift","Shift clock","View sunlight and advance time","","Forecast")
 	else:
@@ -244,7 +244,7 @@ static func populate(b)->void:
 			var target:Dictionary={}
 			if topic=="shipment" or w.career.era==9:
 				target=w.career.handover_target(w)
-				details.desk_advice=Plate.shipment_advice(target)
+				details.desk_advice=Plate.shipment_advice(w,target)
 			if topic=="kestrel":details.brief=Plate.compact_bill(w,w.works.cards.kestrel.cost)
 			b.row("current",w.career.objective(w),note,"","Details","","",b.TEXT,details)
 			if w.port.needs_watch_after_flight():
@@ -257,7 +257,7 @@ static func populate(b)->void:
 				b.row("plan_due","Parts plan",w.goods(due),"","Trace","","",b.TEXT,{"brief":Plate.compact_bill(w,due)})
 				if target.is_empty():target=w.career.handover_target(w)
 				var verb:="Mark" if target.id and not target.near else "Review"
-				b.row("handover","Shipment",Plate.desk_label(target),"",verb,"","",b.TEXT,{"desk_advice":Plate.shipment_advice(target)})
+				b.row("handover","Shipment",Plate.desk_label(target),"",verb,"","",b.TEXT,{"desk_advice":Plate.shipment_advice(w,target)})
 		for key in ["grid","dispatch","research","port"]:
 			if key=="port" and not w.sandbox and w.career.era in [7,8]:continue
 			if w.era()>=int({"grid":1,"dispatch":2,"research":2,"port":7}[key]):
@@ -720,7 +720,8 @@ static func _line(b,r:Rect2)->void:
 	if lines.size()*28.>remaining:
 		var compact:String=routes.short
 		if selected=="basalt":compact="Use basalt in either tool, or iron in a press."
-		elif selected=="handover":compact=b.current().note+" · Review within 13 m"
+		elif selected=="handover":
+			compact="Walk up the ramp to review within 13 m." if b.current().details.get("ramp",false) else b.current().note+" · Review within 13 m"
 		elif shipping:compact="Confirm the shipment at Hearth or a depot."
 		if show_fault:compact="Use a power lead to join the separate grids." if fault.cable else fault.label
 		info=compact

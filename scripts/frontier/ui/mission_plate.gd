@@ -29,14 +29,24 @@ const CARGO:={"frame":"frames","tiles":"tiles","steel":"billets","motor":"motors
 static func desk_label(q:Dictionary)->String:
 	if not q.id:return "Hearth or depot"
 	var kind:="Depot" if q.site.kind=="depot" else "Hearth"
+	var label:String=q.site.get("label","")
+	if label.is_empty() or label.length()>22:label="%s %03d"%[kind,q.id]
 	var metres:String=Sounding.distance(q.distance)
 	# A visor rounding 13.1 m to 13 m can imply the order is already in reach.
 	if not q.near and q.distance<13.5:metres="%.1f m"%(maxf(13.1,q.distance))
-	return "%s %03d · %s"%[kind,q.id,metres]
+	return label+" · "+metres
 
-static func shipment_advice(q:Dictionary)->String:
+# Handover measures from the centre. Reaching the toe of the ramp can
+# leave the desk just out of range, including at a standard-height door.
+static func climbing(w:Node,q:Dictionary,feet:Vector3)->bool:
+	if not q.id or q.near or q.site.kind!="hearth" or q.id not in w.hab.pieces:return false
+	return w.works.walk_pin(w.works.site_pin(q.id),feet).get("hatch",false)
+
+static func shipment_advice(w:Node,q:Dictionary)->String:
 	if not q.id:return "Build Hearth or a depot to deliver. Partial deliveries count."
 	if q.near:return desk_label(q)+". Review goods here. Partial deliveries count."
+	if climbing(w,q,w.actor.position):return desk_label(q)+". Walk up the ramp. Review within 13 m."
+	if q.site.kind=="hearth":return desk_label(q)+". Mark the ramp. Walk up to review within 13 m."
 	return desk_label(q)+". Mark the desk, then review within 13 m. Partial deliveries count."
 
 static func compact_bill(w:Node,bill:Dictionary)->String:
@@ -185,7 +195,7 @@ static func draw(b,pane:Rect2)->void:
 					detail="For Inez’s kit, keep 1 extra sterile water. Plan the kit separately in Programme → Crew."
 			else:
 				detail=e.details.get("desk_advice","")
-				if detail.is_empty():detail=shipment_advice(w.career.handover_target(w))
+				if detail.is_empty():detail=shipment_advice(w,w.career.handover_target(w))
 		elif paid_watch or (mode=="current" and era==8 and topic=="watch"):
 			# Flight 02 can run during the watch. Only departure requires
 			# the full five minutes. A paid flight remains delivered.
