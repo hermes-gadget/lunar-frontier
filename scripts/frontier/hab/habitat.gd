@@ -806,10 +806,15 @@ func inspect(id:int)->Dictionary:
 
 # Look-at text can show local contents, but a pressure or power warning
 # must always replace a routine readout, including the unpowered drawer.
-func site_hint(id:int)->String:
+func site_hint(id:int,service:Dictionary={})->String:
 	var info:=inspect(id)
 	if not info.get("commissioned",false):return info.get("status","")
 	if id in fittings.blocked:return fittings.blocked[id]
+	# Pressure, the electrolyser and the suit dock share this feed. Use
+	# its paid draw only for a healthy Hearth, preserving all warnings.
+	if pieces[id].kind=="hearth" and info.status.begins_with("Breathable") and service.get("kw",0.)>0.:
+		var suffix:="Refill paused" if service.get("dock_paused",false) else "%.0f m³"%info.volume
+		return "Breathable · %s · %.2f kW"%[suffix,service.kw]
 	if id in drawers.holds:
 		var used:int=drawers.CAPACITY-drawers.space(id)
 		return "Breathable · Drawer %d / %d"%[used,drawers.CAPACITY]

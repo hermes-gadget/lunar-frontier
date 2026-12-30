@@ -25,6 +25,10 @@ func extension()->void:
 	h.tick(8.,power)
 	check("workbench" in h.room_functions(1) and h.stations_at(home,"workbench")==[1],"Starter research remains available")
 	check(h.fabrication_rate(home)==1. and h.recovery_rate(home)==1.,"Starter speeds")
+	var hold:={"kw":5.21,"dock_paused":true}
+	check(h.site_hint(1,hold)=="Breathable · Refill paused · 5.21 kW","Explain a held compressor at the dock")
+	check(h.site_hint(1,{"kw":5.71})=="Breathable · 144 m³ · 5.71 kW","The paid load includes oxygen production")
+	check(h.site_hint(1,{"kw":0.})==h.inspect(1).status,"Do not invent a zero reading before dispatch")
 	install(2,"room",room)
 	install(3,"workbench",room+Vector3(2.25,0.,-2.5),2)
 	install(4,"clinic",room+Vector3(-2.25,0.,-2.5),2)
@@ -36,6 +40,7 @@ func extension()->void:
 	h.supply(1,"cartridge",1)
 	h.tick(126.,power)
 	check(h.working(2) and h.galley.beds[5].growth==0.,"No credit for time before commissioning")
+	check(h.site_hint(2,hold)==h.inspect(2).status,"Connected rooms keep their own readout")
 	h.tick(3.,power)
 	check(h.galley.beds[5].growth==0. and h.site_hint(5).contains("water"),"No crops without water")
 	water=10.

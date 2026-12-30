@@ -942,7 +942,8 @@ func _survey()->void:
 					detail+="%d × "%machine.stock.get(product,0)
 				detail+=item(product)
 		else:detail=works.cards[site.kind].category
-		if _target in hab.pieces:detail=hab.site_hint(_target)
+		if _target in hab.pieces:
+			detail=hab.site_hint(_target,net.life_reading(_target) if site.kind=="hearth" else {})
 		if site.kind in ["hearth","airlock"] and not actor.comfortable and _target in hab.pieces:
 			prompt=controls.hint("use")+"   Inspect "+works.site_name(_target)
 			var approach:=works.walk_pin(works.site_pin(_target),actor.position)
