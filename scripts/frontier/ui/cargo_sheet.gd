@@ -178,9 +178,8 @@ static func _stack(b,r:Rect2,e:Dictionary,transfer:bool)->void:
 	var stock:Dictionary=b.w.ops.stock(b.subject() if take else 1)
 	var count:int=stock.get(key,0)
 	var measure:float=info.kg*count
-	var group:String=info.group
 	var goal:int=e.details.get("goal",0)
-	var category:String=group.capitalize()
+	var category:String=b.manifest.family_label(b.w,key)
 	if goal>0:category="Tracked   /   "+e.details.get("job","Current job")
 	D.heading(b,r,category,e.name,"In storage" if take else "In pack")
 	var h:=clampf(r.size.y*.398,205.,318.) if transfer else clampf(r.size.y*.34,156.,270.)
@@ -213,6 +212,10 @@ static func _stack(b,r:Rect2,e:Dictionary,transfer:bool)->void:
 		if not armed and key in b.w.pilot.FOOD:
 			area=_health_readout(b,area,key,e.verb)
 		b.manifest.recipes(b,area,key)
+		return
+	var batch:String=e.details.get("batch","")
+	if batch!="" and batch in b.w.net.recipes:
+		_idle_batch(b,area,batch)
 		return
 	if "room" in e:
 		body=body.substr(body.find("\n")+1).strip_edges()
@@ -266,6 +269,31 @@ static func _stack(b,r:Rect2,e:Dictionary,transfer:bool)->void:
 		var note:=pending(b.w,b.subject())
 		if note!="":body=note
 	D.note(b,area,body,21)
+
+# This is a possible batch, never an order or a transfer. Keep the output
+# and one-batch bill together, even when the input has several uses.
+static func _idle_batch(b,r:Rect2,key:String)->void:
+	var w:Node=b.w
+	var rule:Dictionary=w.net.recipes[key]
+	var count:int=rule.outputs.size()
+	var product:String=rule.outputs.keys()[0]
+	var goods:Dictionary=rule.outputs
+	var result:String=w.goods(goods) if count==1 else rule.name
+	var seconds:String=("%.1f"%rule.seconds).trim_suffix(".0")
+	var timing:=seconds+" s at 100%"
+	var box:=Rect2(r.position,Vector2(r.size.x,clampf(r.size.y*.46,87.,137.)))
+	b.draw_rect(box,D.DARK)
+	b.draw_rect(Rect2(box.position,Vector2(5.,box.size.y)),D.ORANGE)
+	var inset:=box.size.y-16.
+	Art.study(b,Rect2(box.position+Vector2(12.,8.),Vector2.ONE*inset),product)
+	var at:=box.position+Vector2(inset+24.,box.size.y*.30)
+	var width:=box.size.x-inset-43.
+	D.fit(b,at,"One batch   /   "+timing,20,width,D.SILVER,b.strong)
+	D.fit(b,at+Vector2.DOWN*box.size.y*.39,result,33,width,D.PAPER,D.TITLE)
+	var lines:String="Needs "+w.goods(rule.inputs)
+	if count>1:lines+="\nMakes "+w.goods(goods)
+	lines+="\n\nChoose a batch size and queue it first. Then return here to load the ingredients."
+	D.note(b,r.grow_individual(0,-box.size.y-13.,0,0),lines,21,D.INK)
 
 static func _reserved(b,r:Rect2,e:Dictionary,count:int,fluid:bool)->Rect2:
 	var slots:=[e.room.next,e.room.later,e.room.free]

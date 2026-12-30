@@ -1110,7 +1110,11 @@ func invoke(id:String,aux:bool)->void:
 
 func has_amount()->bool:
 	if page=="configure":return tab==1
-	if page=="transfer" and current().get("id","") in ["supply","supply_next","make_room","collect"]:return false
+	if page=="transfer":
+		var entry:=current()
+		if entry.get("id","") in ["supply","supply_next","make_room","collect"]:return false
+		if entry.get("details",{}).has("batch"):return false
+		if entry.get("disabled",false) and entry.get("verb","").begins_with("Move"):return false
 	if page=="packing":return current().get("id","").get_slice("/",0) in ["design","item"]
 	if page=="plan" and (context.has("shipment") or context.has("tech") or context.has("packing") or context.has("trip") or context.has("refit") or context.has("link_tier") or context.has("seam_kit")):return false
 	return (page=="craft" and tab!=3) or page in ["transfer","plan","intake"] or (page=="inventory" and tab==0)

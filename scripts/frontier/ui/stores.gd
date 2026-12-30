@@ -174,7 +174,7 @@ func _stock(b,source:int,destination:int)->void:
 	for key in keys:
 		var data:Dictionary=w.net.items[key]
 		var desc:="Each unit weighs %.2f kg.   /   %.2f kg total."%[data.kg,data.kg*stock[key]]
-		var summary:="%.2f kg   /   %s"%[stock[key]*data.kg,data.group]
+		var summary:="%.2f kg   /   %s"%[stock[key]*data.kg,b.manifest.family_label(w,key)]
 		var room:Dictionary=window.get("room",{}).get(key,{})
 		if not room.is_empty():
 			summary="%d next   ·   %d later   ·   %d free"%[room.next,room.later,room.free]
@@ -188,7 +188,7 @@ func _stock(b,source:int,destination:int)->void:
 		if key in choices and not w.net.manual_space(destination,key) and not w.ops.is_rare(key):
 			var recipe:String=choices[key]
 			var name:String=w.net.recipes[recipe].name
-			desc+="\n\nThis machine has finished its orders. Review "+name+" on Batch, then queue a run before loading "+w.item(key).to_lower()+". Your stack stays in the pack."
+			desc+="\n\nQueue a batch of "+name+" before loading "+w.item(key).to_lower()+". Your stack stays in the pack."
 			b.row("stack/"+key,w.item(key),"No order   ·   "+name,desc,"View batch","Plan parts","× %d"%stock[key],b.WARN,{"site":destination,"batch":recipe})
 			continue
 		var action:="Move" if destination else "Drop"

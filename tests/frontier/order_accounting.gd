@@ -247,6 +247,16 @@ func idle_batches()->void:
 	var options:Dictionary=b.stores._batch_choices(w,id)
 	verify(options.get("ice","")=="purifier" and options.get("filter","")=="clean_water","Prefer the selected method, then a supplier for its ingredients")
 	verify(not options.has("frame") and not options.has("water"),"Skip unrelated parts and liquids")
+	verify(b.manifest.family_label(w,"ice")=="Samples" and b.manifest.family_label(w,"life_kit")=="Field kit","The stack heading follows its visible filter, not the art or production group")
+	b.open("transfer",{"id":id})
+	b.change_tab(1)
+	if select_row("stack/ice"):
+		await painted()
+		verify(b.current().verb=="View batch" and not b.has_amount(),"Choose the batch before setting its quantity")
+		verify(b.cap_texts.any(func(line):return line.s.begins_with("One batch")) and not text_line(w.goods(w.net.recipes.purifier.outputs)).is_empty(),"The purifier preview shows its single-batch yield")
+		verify(b.cap_texts.any(func(line):return line.s.contains("Needs 1 × Water ice")),"Show the required input even at 125%")
+		verify(w.pilot.cargo.ice==5 and m.jobs.is_empty(),"The preview does not edit inventory or release an order")
+	b.close()
 	verify(w.ops.transfer(1,id,"ice",5).begins_with("No active order") and not m.stock and w.pilot.cargo.ice==5,"Manual refusal identifies the idle queue")
 	m.recipe="nitrogen"
 	verify(b.stores._batch_choices(w,id).get("ice","")=="nitrogen","A repeat visit should keep the active compatible recipe")
@@ -289,7 +299,7 @@ func exercise()->void:
 	await surplus()
 	await collection()
 	await compact()
-	idle_batches()
+	await idle_batches()
 	verify(w.pilot.cargo==cargo and w.net.machines.is_empty() and w.ops.forge.is_empty() and w.pilot.checklist.is_empty(),"Planner actions never spend, queue or pin")
 	w.free()
 	await process_frame

@@ -24,7 +24,7 @@ const PURPOSE:={
 	"tank_mk2":"Fit at a powered dock for 22½ minutes of walking oxygen.",
 	"tank_mk3":"Fit at a powered dock for 30 minutes of walking oxygen.",
 	"oxy_housing":"The oxygen station’s insulated electrolyser casing.",
-	"life_kit":"Supply a staffed Hearth by belt. A kit supports one specialist for 30 minutes.",
+	"life_kit":"Load the rack at Hearth or supply it by belt. Each kit supports one specialist for 30 minutes.",
 	"cell":"Restores suit charge or powers a pressure test.",
 	"regulator":"Controls gas pressure inside a new habitat.",
 	"liner":"Forms the airtight inner skin of Hearth.",
@@ -76,6 +76,9 @@ static func _group(w:Node,key:String)->int:
 	if key in Minerals.INDEX:return 1
 	if item.group=="field":return 3
 	return 4 if item.fluid else 2
+
+static func family_label(w:Node,key:String)->String:
+	return GROUPS[_group(w,key)]
 
 func prepare()->void:
 	counts=[0,0,0,0,0]
@@ -267,7 +270,7 @@ func _quick(b)->void:
 		b.tip("Stock changed. Review the remaining stacks.")
 		return
 	if not row.verb.begins_with("Move"):
-		b.tip("Review this item before transferring.")
+		b.tip("Queue a batch before loading." if row.get("details",{}).has("batch") else "Review this item before transferring.")
 		return
 	var offer:=projected(b,row)
 	if offer.get("disabled",false):
