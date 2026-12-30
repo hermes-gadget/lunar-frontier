@@ -535,12 +535,14 @@ func shared_pressure()->void:
 	w.actor.warp(w.hab.inside(a))
 	verify(not d.research_hold(),"The adjacent operator remains active")
 	d.homes[b].refuge=false
+	# The first grid in rig() was already proven. A converted colony
+	# only receives the migration timer before that first successful test.
+	var old_protection:bool=w.survival.protected_home
+	w.survival.protected_home=false
 	w.survival.grace=599.
 	d.roster[0]=a
 	d.refresh()
-	verify(d.note(a).contains("Migration") and d.note(a).contains("09:59"),"Upgrade cover explains an empty supply rack")
-	var old_protection:bool=w.survival.protected_home
-	w.survival.protected_home=false
+	verify(d.migration_rack()==a and d.note(a).contains("Migration") and d.note(a).contains("09:59"),"Upgrade cover explains an empty supply rack")
 	var alarm=w.visor.exposure
 	alarm.owns("Existing colony   ·   Prove Hearth")
 	var warning:Dictionary=alarm.read(w)
