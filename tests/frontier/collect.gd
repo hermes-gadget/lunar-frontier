@@ -60,7 +60,11 @@ func holds()->bool:
 	await capture("02-search")
 	var found:=false
 	for row in w.book.rows:
-		if row.id=="near/"+str(first+1):found=row.note.begins_with("2 × "+w.item("plate")) and row.name.contains("Recovery")
+		if row.id=="near/"+str(first+1):
+			print("RECOVERY SEARCH ",row.name,"  ",row.note)
+			found=row.note.begins_with("2 × "+w.item("plate"))
+			verify(row.name=="Lost pack   %03d"%(first+1),"Search shows the same lost pack number as the map")
+			verify(row.note.contains(w.item("wire")) and row.note.contains(w.item("ore")),"Filter promotes the matching stack and retains the rest")
 		verify(row.id!="near/"+str(first+2),"Distant stock stays out of reach")
 	verify(found,"Search multi-stack recovery cases by their contents")
 	w.book.close()
