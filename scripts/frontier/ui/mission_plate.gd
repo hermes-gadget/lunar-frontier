@@ -134,7 +134,10 @@ static func _task(b,topic:String,note:String)->Dictionary:
 			var mineral:=topic.get_slice("/",1)
 			kind=w.net.extractor_for(mineral)
 			category="EXTRACTION"
-			advice="Survey an industrial seam for %s. Install and power the machine on the seam. Only machine output counts."%w.item(mineral).to_lower()
+			if mineral=="ice":
+				advice="Power a Surface miner on Water ice. Shallow ice feeds the oxygen station. Only mined ice counts."
+			else:
+				advice="Take a Gallery borer and power to a %s seam. Mining kits lists the parts for each setup."%w.item(mineral).to_lower()
 		"crew":
 			kind={3:"crew_wing",4:"lab",5:"clinic"}.get(w.career.era,"hearth")
 			category="CREW ARRIVAL"

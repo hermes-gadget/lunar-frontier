@@ -246,7 +246,8 @@ static func populate(b)->void:
 				target=w.career.handover_target(w)
 				details.desk_advice=Plate.shipment_advice(w,target)
 			if topic=="kestrel":details.brief=Plate.compact_bill(w,w.works.cards.kestrel.cost)
-			b.row("current",w.career.objective(w),note,"","Details","","",b.TEXT,details)
+			if topic in ["mine/ice","mine/nickel","mine/zircon"]:details.deposit=topic.get_slice("/",1)
+			b.row("current",w.career.objective(w),note,"","Mining kits" if details.has("deposit") else "Details","","",b.TEXT,details)
 			if w.port.needs_watch_after_flight():
 				b.row("flight_receipt","Flight 03 delivered","No further launch required","","Crew watch")
 			elif w.career.era in [7,8]:
@@ -430,7 +431,10 @@ static func invoke(b,id:String)->bool:
 		w.job_part="tiles"
 		w.resume_recipe=""
 		w.open_recipe("field_tiles",true)
-	elif id=="current":b.child("orders")
+	elif id=="current":
+		var details:Dictionary=b.current().details
+		if details.has("deposit"):b.child("seam",{"item":details.deposit})
+		else:b.child("orders")
 	elif id=="flight_receipt":
 		b.child("orders")
 		b.Objectives.focus_watch(b)

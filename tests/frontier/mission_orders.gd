@@ -33,6 +33,19 @@ func check_page(era:int)->void:
 	var saved:Dictionary=w.pilot.cargo.duplicate()
 	var desk:Dictionary=await sample_panel("%02d-order"%era)
 	verify(not desk.texts.any(func(t):return t.s.ends_with("…")),"All desk instructions fit at era %d"%era)
+	if era in [3,5]:
+		var mineral:="ice" if era==3 else "nickel"
+		var marker:Dictionary=w.pilot.pin.duplicate(true)
+		verify(b.current().verb=="Mining kits" and b.current().details.get("deposit")==mineral,"The active extraction order names its kit")
+		if era==3:verify(desk.texts.any(func(t):return "Shallow ice" in t.s or "shallow ice" in t.s),"Distinguish the oxygen station supply")
+		await tap(KEY_ENTER)
+		await wait(6)
+		if not verify(b.page=="seam" and b.context.get("item")==mineral and b.rows.any(func(e):return e.id=="pulse"),"Correct industrial survey one action away"):return
+		verify(w.pilot.pin==marker and w.pilot.cargo==saved,"Advisory until the player chooses a survey or a packing list")
+		await capture("%02d-kits"%era)
+		await tap(KEY_ESCAPE)
+		await wait(6)
+		if not verify(b.page=="desk" and b.current().id=="current","Back restores the active order"):return
 	if era==7:
 		verify(desk.texts.any(func(t):return t.s==b.current().note and "%d m"%int(w.port.RANGE) in t.s),"Visible service radius on the active order")
 	if era==8:

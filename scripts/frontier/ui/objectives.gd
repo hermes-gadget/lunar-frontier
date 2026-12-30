@@ -45,8 +45,9 @@ static func row(b,goal:Dictionary)->void:
 		var unit:Dictionary=w.net.extraction(mineral)
 		var scan:=_open("Seam survey","seam","pulse",{"item":mineral}) if unit.scan<=w.era() else _guide("Seam guide","scan",1)
 		var progress:String="First parcel" if mineral=="ore" else goal.note
-		_row(b,goal,"mine/"+mineral,"mine",mineral,progress+"   ·   "+unit.name,
-			"Survey industrial seams for %s. Place the %s on an open seam and connect power. Only machine output counts."%[w.item(mineral).to_lower(),unit.name.to_lower()],
+		var guidance:String="Survey industrial seams for %s. Place the %s on an open seam and connect power. Only machine output counts."%[w.item(mineral).to_lower(),unit.name.to_lower()]
+		if mineral=="ice":guidance="Scan for Water ice. Power a Surface miner on a free seam. An oxygen station on shallow ice can supply water to Hearth, but only the miner produces ice for this order."
+		_row(b,goal,"mine/"+mineral,"mine",mineral,progress+"   ·   "+unit.name,guidance,
 			_open("Mining kits","seam","",{"item":mineral}),scan)
 		return
 	if goal.topic.begins_with("make/"):
