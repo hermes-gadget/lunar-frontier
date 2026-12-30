@@ -221,16 +221,22 @@ func run()->void:
 	port.step(24.)
 	check(port.Trials.earned(port.history).is_empty(),"No challenge credit for flight three or its replay")
 	await process_frame
+	# Flight 03 delivered, but an interrupted watch has only just restarted.
+	w.career.stable=52.
 	w.elapsed=7100.
 	check(port.loaded() and port.launch(1)=="","A fourth paid load can depart after the replay")
 	port.skip()
 	check(port.flights==4 and w.events.back()=="tanker_4" and port.history.back().spent==Port.PARTS,"One more real receipt")
 	check(port.Trials.earned(port.history)==[0] and "Daybreak" in w.message,"Earn a single-pad speed print once")
+	check(port.needs_watch_after_flight() and "crew watch" in w.message and "Orders" in w.message,
+		"The print notice keeps the unfinished crew watch visible")
+	w.message=""
 	await process_frame
 	var before:=port.history.duplicate(true)
 	check(port.launch(1,true,4)=="","Review the record flight")
 	port.skip()
 	check(port.history==before and port.Trials.earned(port.history)==[0],"Replays never start a new window or add a second flight")
+	check("Daybreak" not in w.message,"Record replay does not announce an already owned print")
 	w.net.deposit(4,"tanker",1)
 	w.net.deposit(5,"oxygen_liquid",24)
 	w.net.deposit(6,"hydrogen_liquid",24)

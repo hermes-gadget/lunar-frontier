@@ -426,15 +426,20 @@ func _finish()->void:
 	delivered.emit()
 	var message:=["","Qualification complete","Tanker service certified","Halcyon is bound for Mars"]
 	var follow:="Enable automatic turnaround at a supplied pad." if number==1 else "Return to Orders for the next commission."
-	if needs_watch_after_flight():
-		follow="Delivery confirmed. Finish the crew watch in Orders. No further launch needed."
-	elif number==3:
-		follow="Open Service trials at the spaceport for optional delivery records."
-	elif number>3:
+	if number==3:follow="Open Service trials at the spaceport for optional delivery records."
+	var pending:=needs_watch_after_flight()
+	if pending:follow="Delivery confirmed. Finish the crew watch in Orders. No further launch needed."
+	# Crews may resume work before the continuous watch is complete.
+	# A paid optional flight during that window can still earn its print.
+	if number>3:
 		var prizes:=PackedStringArray()
 		for index in Trials.earned(history):
 			if index not in previous:prizes.append(Trials.JOBS[index].print)
-		follow="New wall art   ·   "+", ".join(prizes) if prizes else "Check your delivery times under Service trials."
+		if prizes:
+			follow="New wall art   ·   "+", ".join(prizes)
+			if pending:follow+="   /   Finish the crew watch in Orders."
+		elif not pending:
+			follow="Check your delivery times under Service trials."
 	w.report(message[number] if number<=3 else "Contract flight %d delivered"%number,follow)
 	w.milestone.emit("departure" if number==3 else "tanker_"+str(number))
 
