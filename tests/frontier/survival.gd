@@ -102,9 +102,14 @@ func migration()->void:
 	s.grace=0.
 	life.note="Connect a working water supply"
 	verify("Pipe in water" in s.status_hint(),"A pressure seal alone does not restore respawn")
+	life.note="Melting ice · 25 s"
+	verify("Ice melt 25 s" in s.status_hint(),"Distinguish normal extraction from a missing pipe")
+	life.note="Water arriving · 13 s"
+	verify("Water in 13 s" in s.status_hint(),"Show the time of the first parcel")
 	life.note="Testing live generation"
 	life.seconds=59.5
 	verify("Grid 59/60 s" in s.status_hint(),"Never round the live test up to a pass")
+	verify(s.status_hint(true).ends_with("Test 1 of 2"),"One grid clock when the programme tile is shown")
 	life.seconds=60.
 	life.note="Connect a reserve bank to grid 099"
 	verify("Connect a bank" in s.status_hint(),"Missing storage gives a concrete next step")
@@ -116,6 +121,7 @@ func migration()->void:
 	life.note="Testing reserve bank"
 	verify(s.home_status(refuge).contains("Bank  0 / 60 s"),"Resume bank progress when the supply returns")
 	verify("Bank 0/60 s" in s.status_hint(),"Count the bank separately")
+	verify(s.status_hint(true).ends_with("Test 2 of 2"),"One bank clock when the programme tile is shown")
 	s.grace=grace
 	verify(s.status_hint().begins_with("Migration protection"),"Migration clock takes priority")
 	# Prove a migrated home between scheduled checkpoints. A crash or a

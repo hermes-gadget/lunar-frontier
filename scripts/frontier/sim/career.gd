@@ -73,6 +73,7 @@ var _advice:=""
 var _hint:=""
 # Recomputed alongside the visible objective, including immediately on restore.
 var current_topic:=""
+var showing_home_test:=false
 var _t:=0.
 
 func snapshot()->Dictionary:
@@ -435,6 +436,7 @@ func review(w:Node)->void:
 
 func _proof_clock(w:Node)->void:
 	var step:Dictionary=w.survival.home_step()
+	showing_home_test=step.stage in [1,2]
 	if step.bank_paused:
 		_hint="Bank test paused"
 		_advice=step.note
@@ -449,6 +451,7 @@ func refresh(w:Node,rebuild:=false)->bool:
 	# Restore the presentation before the first frame. Loading a save must
 	# not advance time, unlock an era or cause a second crew arrival.
 	current_topic=""
+	showing_home_test=false
 	if rebuild:_rooms(w,false)
 	# Older era-0 saves credited comfort inside the airlock. Entry home now
 	# requires the validated inner-hatch crossing; earned eras are untouched.

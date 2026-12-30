@@ -250,7 +250,7 @@ func _flight_meter(at:Vector2)->Rect2:
 	copy(p+Vector2(345,62),arrow+"  %.1f m/s"%absf(speed),19,TEXT,SMALL,1.)
 	return box
 
-func _vitals(showing_protection:=false)->Rect2:
+func _vitals(showing_protection:=false,clock_shown:=false)->Rect2:
 	_using_dash=w.freight.driving and not w.freight.chase and w.freight.console.speed_in_view(w.camera,4. if _using_dash else 16.)
 	var left:=20. if _using_dash else 159.
 	var box:=Rect2(35,span.y-187.,left+217.,153.)
@@ -260,7 +260,7 @@ func _vitals(showing_protection:=false)->Rect2:
 	var top:=p+Vector2(left,26)
 	var signpos:=p+Vector2(7,-5)
 	var pad:=box
-	var notice:String="" if showing_protection else w.survival.status_hint()
+	var notice:String="" if showing_protection else w.survival.status_hint(clock_shown)
 	if w.survival.station:notice="O₂ connected   ·   %d%%"%w.pilot.oxygen_percent()
 	if notice!="" and not w.freight.riding:
 		pad=pad.merge(_aux_strip(signpos,"links" if w.survival.station else "home",notice,ok if w.survival.station else warn))

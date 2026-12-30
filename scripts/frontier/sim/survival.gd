@@ -134,20 +134,28 @@ func return_home(origin:Vector3)->int:
 	if working:return working
 	return backup
 
-func status_hint()->String:
+func status_hint(clock_shown:=false)->String:
 	if w.sandbox or protected_home:return ""
 	if grace>0.:return "Migration protection   %02d:%02d"%[ceili(grace)/60,ceili(grace)%60]
-	return "No respawn   ·   "+_home_hint(home_step(0,true))
+	return "No respawn   ·   "+_home_hint(home_step(0,true),clock_shown)
 
 # The station and Hearth are both valid starts. Explain the risk at touchdown,
 # then show the same live test and elapsed seconds as Orders once a home exists.
-func _home_hint(step:Dictionary)->String:
+func _home_hint(step:Dictionary,clock_shown:=false)->String:
+	var note:String=step.note
+	if note.begins_with("Open water valve"):return "Open water valve"
+	if note.begins_with("Power water supply"):return "Power water feed"
+	if note.begins_with("Melting ice · "):return "Ice melt "+note.trim_prefix("Melting ice · ")
+	if note.begins_with("Water arriving · "):return "Water in "+note.trim_prefix("Water arriving · ")
 	if step.bank_paused:
 		if step.note.begins_with("Connect a reserve bank"):return "Connect a bank"
 		if step.note.begins_with("Charge reserve banks"):return "Charge the bank"
 		if step.note.begins_with("Add a bank"):return "Add a bank"
-		return "Bank test paused"
+		return "Check the bank" if clock_shown else "Bank test paused"
 	if step.stage in [1,2]:
+		# The programme tile already counts seconds. Keep a single clock
+		# and explain how many tests the home still has to pass.
+		if clock_shown:return "Test %d of 2"%step.stage
 		return "%s %d/60 s"%["Grid" if step.stage==1 else "Bank",step.test_seconds]
 	match step.note:
 		"Build Hearth":return "Death ends run"

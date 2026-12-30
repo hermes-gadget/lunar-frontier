@@ -1018,13 +1018,15 @@ func _draw_field()->void:
 		var survey:=scope.read(w) if w.work.mast else {}
 		# Goal upper left, thin compass across the top; coordinates, the key
 		# directory and the parts list live in Orders/checklist, not here.
+		var clock_shown:=false
 		if showing_receipt():_windows.append(MissionPlate.receipt(self,w.career.era))
 		elif not advancing and w.welcome_delay<=0.:
 			var advice:=_goal_advice(focus,local) if guidance==2 else ""
 			_windows.append(_programme(w.career.name_for(),guidance,advice))
+			clock_shown=guidance>0 and w.career.showing_home_test
 		if not advancing:_compass({} if navigating else pin)
 		exposure.draw(self)
-		var instruments:=Scope.face(self,survey) if survey.get("remote",false) else _vitals(exposure.showing_protection)
+		var instruments:=Scope.face(self,survey) if survey.get("remote",false) else _vitals(exposure.showing_protection,clock_shown)
 		_windows.append(instruments)
 		if w.freight.driving:
 			_inclinometer(instruments.position-Vector2(0,80))

@@ -274,6 +274,7 @@ func proof_clocks()->void:
 		w.career.refresh(w)
 		var task:String=w.career.objective(w)
 		verify(task==sample[2],"Proof at %s s on visor · %s instead of %s"%[sample[0],task,sample[2]])
+		verify(w.career.showing_home_test==(sample[0]>0.),"Only a displayed test suppresses the second clock")
 		if task=="Bank test paused":verify(life.note in w.career.advice(w),"Name the fault while the timer is paused")
 		print("PROOF CLOCK ",sample[0]," ",task,"  ",w.career.advice(w))
 
