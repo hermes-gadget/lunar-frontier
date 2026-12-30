@@ -144,6 +144,10 @@ func exercise(w:World,b:Book)->void:
 	var near:bool=not rec.is_empty() and rec.anchor==1 and 13 not in rec.bus.members
 	check(near,"Open the nearest circuit")
 	if not near:return
+	check(p.clock_array(w,rec.bus)==1,"The grid clock identifies the installed array")
+	w.net.machines[1].enabled=false
+	check(p.clock_array(w,rec.bus)==0 and p.clock_array(w,{})==0,"Do not redirect a stale clock to a nearby island")
+	w.net.machines[1].enabled=true
 	w.light=.25
 	w.geo.revision+=1
 	rec=p._record(b)

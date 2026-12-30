@@ -284,6 +284,16 @@ func _power_accept(id:String,point:Vector2)->void:
 		child("loads",{"id":powerinst._anchor,"table":"terminals"})
 	elif id=="p/table":
 		child("loads",{"id":powerinst._anchor,"table":"timeline"})
+	elif id=="p/clock":
+		var panel:int=powerinst.clock_array(w,powerinst._record(self).get("bus",{}))
+		if not panel:
+			tip("No active solar array on this grid")
+			return
+		child("shift",{"array":panel})
+		for i in rows.size():
+			if rows[i].id=="sunrise":
+				choose(i)
+				break
 	elif id=="back":
 		back()
 	elif id=="p/prev":

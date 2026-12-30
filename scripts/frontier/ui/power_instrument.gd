@@ -5,6 +5,7 @@ extends RefCounted
 const D:=preload("res://scripts/frontier/ui/draft.gd")
 const S:=preload("res://scripts/frontier/ui/field_style.gd")
 const Outlook:=preload("res://scripts/frontier/industry/outlook.gd")
+const Daylight:=preload("res://scripts/frontier/industry/daylight.gd")
 
 const BODY:=Color("182227")
 const DEEP:=Color("10181c")
@@ -255,6 +256,17 @@ func _installed(w:Node,bus:Dictionary)->float:
 		total+=float(w.net.Grid.RATED.get(m.kind,0.))
 	return total
 
+# The selected grid may be kilometres from the player. Its shift preview must
+# sample this island, even if a closer array happens to be in full sunlight.
+func clock_array(w:Node,bus:Dictionary)->int:
+	var first:=0
+	for uid:int in bus.get("sources",[]):
+		var m:Dictionary=w.net.machines.get(uid,{})
+		if m.is_empty() or m.bus!=bus.id or m.kind not in Daylight.SOLAR or not m.enabled:continue
+		if uid==_sel:return uid
+		if not first:first=uid
+	return first
+
 func _reserve_phrase(w:Node,rec:Dictionary)->String:
 	var s:Dictionary=rec.s
 	var bus:Dictionary=rec.bus
@@ -385,7 +397,9 @@ func draw(b)->void:
 	_wide_header(b,w,left,right,bus)
 	_wide_totals(b,w,left,right,rec)
 	_wide_frame(b,w,left,right,bus,rec)
-	_finish_stops(b,w,bus,["p/change"],["p/cursor","p/terminals","p/table","back"])
+	var lead:=["p/change"]
+	if _rects.has("p/clock"):lead.push_front("p/clock")
+	_finish_stops(b,w,bus,lead,["p/cursor","p/terminals","p/table","back"])
 
 
 
@@ -552,11 +566,12 @@ func _compact_grid(b,w:Node,left:float,right:float,bus:Dictionary,rec:Dictionary
 		var stamp:=_sample_time(ci) if ci==0 else "Forecast "+_sample_time(ci)
 		var values:="%s  ·  Gen %.2f kW  ·  Gross %.2f kW  ·  Reserve %.2f kWh"%[stamp,s.generation[ci],s.demand[ci],s.reserve[ci]]
 		D.fit(b,Vector2(L,905.),values,roundi(34.*scale),R-L,SELECTED,b.strong,0.,28.)
-	# Actions y940–1050: Change grid, Terminals, Timeline table.
+	# Only solar grids have a local sunrise forecast to open.
 	var acts:Array=[["p/change","Change grid"],["p/terminals","Terminals (%d)"%bus.members.size()],["p/table","Timeline table"]]
+	if clock_array(w,bus):acts.append(["p/clock","Shift clock"])
 	var ax:=L
 	for it in acts:
-		var box:=Rect2(ax,944.,(R-L-40.)/3.,110.)
+		var box:=Rect2(ax,944.,(R-L+20.)/acts.size()-20.,110.)
 		b.area(box,str(it[0]))
 		_rects[str(it[0])]=box
 		var hot2:bool=b.hovered==str(it[0])
@@ -581,7 +596,9 @@ func _compact_grid(b,w:Node,left:float,right:float,bus:Dictionary,rec:Dictionary
 					_focus_id=id
 					break
 		_shown_view=_switch
-	_finish_stops(b,w,bus,seats,["p/change","p/terminals","p/table","back"],false)
+	var links:Array=acts.map(func(item):return item[0])
+	links.append("back")
+	_finish_stops(b,w,bus,seats,links,false)
 
 func s_pct(rec:Dictionary)->float:
 	var s:Dictionary=rec.get("s",{})
@@ -604,9 +621,12 @@ func _btn(b,id:String,box:Rect2,label:String,size:=27,on:=false)->void:
 func _wide_header(b,w:Node,left:float,right:float,bus:Dictionary)->void:
 	var y:=36.
 	var h:=66.
-	D.fit(b,Vector2(left+12.,y+38.),"Grid %03d"%bus.id,36,260.,CERAMIC,D.TITLE,0.,30.)
-	var count:String="%d terminal%s"%[bus.members.size(),"" if bus.members.size()==1 else "s"]
-	D.fit(b,Vector2(left+300.,y+42.),count,24,200.,SECOND,b.strong,0.,20.)
+	D.fit(b,Vector2(left+12.,y+38.),"Grid %03d"%bus.id,36,206.,CERAMIC,D.TITLE,0.,28.)
+	if clock_array(w,bus):
+		_btn(b,"p/clock",Rect2(left+230.,y,236.,h),"Shift clock",24)
+	else:
+		var count:String="%d terminal%s"%[bus.members.size(),"" if bus.members.size()==1 else "s"]
+		D.fit(b,Vector2(left+270.,y+42.),count,24,196.,SECOND,b.strong,0.,20.)
 	var x:=left+478.
 	var labels:Array=["Next 6 minutes","Full cycle"]
 	var widths:Array=[288.,222.]
@@ -1171,7 +1191,7 @@ func _draw_focus(b)->void:
 	b.draw_rect(box.grow(3.),Color("0b1316"),false,3.)
 	b.draw_rect(box.grow(1.5),FOCUS,false,2.)
 	var key:String="A" if b.inputs.pad else "Enter"
-	var verbs:= {"p/change":"Change grid","p/terminals":"Open terminal list","p/table":"Open timeline table","back":"Back","p/cursor":"Step forecast","p/sw/0":"Show network","p/sw/1":"Show timeline"}
+	var verbs:= {"p/change":"Change grid","p/clock":"Open shift clock","p/terminals":"Open terminal list","p/table":"Open timeline table","back":"Back","p/cursor":"Step forecast","p/sw/0":"Show network","p/sw/1":"Show timeline"}
 	var verb:String=str(verbs.get(_focus_id,""))
 	if _focus_id.begins_with("p/cluster/"):
 		verb="Select"
