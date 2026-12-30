@@ -298,6 +298,48 @@ func proof_order()->void:
 	c.crew=old_crew
 	c.housing.home=original
 
+func relief_desk()->void:
+	var n=w.net
+	var d=w.districts
+	var b=w.book
+	var m:Dictionary=n.machines[plant]
+	var tray:Dictionary=m.stock.duplicate()
+	var before:Dictionary=w.pilot.pin.duplicate(true)
+	var prior:String=m.status
+	var was_running:bool=m.running
+	var progress:float=m.progress
+	var needed:int=d.members(home).size()-d.sealed(home)
+	m.running=false
+	m.status="Power deficit • check circuit"
+	b.open("district",{"id":home})
+	verify(needed>0 and b.current().id=="restart" and "Power shortfall" in b.current().description,"An idle relief line explains the power deficit")
+	b.invoke("restart",false)
+	var key:="relief/"+str(plant)
+	verify(b.tab==2 and b.current().id==key and b.current().verb=="Mark site" and b.current().aux=="Isolate","Relief focuses the enabled line without disarming it")
+	verify("kW" in b.current().description and "Power shortfall" in b.current().note,"Quote demand without promising a start time")
+	m.running=true
+	m.status="Running"
+	m.progress=.5
+	b.rebuild()
+	verify("50%" in b.current().note,"Running kit progress")
+	m.stock.life_kit=1
+	b.rebuild()
+	verify("1 kit ready here" in b.current().note and "50%" in b.current().description,"Finished stock and the next batch are distinct")
+	b.change_tab(-2)
+	verify(b.current().id=="restart" and b.current().verb=="Mark cell" and b.current().details.source==plant,"Offer the local cell instead of quoting its output as sealed stock")
+	m.stock.erase("life_kit")
+	b.invoke("restart",false)
+	verify(b.visible and w.pilot.pin==before and d.homes[home].chain==plant,"A stale collection leaves the pin and circuit alone")
+	m.stock.life_kit=2
+	b.rebuild()
+	b.invoke("restart",false)
+	verify(not b.visible and w.pilot.pin.get("site")==plant and d.refuge(home) and m.stock.life_kit==2,"Mark the pickup without moving kits or releasing the crew")
+	w.pilot.pin=before
+	m.stock=tray
+	m.running=was_running
+	m.progress=progress
+	m.status=prior
+
 func rack()->void:
 	var d=w.districts
 	var m:Dictionary=w.net.machines[home]
@@ -405,6 +447,7 @@ func rack()->void:
 	d.relief(home,plant)
 	verify(plant not in n.held and supply not in n.held and spare in n.held and near_press in n.held,"One selected relief line, including its filter feed")
 	verify(n.refuge_recipes.get(plant)=="life_kit" and n.refuge_recipes.get(supply)=="filter","Emergency recipes are pinned while other jobs wait")
+	relief_desk()
 	d.relief(home,spare)
 	verify(plant in n.held and supply in n.held and spare not in n.held,"Selecting another line releases the previous one")
 	d.relief(home,0)

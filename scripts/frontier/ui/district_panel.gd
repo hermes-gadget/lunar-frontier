@@ -81,6 +81,38 @@ static func _posting(b,id:int,i:int)->void:
 	elif not assigned and not d.console(id):verb="Mark entrance"
 	b.row("post/"+str(i),who,note,text,verb,"","",b.OKAY if assigned and reason.is_empty() else b.TEXT,{"from":present})
 
+# Only cargo already on an enabled route counts as inbound. A running job
+# or a sealed kit at a cell never contributes to the restart quote.
+static func _line(w:Node,m:Dictionary)->Dictionary:
+	var local:int=m.stock.get("life_kit",0)
+	var percent:=clampi(floori(m.progress*100.),0,99)
+	var note:String=m.status
+	var detail:="Mark the cell to inspect its ingredients and power. Isolate stops its relief circuit."
+	if m.running:
+		note="Making kit   ·   %d%%"%percent
+		detail="Move finished kits from the cell to the Hearth rack by hand or belt."
+	elif m.status.begins_with("Power deficit"):
+		note="Power shortfall   ·   %d%%"%percent
+		detail="This job needs %.2f kW. Check the grid forecast or lower the drive speed at the cell."%w.net.process_kw(m)
+	elif m.status.begins_with("Needs "):
+		var parts:Dictionary=w.net.incoming(m.id)
+		for item in w.net.recipes.life_kit.inputs:
+			if m.stock.get(item,0)>0 or parts.get(item,0)<=0:continue
+			note="%s   ·   %d on the way"%[w.item(item),parts[item]]
+			detail="Incoming supplies are still on the line. Production needs sterile water, a filter and a pressure seal."
+			break
+	if local:
+		detail="Collect at this cell, then transfer to the Hearth rack. "+("Next kit   ·   %d%%"%percent if m.running else note)
+		note="%d kit%s ready here"%[local,"" if local==1 else "s"]
+	return {"note":note,"detail":detail}
+
+static func _live_cell(w:Node,id:int)->Dictionary:
+	var d=w.districts
+	var line:int=d.homes.get(id,{}).get("chain",0)
+	var m:Dictionary=w.net.machines.get(line,{})
+	if not line or m.get("recipe","")!="life_kit" or d.owner(line)!=id:return {}
+	return m
+
 static func populate(b)->void:
 	var w:Node=b.w
 	var d=w.districts
@@ -117,8 +149,10 @@ static func populate(b)->void:
 			return
 		for m in w.net.machines.values():
 			if m.recipe!="life_kit" or d.owner(m.id)!=id:continue
-			b.row("relief/"+str(m.id),w.works.site_name(m.id),"Circuit active" if live==m.id else m.status,RELIEF,
-				"Isolate" if live==m.id else "Enable line","Mark site","%03d"%m.id,b.OKAY if live==m.id else b.TEXT,{"old":live})
+			var active:bool=live==m.id
+			var line:=_line(w,m) if active else {"note":m.status,"detail":RELIEF}
+			b.row("relief/"+str(m.id),w.works.site_name(m.id),line.note,line.detail,
+				"Mark site" if active else "Enable line","Isolate" if active else "Mark site","%03d"%m.id,b.OKAY if active else b.TEXT,{"old":live})
 		if not b.rows:
 			b.row("relief_build","No kit assembler","Build one or carry supplies","Choose the life-support kit recipe on a local assembler. Existing stock can be carried from a depot or delivered by an inbound freight service.","Plan assembler")
 		return
@@ -132,12 +166,25 @@ static func populate(b)->void:
 		var help:="Spend one sealed kit per resident. Each resident gets 30 minutes."
 		var action:="Restart · spend %d kit%s"%[n,"" if n==1 else "s"]
 		var route:="restart"
+		var source:=0
 		if needed:
 			text="Missing %d   ·   %d of %d sealed"%[needed,sealed,n]
 			help=reason+". Transfer kits from your pack, supply the rack by belt or run one line on Relief."
 			var transfer:bool=w.ops.within_reach(id) and w.pilot.cargo.get("life_kit",0)>0
 			action="Transfer" if transfer else "Relief"
 			route="transfer" if transfer else "relief"
+			var shipments:int=w.net.incoming(id).get("life_kit",0)
+			var cell:=_live_cell(w,id)
+			if not transfer and shipments>0:
+				text="%d on the way   ·   %d of %d sealed"%[shipments,sealed,n]
+				help="Kits in transit count once they reach this rack. You still confirm the restart here."
+			elif not transfer and not cell.is_empty():
+				var line:=_line(w,cell)
+				help="Cell %03d   ·   %s. "%[cell.id,line.note]+line.detail
+				if cell.stock.get("life_kit",0)>0:
+					source=cell.id
+					action="Mark cell"
+					route="collect"
 		elif reason!="":
 			action="Life support"
 			route="life"
@@ -152,7 +199,7 @@ static func populate(b)->void:
 			route="mark"
 			help="Return to the console inside Hearth. "+help
 		b.row("restart","Resume the watch" if route=="restart" else "Restart unavailable",text,help,
-			action,"Kit plan" if needed else "","",b.OKAY if route=="restart" else b.WARN,{"n":n,"at":local,"route":route})
+			action,"Kit plan" if needed else "","",b.OKAY if route=="restart" else b.WARN,{"n":n,"at":local,"route":route,"source":source})
 	var stock:Dictionary=w.net.machines[id].stock
 	var text:=RACK
 	if d.migration_cover(id):
@@ -161,7 +208,10 @@ static func populate(b)->void:
 	if losses:text+="\nDiscarded   %d"%losses
 	b.row("rack","Supply rack","%d sealed   ·   %d spent"%[d.sealed(id),stock.get("spent_kit",0)],text,
 		"Transfer" if w.ops.within_reach(id) else "Mark entrance","Plan kits")
-	if d.refuge(id):b.row("relief","Emergency circuit","Single supply line",RELIEF,"Choose line")
+	if d.refuge(id):
+		var cell:=_live_cell(w,id)
+		var state:String="Single supply line" if cell.is_empty() else "Cell %03d   ·   "%cell.id+_line(w,cell).note
+		b.row("relief","Emergency circuit",state,RELIEF,"Choose line")
 	if not n and d.homes.get(id,{}).get("credit",0.)>0.:
 		b.row("close","Retire open kits","No residents","Send the opened kits to the recovery drawer before dismantling this home. Remaining service time is lost.","Discard time","","",b.WARN)
 	for i in w.crew.staff.size():_posting(b,id,i)
@@ -223,7 +273,12 @@ static func invoke(b,key:String,aux:bool)->void:
 			elif row.details.route=="transfer":
 				if w.ops.within_reach(id):b.stores.supply_rack(b,id)
 				else:b.tip("Stand at the supply rack to transfer kits")
-			elif row.details.route=="relief":b.change_tab(2-b.tab)
+			elif row.details.route=="collect":
+				var cell:=_live_cell(w,id)
+				if cell.get("id",0)!=row.details.source or not cell.stock.get("life_kit",0) or d.sealed(id)>=d.members(id).size():
+					b.tip("Kit supply changed   ·   Check the rack")
+				else:_mark(b,cell.id)
+			elif row.details.route=="relief":_select_relief(b,id)
 			elif row.details.route=="life":b.child("life",{"id":id})
 			elif row.details.route=="restart":b.tip(d.restart(id,row.details.n))
 		"close":b.tip(d.close_kit(id))
@@ -235,10 +290,21 @@ static func invoke(b,key:String,aux:bool)->void:
 			elif d.owner(n)==id:b.child("jurisdiction",{"id":n})
 		"relief_build":b.child("plan",{"design":"assembler","n":1})
 		"relief":
-			if not n:b.change_tab(2-b.tab)
-			elif aux:_mark(b,n)
+			if not n:_select_relief(b,id)
 			elif d.homes[id].chain!=row.details.old:b.tip("Relief circuit changed   ·   Review")
+			elif aux!=(row.details.old==n):_mark(b,n)
 			else:b.tip(d.relief(id,0 if row.details.old==n else n))
+
+static func _select_relief(b,id:int)->void:
+	b.change_tab(2-b.tab)
+	var cell:=_live_cell(b.w,id)
+	if cell.is_empty():return
+	var target:="relief/"+str(cell.id)
+	for i in b.rows.size():
+		if b.rows[i].id==target:
+			b.choose(i)
+			b._reveal()
+			break
 
 static func _mark(b,id:int)->void:
 	if id not in b.w.works.sites:return
