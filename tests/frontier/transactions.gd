@@ -318,6 +318,19 @@ func receipts(desk:Dictionary,second:Dictionary)->void:
 	w.actor.position=desk.pos+Vector3.BACK*13.1
 	var stock:Dictionary=sheet.foundations_stock(w)
 	verify(stock.tiles=="8 / 8 held" and stock.verb=="Mark" and not stock.ready,"No off-site depot credit")
+	var target:Dictionary=w.career.handover_target(w)
+	var saved:Dictionary=w.pilot.pin.duplicate(true)
+	verify(target.id==desk.id and not target.near and stock.desk=="Depot %03d · 13.1 m"%desk.id and "within 13 m" in stock.advice,"Never round an unreachable desk down to the handover radius")
+	w.book.review_delivery()
+	verify(w.pilot.pin.site==target.id and stock.desk in w.book.message and "Review within 13 m" in w.book.message,"The pin and footer identify the desk that was offered")
+	verify(desk.stock=={"frame":12} and w.pilot.cargo=={"tiles":8} and w.career.deliveries.is_empty(),"Marking the desk spends nothing")
+	w.pilot.pin=saved
+	w.actor.position=desk.pos+Vector3.BACK*13.
+	stock=sheet.foundations_stock(w)
+	verify(stock.ready and stock.verb=="Review" and stock.desk=="Depot %03d · 13 m"%desk.id and "Review goods here" in stock.advice,"Review starts at exactly thirteen metres")
+	w.actor.position=desk.pos+Vector3.BACK*13.01
+	stock=sheet.foundations_stock(w)
+	verify(stock.verb=="Mark" and "13.1 m" in stock.desk,"Keep the last centimetre outside the handover")
 	w.actor.position=desk.pos
 	stock=sheet.foundations_stock(w)
 	verify(stock.tiles=="8 / 8 here" and stock.verb=="Review" and stock.ready and w.career.deliveries.is_empty(),"Loaded at the desk does not mean shipped")

@@ -757,7 +757,8 @@ func review_delivery(site:=0)->void:
 		child("handover",{"offer":quote})
 	elif quote.id:
 		w.pilot.pin=w.works.site_pin(quote.id)
-		tip("Marked "+w.pilot.pin.name+" · Move within 13 m to deliver")
+		var target:Dictionary=w.career.handover_target(w,quote.id)
+		tip("Marked "+WorkOrder.Plate.desk_label(target)+" · Review within 13 m")
 	else:tip("Build Hearth or a depot to deliver")
 
 func populate()->void:
@@ -891,8 +892,7 @@ func _shipment()->void:
 		row("none","No cargo due","Infrastructure qualification",Career.FOCUS[w.career.era],"")
 		return
 	var quote:Dictionary=w.career.handover(w)
-	var desk:String=w.works.site_name(quote.id) if quote.id else "Hearth or a construction depot"
-	if quote.id:desk+="  %03d   ·   %.0f m"%[quote.id,quote.distance]
+	var desk:String=WorkOrder.Plate.desk_label(quote)
 	if quote.due.is_empty():
 		row("done","Shipment complete","Check remaining objectives","All requested goods have been delivered. Check the programme objectives for the other requirements.","Objectives","","SENT",OKAY)
 	else:

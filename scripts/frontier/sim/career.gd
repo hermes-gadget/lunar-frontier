@@ -187,9 +187,9 @@ func demand()->Dictionary:
 
 func outstanding()->Dictionary:return Supply.shortfall(demand(),deliveries)
 
-func handover(w:Node,id:=0)->Dictionary:
-	# Take stock at the same desk used for the eventual charge. A pack
-	# may be full miles from home but is only eligible at a handover.
+# The same centre and range drive the live order, pin, quote and final
+# handover. A ramp marker is a walking aid, not a second supply radius.
+func handover_target(w:Node,id:=0)->Dictionary:
 	var origin:Vector3=w.actor.position
 	if not id:
 		id=w.works.nearest("depot",origin)
@@ -199,15 +199,19 @@ func handover(w:Node,id:=0)->Dictionary:
 	var site:Dictionary=w.works.sites.get(id,{})
 	if site.get("kind") not in ["hearth","depot"]:site={}
 	var distance:float=origin.distance_to(site.pos) if not site.is_empty() else INF
-	var near:=distance<=13.
-	var have:Dictionary=w.works.available(site.pos) if near else w.pilot.cargo.duplicate()
+	return {"id":id if not site.is_empty() else 0,"site":site,"distance":distance,"near":distance<=13.}
+
+func handover(w:Node,id:=0)->Dictionary:
+	var target:=handover_target(w,id)
+	var near:bool=target.near
+	var have:Dictionary=w.works.available(target.site.pos) if near else w.pilot.cargo.duplicate()
 	var due:=outstanding()
 	var giving:={}
 	for k in due:
 		var n:=mini(due[k],have.get(k,0))
 		if near and n>0:giving[k]=n
-	return {"id":id,"site":site,"distance":distance,"near":near,"available":have,
-		"giving":giving,"due":due,"missing":Supply.shortfall(due,have)}
+	target.merge({"available":have,"giving":giving,"due":due,"missing":Supply.shortfall(due,have)})
+	return target
 
 # A review is an offer against one desk, one order and explicit source IDs.
 # Arrivals can increase local stock during review. A stale confirmation is

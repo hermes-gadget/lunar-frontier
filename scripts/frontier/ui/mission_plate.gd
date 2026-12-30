@@ -1,6 +1,7 @@
 extends RefCounted
 ## A programme receipt is a view of the completed shipment. The next
 ## order uses the live manifest, even while the receipt is being read.
+const Sounding:=preload("res://scripts/frontier/geo/sounding.gd")
 const D:=preload("res://scripts/frontier/ui/draft.gd")
 const Art:=preload("res://scripts/frontier/ui/studies.gd")
 const FLOW:={
@@ -24,6 +25,20 @@ const CARGO:={"frame":"frames","tiles":"tiles","steel":"billets","motor":"motors
 
 # Keep all quantities in narrow desk rows. The full part names stay on
 # the illustrated shipment and in the detailed parts plan.
+# Read only the site and player position. Stock is quoted on review.
+static func desk_label(q:Dictionary)->String:
+	if not q.id:return "Hearth or depot"
+	var kind:="Depot" if q.site.kind=="depot" else "Hearth"
+	var metres:String=Sounding.distance(q.distance)
+	# A visor rounding 13.1 m to 13 m can imply the order is already in reach.
+	if not q.near and q.distance<13.5:metres="%.1f m"%(maxf(13.1,q.distance))
+	return "%s %03d · %s"%[kind,q.id,metres]
+
+static func shipment_advice(q:Dictionary)->String:
+	if not q.id:return "Build Hearth or a depot to deliver. Partial deliveries count."
+	if q.near:return desk_label(q)+". Review goods here. Partial deliveries count."
+	return desk_label(q)+". Mark the desk, then review within 13 m. Partial deliveries count."
+
 static func compact_bill(w:Node,bill:Dictionary)->String:
 	var words:=PackedStringArray()
 	for key in bill:
@@ -169,7 +184,8 @@ static func draw(b,pane:Rect2)->void:
 				if era==3 and w.career.crew==0:
 					detail="For Inez’s kit, keep 1 extra sterile water. Plan the kit separately in Programme → Crew."
 			else:
-				detail="Within 13 m of Hearth or a depot, choose Shipment to review local stock. Partial deliveries count."
+				detail=e.details.get("desk_advice","")
+				if detail.is_empty():detail=shipment_advice(w.career.handover_target(w))
 		elif paid_watch or (mode=="current" and era==8 and topic=="watch"):
 			# Flight 02 can run during the watch. Only departure requires
 			# the full five minutes. A paid flight remains delivered.
