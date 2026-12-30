@@ -293,6 +293,7 @@ static func focus_job(b)->void:
 			want="handover" if b.rows.any(func(e):return e.id=="basalt" and e.details.get("done",false)) else "basalt"
 		elif b.rows.any(func(e):return e.id=="links" and e.details.get("routed",false)):
 			want="links"
+	elif not w.sandbox:want="current"
 	for i in b.rows.size():
 		if b.rows[i].id==want:b.choose(i);break
 

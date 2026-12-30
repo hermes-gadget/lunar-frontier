@@ -381,14 +381,25 @@ func receipts(desk:Dictionary,second:Dictionary)->void:
 	verify(w.career.deliver(w,desk.id,quoted).contains("Stock changed") and current()==before and w.career.deliveries.is_empty(),"Never substitute the pack after stock changes")
 	desk.stock.controller=3
 	quoted=w.career.shipment(w,desk.id)
-	verify(w.career.deliver(w,desk.id,quoted).begins_with("Received"),"Accept requested partial stock")
+	var book=w.book
+	book.open("desk")
+	var row:int=book.rows.find_custom(func(e):return e.id=="handover")
+	if not verify(row>=0,"Start on the active shipment"):return
+	book.choose(row)
+	book.review_delivery(desk.id)
+	if not verify(book.page=="handover" and book.context.offer==quoted,"Same exact partial receipt in review"):return
+	ui.run(book,"send")
+	verify(book.page=="desk" and book.current().id=="handover" and book.message.begins_with("Received"),"Partial stock keeps the same shipment selected")
 	before=current()
 	verify(w.career.deliver(w,desk.id,quoted).contains("Stock changed") and current()==before,"The same confirmation cannot charge twice")
 	verify(w.pilot.cargo.is_empty() and desk.stock=={"controller":1} and second.stock=={"ore":5},"Take pack first and cap by outstanding")
 	verify(w.career.handover(w).giving.is_empty() and w.career.outstanding()=={"shield":1},"Receipt cannot be charged twice")
 	second.stock.shield=2
 	verify(w.career.handover(w).giving=={"shield":1},"Second eligible depot can finish delivery")
-	w.career.deliver(w,desk.id)
+	book.review_delivery(desk.id)
+	ui.run(book,"send")
+	verify(book.page=="desk" and book.current().id=="current","A paid shipment with unfinished work returns to the active objective")
+	book.close()
 	verify(w.career.outstanding().is_empty() and second.stock.shield==1 and w.career.deliveries==w.career.demand(),"Exactly one finished order")
 
 func _delivery_target(b,id:String)->Dictionary:

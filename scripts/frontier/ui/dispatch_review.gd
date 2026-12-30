@@ -104,6 +104,10 @@ static func run(b,key:String)->void:
 		if deciding:b.back()
 		b.back()
 		if b.page=="orders" and q.era!=w.career.era:b.change_tab(-b.tab)
+		# Back restores by row ID. Every era calls the shipment row
+		# "handover", even when the next job starts at a mine.
+		if Sheet.active(b) and (q.era!=w.career.era or w.career.outstanding().is_empty()):
+			Sheet.focus_job(b)
 		b.tip(result)
 		return
 	if key.begins_with("units/"):
