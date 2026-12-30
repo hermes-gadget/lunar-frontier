@@ -391,6 +391,26 @@ func inventory(id:int)->Dictionary:
 	return goods
 
 
+# UI only. The dispatcher's inventory(), route quotes and pickup commands
+# must never use the contents of an offline store.
+func stranded_cargo(id:int)->Dictionary:
+	var goods:={}
+	for kind in ["depot","tank"]:
+		for site:int in _stores(id,kind,false):
+			if site not in w.net.machines:continue
+			var stock:Dictionary=w.net.machines[site].stock
+			for key:String in stock:
+				var units:int=stock[key]
+				if units<=0 or key not in w.net.items or w.net.items[key].fluid!=(kind=="tank"):continue
+				var row:Dictionary=goods.get(key,{"total":0,"site":0,"largest":0})
+				row.total+=units
+				if units>row.largest or (units==row.largest and site<row.site):
+					row.site=site
+					row.largest=units
+				goods[key]=row
+	return goods
+
+
 func stock(id:int,key:String)->int:
 	var n:=0
 	for site in stores(id,key):n+=int(w.net.machines[site].stock.get(key,0))

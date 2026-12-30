@@ -243,6 +243,17 @@ func _reroute(panel,c:Dictionary,line:Dictionary)->void:
 		"Confirm" if hold=="" else "","","READY" if hold=="" else "ON HOLD",LIVE if hold=="" else INFO)
 	panel.row("back","Keep current road","%.0f m"%line.length,"Keep the existing road. A recall stays in effect.","Back")
 
+func _stock_hint(amount:int,stored:Dictionary,unit:String)->String:
+	if stored.is_empty():return "%d %s"%[amount,unit]
+	if amount:return "%d ready   ·   %d offline"%[amount,stored.total]
+	return "%d offline"%stored.total
+
+
+func _power_hint(stored:Dictionary)->String:
+	if stored.is_empty():return ""
+	return "\n%d stored at %s. Check power there to release this cargo."%[stored.largest,Schedule._label(d,stored.site)]
+
+
 func _builder(panel,c:Dictionary)->void:
 	var a:int=c.id
 	var origin:Dictionary=d.stops[a]
@@ -250,6 +261,7 @@ func _builder(panel,c:Dictionary)->void:
 	if c.stage=="goods":
 		panel.heading("Manifest","FROM  "+d.label(a).to_upper(),["At stop","All solids","Fluids"])
 		var inventory:Dictionary=d.inventory(a)
+		var offline:Dictionary=d.stranded_cargo(a)
 		if origin.kind=="station" and panel.tab==0:
 			panel.row("goods/","Passenger service","Seat only","Board from either end. The train waits for you to dismount. Call an empty train from the other platform.","Select")
 		var count:=0
@@ -259,10 +271,12 @@ func _builder(panel,c:Dictionary)->void:
 			var fluid:bool=d.w.net.items[key].fluid
 			if panel.tab==1 and fluid or panel.tab==2 and not fluid:continue
 			var amount:int=inventory.get(key,0)
-			if panel.tab==0 and amount==0:continue
+			var stored:Dictionary=offline.get(key,{})
+			if panel.tab==0 and amount==0 and stored.is_empty():continue
 			count+=1
-			panel.row("goods/"+key,d.w.item(key),"%d available"%amount,
-					"Capacity %d units. Use powered %s within 22 m of each stop."%[cap,"reservoirs" if fluid else "depots"],"Select")
+			var hint:="Capacity %d units. Use powered %s within 22 m of each stop."%[cap,"reservoirs" if fluid else "depots"]
+			panel.row("goods/"+key,d.w.item(key),_stock_hint(amount,stored,"available"),
+					hint+_power_hint(stored),"Select")
 		if count==0:
 			panel.row("show","Browse solid cargo","No local stock","Choose All solids to schedule before loading a depot. Fluids require Switchback tank cars.","All solids")
 		return
@@ -343,6 +357,7 @@ func _pickups(panel,line:Dictionary)->void:
 	panel.heading("Return cargo","FROM  "+d.label(line.b).to_upper(),tabs)
 	var current:String=line.get("return_item","")
 	var stock:Dictionary=d.inventory(line.b)
+	var offline:Dictionary=d.stranded_cargo(line.b)
 	if panel.tab==0:
 		panel.row("pickup/","Return empty","Keep the outward route","No further return pickups. Cargo already aboard still travels home.",
 			"Disable" if current!="" else "Keep empty","","" if current else "Current",DULL)
@@ -352,11 +367,12 @@ func _pickups(panel,line:Dictionary)->void:
 	for key:String in choices:
 		if not d.Returns.allowed(line,key,d.w.net.items):continue
 		var amount:int=stock.get(key,0)
-		if panel.tab==0 and not amount and key!=current:continue
+		var stored:Dictionary=offline.get(key,{})
+		if panel.tab==0 and not amount and key!=current and stored.is_empty():continue
 		if panel.tab and d.w.net.items[key].fluid!=(panel.tab==2):continue
 		var cap:int=d.capacity(line.kind,key)
-		panel.row("pickup/"+key,d.w.item(key),"%d at pickup"%amount,
-			"Collect available cargo on the way home.","Choose" if key!=current else "Keep","",
+		panel.row("pickup/"+key,d.w.item(key),_stock_hint(amount,stored,"at pickup"),
+			"Collect available cargo on the way home."+_power_hint(stored),"Choose" if key!=current else "Keep","",
 			"Current" if key==current else "Max %d"%cap,LIVE if amount else DULL)
 		count+=1
 	if panel.tab==0 and not count:

@@ -102,6 +102,15 @@ func check_offline_manifest()->void:
 	var stock:Dictionary=w.net.machines[5].stock.duplicate()
 	w.works.sites[5].label="East ridge"
 	w.net.machines[5].powered=false
+	var list:=preload("res://scripts/frontier/ui/ledger.gd").new()
+	ui._builder(list,{"id":7,"stage":"goods"})
+	var cargo:Array=list.rows.filter(func(row):return row.id=="goods/ore")
+	expect(cargo.size()==1 and cargo[0].note=="100 offline" and "East ridge" in cargo[0].description,"At stop lists offline goods and identifies their pickup store")
+	expect(list.rows.all(func(row):return row.id!="show") and d.inventory(7).get("ore",0)==0,"No empty yard fallback or false availability")
+	list.rows.clear()
+	ui._pickups(list,{"kind":"terminal","item":"frame","b":7})
+	var back:Array=list.rows.filter(func(row):return row.id=="pickup/ore")
+	expect(back.size()==1 and back[0].note=="100 offline" and "005" in back[0].description,"Return planning identifies the dark depot")
 	var dark:Dictionary=ui._manifest(7,8,"ore")
 	expect(not dark.ready and "Pickup offline" in dark.label and "East ridge" in dark.detail and "005" in dark.detail and "100 stored" in dark.detail,"Find cargo at the named offline store")
 	expect("No stock" not in dark.label and "Bring cargo" not in dark.detail and "power" in dark.detail,"Explain the outage instead of advising a second delivery")
@@ -119,8 +128,18 @@ func check_offline_manifest()->void:
 	w.net.machines[11].powered=false
 	var water:Dictionary=ui._manifest(1,2,"water")
 	expect("Tank" in water.detail and "011" in water.detail and "6 stored" in water.detail and not water.ready,"Name the tank with stranded liquid even with a second powered tank")
-	w.net.machines[11].powered=true
+	w.net.deposit(12,"water",2)
+	var mixed:Dictionary=d.stranded_cargo(1)
+	expect(mixed.water.total==6 and mixed.water.site==11 and d.stock(1,"water")==2,"Keep the powered share available and exclude the offline tank")
+	list.rows.clear()
+	ui._builder(list,{"id":1,"stage":"goods"})
+	var tanks:Array=list.rows.filter(func(row):return row.id=="goods/water")
+	expect(tanks.size()==1 and tanks[0].note=="2 ready   ·   6 offline","List both the live and offline share exactly once")
 	w.net.machines[12].powered=false
+	mixed=d.stranded_cargo(1)
+	expect(mixed.water.total==8 and mixed.water.largest==6 and mixed.water.site==11 and d.stock(1,"water")==0,"Multiple dark tanks report the total with the largest recovery site")
+	w.net.machines[12].stock.erase("water")
+	w.net.machines[11].powered=true
 	expect(d.offline_store(1,"water",true)==0 and ui._manifest(1,2,"water").ready,"An empty offline tank cannot mask a live pickup")
 	w.net.machines[12].powered=true
 	var empty:Dictionary=ui._manifest(8,7,"ore")
