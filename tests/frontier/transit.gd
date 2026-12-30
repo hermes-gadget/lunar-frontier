@@ -94,6 +94,39 @@ func hopper_power(seconds:float)->void:
 func _initialize()->void:_run.call_deferred()
 
 
+func check_offline_manifest()->void:
+	var ui=d._menu
+	var online:Dictionary=ui._manifest(7,8,"ore")
+	var bill:Dictionary=d.cargo_window(7,8,"ore")
+	expect(online.ready and bill.available==100 and bill.ready>0,"Powered pickup sees its iron")
+	var stock:Dictionary=w.net.machines[5].stock.duplicate()
+	w.works.sites[5].label="East ridge"
+	w.net.machines[5].powered=false
+	var dark:Dictionary=ui._manifest(7,8,"ore")
+	expect(not dark.ready and "Pickup offline" in dark.label and "East ridge" in dark.detail and "005" in dark.detail and "100 stored" in dark.detail,"Find cargo at the named offline store")
+	expect("No stock" not in dark.label and "Bring cargo" not in dark.detail and "power" in dark.detail,"Explain the outage instead of advising a second delivery")
+	expect(d.stock(7,"ore")==0 and d.stores(7,"ore").is_empty() and d.cargo_window(7,8,"ore").ready==0,"Offline stock is information only")
+	expect(ui._manifest(1,2,"water").ready and ui._manifest(1,2,"").ready,"An offline depot cannot block fluid or passenger quotes")
+	w.net.machines[6].powered=false
+	var both:Dictionary=ui._manifest(7,8,"ore")
+	expect("Stores offline" in both.label and "005" in both.detail and "006" in both.detail,"Distinguish outages on both sides of the route")
+	w.net.machines[5].powered=true
+	var arrival:Dictionary=ui._manifest(7,8,"ore")
+	expect("Delivery offline" in arrival.label and "006" in arrival.detail and "Supply a powered" not in arrival.detail and not arrival.ready,"Find the receiving depot without requesting a new one")
+	w.net.machines[6].powered=true
+	w.works.sites[5].erase("label")
+	expect(ui._manifest(7,8,"ore")==online and d.cargo_window(7,8,"ore")==bill and w.net.machines[5].stock==stock,"Restored power restores the original quote without moving goods")
+	w.net.machines[11].powered=false
+	var water:Dictionary=ui._manifest(1,2,"water")
+	expect("Tank" in water.detail and "011" in water.detail and "6 stored" in water.detail and not water.ready,"Name the tank with stranded liquid even with a second powered tank")
+	w.net.machines[11].powered=true
+	w.net.machines[12].powered=false
+	expect(d.offline_store(1,"water",true)==0 and ui._manifest(1,2,"water").ready,"An empty offline tank cannot mask a live pickup")
+	w.net.machines[12].powered=true
+	var empty:Dictionary=ui._manifest(8,7,"ore")
+	expect(not empty.ready and "No stock" in empty.label and "Bring cargo" in empty.detail,"An empty powered store still requests cargo")
+
+
 func _run()->void:
 	w=Yard.new()
 	root.add_child(w)
@@ -114,6 +147,7 @@ func _run()->void:
 		for key:String in card.cost:expect(key in w.net.items,"unknown material "+key)
 	w.net.deposit(5,"ore",100)
 	w.net.deposit(11,"water",6)
+	check_offline_manifest()
 	expect(d.create(7,8,"ore")!="","missing drive")
 	w.trail.assign([Vector3(290,0,24),Vector3(135,0,29),Vector3(6,0,24)])
 	w.unlimited=false

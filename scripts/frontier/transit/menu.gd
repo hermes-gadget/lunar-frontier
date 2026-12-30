@@ -20,8 +20,20 @@ func _manifest(a:int,b:int,item:String)->Dictionary:
 	var window:Dictionary=d.cargo_window(a,b,item)
 	if window.is_empty():return {"label":"Passenger service","detail":"No cargo store required.","ready":true}
 	var label:="%s   ·   %d / %d ready"%[d.w.item(item),window.ready,window.capacity]
-	var detail:="%d at origin    /    %d free at destination"%[window.available,window.free]
-	if window.destinations.is_empty():
+	var detail:="%d available at origin    /    %d free at destination"%[window.available,window.free]
+	var source:int=0 if window.available else d.offline_store(a,item,true)
+	var receiver:int=d.offline_store(b,item,false) if window.destinations.is_empty() else 0
+	if source:
+		var units:int=d.w.net.machines[source].stock.get(item,0)
+		detail+="\nPickup    /    %s offline"%Schedule._label(d,source)
+		if units:detail+="   ·   %d stored"%units
+		if not receiver:detail+="\nCheck power at the pickup store."
+	elif not window.available:
+		detail+="\nBring cargo to powered storage at "+d.label(a)+"."
+	if receiver:
+		detail+="\nDelivery    /    %s offline"%Schedule._label(d,receiver)
+		detail+="\nCheck power at both stores." if source else "\nCheck power at the receiving store."
+	elif window.destinations.is_empty():
 		var kind:="reservoir" if d.w.net.items[item].fluid else "depot"
 		detail+="\nSupply a powered "+kind+" within 22 m of "+d.label(b)+"."
 	elif not window.free:
@@ -30,8 +42,12 @@ func _manifest(a:int,b:int,item:String)->Dictionary:
 		detail+="\nCheck outlet space and intake limits at "+", ".join(holds)+"."
 	if not window.booked.is_empty():
 		detail+="\nAlready reserved    /    "+d.w.goods(window.booked)
-	if not window.available:detail+="\nBring cargo to powered storage at "+d.label(a)+"."
-	if not window.ready:label=d.w.item(item)+"   ·   "+("No space" if not window.free else "No stock")
+	if not window.ready:
+		var issue:="No space" if not window.free else "No stock"
+		if source or receiver:
+			issue="Pickup offline" if source else "Delivery offline"
+			if source and receiver:issue="Stores offline"
+		label=d.w.item(item)+"   ·   "+issue
 	return {"label":label,"detail":detail,"ready":window.ready>0}
 
 

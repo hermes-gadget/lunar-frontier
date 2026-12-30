@@ -357,11 +357,29 @@ func stores(id:int,key:String)->Array:
 	return _stores(id,"tank" if w.net.items[key].fluid else "depot")
 
 
-func _stores(id:int,kind:String)->Array:
+# The manifest can point to a dark store without offering its contents
+# for collection. Prefer one that already holds the requested cargo.
+func offline_store(id:int,key:String,pickup:bool)->int:
+	if id not in stops or key not in w.net.items:return 0
+	var kind:="tank" if w.net.items[key].fluid else "depot"
+	var best:=0
+	var score:=-1
+	for site:int in _stores(id,kind,false):
+		if site not in w.net.machines:continue
+		var units:=int(w.net.machines[site].stock.get(key,0)) if pickup else 0
+		if units>score or (units==score and site<best):
+			best=site
+			score=units
+	# An empty offline shed does not explain an empty powered pickup.
+	if pickup and score==0 and not stores(id,key).is_empty():return 0
+	return best
+
+
+func _stores(id:int,kind:String,online:=true)->Array:
 	var result:=[]
 	var origin:Vector3=stops[id].pos
 	for p:Dictionary in w.works.sites.values():
-		if p.kind==kind and p.pos.distance_squared_to(origin)<=22.*22. and w.works.power(p.id):
+		if p.kind==kind and p.pos.distance_squared_to(origin)<=22.*22. and w.works.power(p.id)==online:
 			result.append(p.id)
 	return result
 
