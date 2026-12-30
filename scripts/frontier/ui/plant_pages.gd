@@ -355,10 +355,16 @@ func populate(b)->void:
 			if b.context.has("output"):
 				var product:String=b.context.output
 				b.heading(w.item(product),"Process index    /    Methods for this material",[])
+				var locked:=false
 				for r in w.net.recipes.values():
-					if r.outputs.has(product):_recipe(b,r)
+					if not r.outputs.has(product):continue
+					if b.context.get("unlocked_only",false) and not w.sandbox and (r.era>w.era() or r.alternate and not w.net.learned.has(r.id)):
+						locked=true
+						continue
+					_recipe(b,r)
 				if b.rows.is_empty() and b.query.is_empty():
-					b.row("none","No production method","Field acquisition","Look for this item while exploring.","")
+					if locked:b.row("none","No method unlocked","Production unavailable","Check later orders and research for this material.","")
+					else:b.row("none","No production method","Field acquisition","Look for this item while exploring.","")
 				return
 			var labels:=["All","Unlocked","Recovered"]
 			var areas:=[]
@@ -410,6 +416,13 @@ func populate(b)->void:
 						var note:="%d on list   ·   %.2f kg for this order"%[w.pilot.packing.get(line,0),w.pilot.mass(goals)]
 						b.row("add/"+line,"Add to packing list",note,"Keep this order with other buildings and supplies. Open the combined plan from Orders → Tools.","Add ×%d"%b.quantity(),"Open list")
 			elif b.tab==1:
+				# A named part is already an individual order. Show its current
+				# method and ingredients without opening a copy of the same plan.
+				# Once the forecast covers it, retain the allocation and pickup
+				# panel. Incoming parcels cannot be used until they arrive.
+				if b.context.has("item") and b.context.item in plan.required and b.context.item in plan.tree:
+					chain.rows(b,plan,local)
+					return
 				for k in goals:
 					var ready:bool=not plan.required.has(k)
 					var collect:bool=ready and local.immediate.get(k,0)<goals[k]
@@ -417,7 +430,8 @@ func populate(b)->void:
 					if k in local.cases:detail+="\n\n%d in cases within reach    /    Inventory → Nearby"%local.cases[k]
 					var tag:="IN PROGRESS" if collect and local.free.get(k,0)<goals[k] else "COLLECT" if collect else "READY" if ready else "×%d short"%plan.required[k]
 					var covered:int=goals[k]-plan.required.get(k,0)
-					b.row("part/"+k,w.item(k),"%d covered   /   %d required"%[covered,goals[k]],detail,"Plan separately","Find stock",tag,b.OKAY if ready and not collect else b.WARN,{"goals":goals,"local":local,"plan":plan})
+					var single:bool=b.context.get("item","")==k
+					b.row("part/"+k,w.item(k),"%d covered   /   %d required"%[covered,goals[k]],detail,"Find stock" if single else "Plan separately","" if single else "Find stock",tag,b.OKAY if ready and not collect else b.WARN,{"goals":goals,"local":local,"plan":plan})
 			elif b.tab==2:
 				var staging:=Staging.estimate(w,local,plan)
 				for row:Dictionary in staging.rows:
@@ -652,16 +666,20 @@ func invoke(b,k:String,aux:bool)->void:
 					b.tip("List pinned · reopen from Orders")
 				return
 			var key:=k.substr(5)
-			if aux:
+			if aux or (k.begins_with("part/") and b.context.get("item","")==key):
 				b.child("sources",{"item":key,"exclude":0})
 				return
 			if k.begins_with("part/"):
 				var goals:Dictionary=w.works.target_items(b.context)
-				b.child("plan",{"item":key,"n":goals.get(key,1)})
+				var part:={"item":key,"n":goals.get(key,1)}
+				if b.context.get("portable",false):part.portable=true
+				if b.context.has("preferred"):part.preferred=b.context.preferred.duplicate()
+				b.child("plan",part)
+				b.change_tab(1-b.tab)
 				return
 			if key in w.net.book.RAW:
 				scan_bill(b,key)
-			else:b.child("catalog")
+			else:b.child("catalog",{"output":key,"unlocked_only":true})
 		"grid":
 			if aux:_pin(b,int(k))
 			else:b.child("loads",{"id":int(k)})

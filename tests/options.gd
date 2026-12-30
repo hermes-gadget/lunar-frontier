@@ -117,6 +117,8 @@ func _graphics() -> void:
 	expect(custom.data.dlss==1 and custom.data.frame_gen and custom.data.sun_trace==2,"Keep unavailable settings")
 	expect(custom.upscaler()==1 and is_equal_approx(custom.render_scale(),.9),"Resume saved FSR filter")
 	expect(not custom.allows("frame_gen") and not custom.allows("dlss") and not custom.allows("sun_trace"),"No unsupported controls")
+	expect(not custom.device.DRIVER_FRAMES_VALIDATED and not custom.device.MOTION_VALIDATED,"No automatic interpolation in this release")
+	# Simulate the provider after detection for coexistence and fallback tests.
 	custom.device.dlss_mode=17
 	custom.device.rays=true
 	expect(custom.upscaler()==17 and not custom.allows("frame_gen"),"DLSS alone cannot interpolate")

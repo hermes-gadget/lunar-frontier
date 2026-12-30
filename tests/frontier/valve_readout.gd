@@ -106,4 +106,13 @@ func exercise():
 	verify(w.survival.station==0 and kept>before+120. and absf(kept-w.pilot.reserve-100./60.)<.1,"Early disconnect preserves oxygen")
 	v.radio_t=0.
 	await inspect_view("04-released",["Connect suit"],["Valve   ~"])
+	# Finish a fill between ordinary aim updates. The first released frame
+	# must agree with the actual hose even when the view is unchanged.
+	w.pilot.reserve=w.pilot.capacity()-2.
+	await tap(KEY_E)
+	for i in 40:
+		if not w.survival.station:break
+		await wait()
+	verify(w.survival.station==0 and w.pilot.reserve>w.pilot.capacity()-.5,"Automatic valve release")
+	verify(w._target==station and w.prompt==w.controls.hint("use")+"   Connect suit","Released valve action in the first visible frame")
 	finish()

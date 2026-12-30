@@ -64,8 +64,11 @@ func _surface()->void:
 	verify(w.lighting.env.tonemap_exposure==exposure,"Field exposure isolated")
 	await tap(KEY_ESCAPE)
 	verify(not paused and not p.active and w.camera.current and w.visor.get_parent().visible,"Restore HUD and camera")
-	await wait(3)
-	verify(w.elapsed>time,"Expedition resumed")
+	# Colony production runs in 0.1 s steps. Allow a full step from any
+	# phase, then require it to advance without replaying the frozen time.
+	var before:float=w.elapsed
+	await wait(7)
+	verify(w.elapsed>before and w.elapsed-time<.201,"Expedition resumed at normal speed")
 	await _take("resumed")
 	await _pause_capture()
 	await _trigger_edges()

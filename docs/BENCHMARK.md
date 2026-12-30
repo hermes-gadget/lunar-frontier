@@ -38,7 +38,7 @@ Use a window that fits the desktop. The 1920 × 1080 starting point is a propose
 
 ### Optional renderer comparisons
 
-This build keeps **Motion 2×** disabled while the visor registration checks are pending. The runner recognises the option and reports an incomplete comparison when the feature is unavailable. Stock Godot builds also lack the NVIDIA Streamline renderer needed for DLSS, DLAA and DLSS-G. Only compare runs that report the requested features as active.
+This build keeps **Motion 2×** and **DLSS frame generation** disabled. Motion still needs integrated visor and timing checks. The driver path needs physical presentation, latency and camera shutdown checks even on a custom renderer. The runner reports an incomplete comparison for unavailable features. Stock Godot also lacks the NVIDIA Streamline renderer needed for DLSS and DLAA. Only compare runs that report the requested features as active.
 
 Specify `--scene habitat`, `--scene factory`, `--scene construction` or `--scene crossing` for surface rays, Motion 2× or an NVIDIA mode. The flight camera suspends interpolation. The orbital feed switches away from surface rays and uses FSR 2 for a DLSS window. The runner rejects comparisons that would mix these paths. Baseline and FSR 2 alone can still run all five scenes.
 

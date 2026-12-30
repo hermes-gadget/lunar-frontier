@@ -100,6 +100,7 @@ var _career_t:=0.
 var _cache_nodes:={}
 var _jump:=false
 var _target:=0
+var _survey_station:=0
 var _resource:={}
 var _held:=""
 var _timer:=0.
@@ -820,6 +821,7 @@ func _turn_hint(delta:Vector3)->String:
 	return cue
 
 func _survey()->void:
+	_survey_station=survival.station
 	var feet:=actor.position
 	var sight:=-camera.global_basis.z
 	var look:=cast_ray(camera.position,camera.position+sight*8.)
@@ -1492,6 +1494,9 @@ func _physics_process(dt:float)->void:
 		return
 	work.preview(dt)
 	_refresh_yard()
+	# A powered fill can finish on the same tick as the key press. Reflect
+	# the actual coupling before drawing another interaction prompt.
+	if _survey_station!=survival.station:_survey()
 	var lit:=pilot.lamp and pilot.charge>0. and not freight.riding and not work.mast
 	if lit:
 		# Dim quickly on approach, recover gently as the player looks away.

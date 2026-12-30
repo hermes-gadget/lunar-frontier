@@ -5,6 +5,9 @@ extends RefCounted
 # Keep the prototype inactive until reversal, stop and HUD alignment
 # have passed on the integrated renderer. Saved choices survive this gate.
 const MOTION_VALIDATED := false
+# A driver accepting a request does not verify presentation, latency or
+# shutdown when the next camera has no DLSS pass. Test these independently.
+const DRIVER_FRAMES_VALIDATED := false
 const SCALES := [1., 2./3., .58, .5, 1.]
 # Session-only. A failed pipeline must not be retried on every unrelated
 # Apply. Leave the player's preference intact for a later launch.
@@ -47,6 +50,7 @@ func detect(forward: bool) -> void:
 	if not ClassDB.class_has_integer_constant(&"Viewport",&"SCALING_3D_MODE_DLSS"):return
 	if not _supports(sl,&"STREAMLINE_CAPABILITY_DLSS"):return
 	dlss_mode = ClassDB.class_get_integer_constant(&"Viewport",&"SCALING_3D_MODE_DLSS")
+	if not DRIVER_FRAMES_VALIDATED:return
 	# The NVIDIA renderer schedules interpolation from the DLSS pass
 	# and enables low-latency Reflex while generated frames are active.
 	frames = ClassDB.class_has_method(&"Viewport",&"set_frame_generation") \

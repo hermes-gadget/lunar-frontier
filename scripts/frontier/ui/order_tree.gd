@@ -39,8 +39,8 @@ func _order_state(b)->Dictionary:
 		if not active.any(func(context):return is_same(context,_orders[i].context)):
 			_orders.remove_at(i)
 	for state in _orders:
-		if is_same(state.context,b.context):return state
-	var state:={"context":b.context,"expanded":{},"visible":{}}
+		if is_same(state.context,b.context) and state.tab==b.tab:return state
+	var state:={"context":b.context,"tab":b.tab,"expanded":{},"visible":{}}
 	_orders.append(state)
 	return state
 
@@ -87,7 +87,8 @@ func _add(b,node:Dictionary,local:Dictionary,allocated:Dictionary,visible:Dictio
 	var slot:=path+"/"+item
 	var id:="chain/"+item+slot
 	var share:Dictionary=allocated[slot]
-	var opened:bool=node.recipe!="" and expanded.has(id)
+	var component:bool=b.tab==1 and level==0
+	var opened:bool=node.recipe!="" and (component or expanded.has(id))
 	var title:String="   ".repeat(mini(3,level))+("↳  " if level else "")+w.item(item)
 	var mark:="%d short"%node.required if node.required else "×%d"%node.n
 	var later:bool=share.arriving>0 or share.pending>0 or share.planned>0
@@ -101,10 +102,14 @@ func _add(b,node:Dictionary,local:Dictionary,allocated:Dictionary,visible:Dictio
 		label="%s    ×%d"%[tool,node.runs]
 		action="Collapse" if opened else "Expand"
 		other="Craft" if r.maker=="field" else "Compare"
+		if component:
+			action="View recipe" if r.maker=="field" else "Compare methods"
+			other="Find stock"
 	elif node.required>0:
 		label="Need %d more"%node.required
 		action="Scan" if item in w.net.book.RAW else "Methods"
-		if action=="Methods":other="Sources"
+		if component:other="Find stock"
+		elif action=="Methods":other="Sources"
 	elif later:label="Covered by forecast" if not share.planned else "Uses planned output"
 	elif take>0:
 		label="Collect %d nearby"%take
@@ -122,7 +127,11 @@ func invoke(b,id:String,aux:bool)->void:
 	var n:Dictionary=entry.details.node
 	var w:Node=b.w
 	if n.recipe:
-		if not aux:
+		if b.tab==1 and entry.details.level==0:
+			if aux:b.child("sources",{"item":n.item,"exclude":0})
+			elif w.net.recipes[n.recipe].maker=="field":w.open_recipe(n.recipe,true)
+			else:b.MethodReview.open(b,[n.item])
+		elif not aux:
 			if expanded.has(id):expanded.erase(id)
 			else:expanded[id]=true
 			b.rebuild()
@@ -190,7 +199,7 @@ static func draw(b,r:Rect2,e:Dictionary)->void:
 	D.fit(b,at,status,38,width,D.INK,D.TITLE)
 	D.fit(b,at+Vector2.DOWN*39.,"%d covered    /    %d needed"%[n.n-n.required,n.n],23,width,D.NOTE)
 	if recipe:
-		var use:="%d runs    /    %s nominal"%[n.runs,duration(n.runs*recipe.seconds)]
+		var use:="%d %s    /    %s nominal"%[n.runs,"run" if n.runs==1 else "runs",duration(n.runs*recipe.seconds)]
 		if maker!="field" and not local.ready.get(maker,false):use+="    ·    Check station"
 		D.fit(b,at+Vector2.DOWN*74.,use,22,width,D.NOTE,b.strong)
 		var yield_per_run:int=recipe.outputs[item]

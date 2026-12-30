@@ -36,7 +36,61 @@ func quote()->void:
 	await tap(KEY_ENTER)
 	await capture("05-deeper")
 	b.close()
+	await _component_inputs()
 	verify(w.next_id==uid and w.net.machines.is_empty() and w.pilot.cargo==original and w.pilot.checklist.is_empty() and not w.ops.forge,"Advisory planning neither spends nor queues")
+
+func _component_inputs()->void:
+	var b=w.book
+	var root:="chain/chassis/chassis"
+	b.open("plan",{"item":"chassis","n":1})
+	b.change_tab(1)
+	if not verify(b.rows.size()==5 and b.current().id==root,"An individual chassis opens straight to the four inputs"):return
+	var node:Dictionary=b.current().details.node
+	var amounts:={}
+	for child in node.children:amounts[child.item]=child.n
+	verify(amounts=={"suspension":2,"rim":2,"axle":1,"truss":1} and w.net.recipes[node.recipe].maker=="assembler","Quote the exact assembler bill")
+	verify(b.current().verb=="Compare methods" and b.current().aux=="Find stock","Replace a recursive order with method and stock controls")
+	await capture("06-chassis")
+	await tap(KEY_ENTER)
+	if not verify(b.page=="method_review" and b.history.size()==1,"The primary button opens methods once"):return
+	await tap(KEY_ESCAPE)
+	if not verify(b.page=="plan" and b.tab==1 and b.current().id==root,"Back restores the selected component"):return
+	await pad(JOY_BUTTON_X)
+	verify(b.page=="sources" and b.context.item=="chassis","Find finished chassis instead of changing production")
+	b.back()
+	var branch:="chain/suspension/chassis/suspension"
+	if not await choose_row(branch):return
+	verify(b.current().verb=="Collapse" and b.rows.size()==8,"Show the bogie's three ingredients")
+	await capture("07-bogies")
+	b.change_tab(-1)
+	verify(b.rows[1].id==root and b.rows[1].verb=="Expand","The bill retains an independent disclosure state")
+	b.change_tab(1)
+	verify(b.rows.size()==8,"Components retains the open bogie")
+	w.pilot.cargo.chassis=1
+	b.rebuild()
+	verify(b.rows.size()==1 and b.current().id=="part/chassis" and b.current().verb=="Find stock","An acquired chassis no longer quotes its inputs")
+	await tap(KEY_ENTER)
+	verify(b.page=="sources" and b.context.item=="chassis","A complete component opens the stock finder")
+	b.back()
+	w.pilot.cargo.erase("chassis")
+	b.rebuild()
+	verify(b.current().id==root and b.current().verb=="Compare methods","The live shortage restores the method")
+	b.close()
+	b.open("plan",{"design":"kestrel","n":1})
+	b.change_tab(1)
+	if not await choose_row("part/chassis"):return
+	verify(b.page=="plan" and b.tab==1 and b.current().id==root and b.history.size()==1,"From the rover go straight to the required chassis inputs")
+	await tap(KEY_ESCAPE)
+	verify(b.context.get("design")=="kestrel" and b.tab==1 and b.current().id=="part/chassis","Back to the rover and the original part")
+	b.close()
+	b.open("plan",{"item":"frame","n":2,"portable":true})
+	b.change_tab(1)
+	if not verify(b.current().verb=="View recipe" and b.rows.size()==2 and b.rows[1].details.node.required==3,"Two field frames use the one free ore exactly once"):return
+	await tap(KEY_ENTER)
+	verify(b.page=="craft" and b.current().id=="field_frame","Open the matching portable recipe directly")
+	await tap(KEY_ESCAPE)
+	verify(b.page=="plan" and b.tab==1 and b.quantity()==2 and b.context.portable,"Keep quantity and method through Craft")
+	b.close()
 
 func exercise()->void:
 	await cold()

@@ -405,6 +405,8 @@ Salvage previews include connected lines and cargo. The review for a group, a br
 
 ## Plan a rover
 
+To see what goes into a single part, open its plan and select **Components**. A modular rover chassis uses two rocker bogies, two compliant rims, one drive axle and one truss. The assembler and the parts it still needs appear together. Expand a bogie to see its own inputs. **Find stock** checks for an existing chassis. **Compare methods** reviews production without starting a job.
+
 Open the Kestrel in Construction and choose **Plan**, press **P** or click the right stick. The combined estimate reserves completed components first. It counts a part that could go into either the suspension or the drive only once. Review the components, production runs, needed machine time and available local stock on separate tabs. A machine's output stays there until you move it to your pack, a parked rover or a nearby depot.
 
 Choose **Track on visor** to watch the finished parts accumulate. Open the pinned list from the field desk to review the plan anywhere. The amounts change with the parts available at your location. A separate marker on the map still points to the selected deposit or site.
