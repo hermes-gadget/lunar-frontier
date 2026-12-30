@@ -104,6 +104,7 @@ func return_dial()->void:
 			verify(Rect2(Vector2.ZERO,v.span).encloses(panel),"Return instruments stay on the visor")
 			for j in i:verify(not panel.intersects(v._windows[j]),"Both bearings clear the oxygen warning and the gauge")
 		await capture("return-%d"%roundi(scale*100.))
+	await transport_option()
 	# The Water and Air journey can require a turn, an elevation change and
 	# a separate vehicle pin whilst the suit is showing a return deficit.
 	for key in ["ice","frost","basalt"]:
@@ -126,6 +127,53 @@ func return_dial()->void:
 	v.minimal=true
 	p.pin=pin
 	w.focus=focus
+
+func transport_option()->void:
+	var f=w.freight
+	var p=w.pilot
+	var route=w.return_walk
+	var alarm=v.exposure
+	var position:Vector3=w.actor.position
+	var tracked:Dictionary=p.pin.duplicate(true)
+	var scanned:Dictionary=w.focus.duplicate(true)
+	var previous:float=p.reserve
+	var sprint:bool=p.sprinting
+	var id:int=w.allocate()
+	f.install({"id":id,"kind":"kestrel","pos":position+Vector3.LEFT*210.,"yaw":0})
+	var rover=f.rover
+	var pose:Transform3D=rover.transform
+	p.reserve=320.
+	p.sprinting=true
+	var cab:Dictionary=alarm.read(w)
+	verify("01:56 short on foot" in cab.action and "Kestrel" in cab.action and "270°" in cab.action and "210 m" in cab.action,"Aim at a closer usable truck when walking back would run out of air")
+	verify(alarm.return_needle(cab,0.).is_equal_approx(Vector2.LEFT),"The warning needle follows the vehicle")
+	for scale in [1.,1.25]:
+		v.interface_scale=scale
+		var text:=await frame()
+		verify("Kestrel" in text and "01:56 short on foot" in text and "02:40" in text,"Sprinting changes the clock but retains the walking deficit")
+		for i in v._windows.size():
+			var box:Rect2=v._windows[i]
+			verify(Rect2(Vector2.ZERO,v.span).encloses(box),"Transport bearing is inside the viewport")
+			for j in i:verify(not box.intersects(v._windows[j]),"Transport option clears the other instruments")
+	p.emergency=true
+	verify("Release reserve" in alarm.read(w).action,"An available reserve still comes first")
+	p.emergency=false
+	f.energy=0.
+	verify("Valve" in alarm.read(w).action,"A flat battery cannot offer a ride")
+	f.energy=.5
+	rover.transform=Transform3D(Basis(Vector3.RIGHT,PI),pose.origin)
+	verify("Valve" in alarm.read(w).action,"Do not route to an overturned rover")
+	rover.transform=pose
+	p.reserve=70.
+	verify("Valve" in alarm.read(w).action,"The truck is also out of walking range")
+	p.reserve=0.
+	verify("Kestrel" not in alarm.read(w).action,"The vehicle is not a source of air")
+	p.reserve=470.
+	verify("Walk to the valve" in alarm.read(w).action,"A walkable return retains its own guidance")
+	verify(p.pin==tracked and w.focus==scanned and route.valve and route.seconds==436,"No replacement of pin, scan or walking destination")
+	f.remove(id)
+	p.sprinting=sprint
+	p.reserve=previous
 
 func oxygen()->void:
 	var p=w.pilot

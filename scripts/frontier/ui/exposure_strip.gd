@@ -50,6 +50,18 @@ func _departure(w:Node)->Dictionary:
 		else:action="Pack → Equipment   ·   "+step if step else "Restore the dock before EVA"
 	return {"mark":"oxygen","title":title,"action":action,"dock_issue":id!=0 and issue!=""}
 
+# Show a bearing, never a refill or a promise about terrain. The foot
+# deficit still refers to the valve or lock. No pin or focus is changed.
+static func _transport(w:Node)->Vector3:
+	var f=w.freight
+	if w.work.mast or f.riding or not f.vehicle or not f.rover or not f.rover.parked:return Vector3.ZERO
+	if f.swing.active or f.rover.jacked or f.tipped() or f.rover.high_centered or f.energy<=0.:return Vector3.ZERO
+	var delta:Vector3=f.rover.global_position-w.actor.position
+	var metres:=delta.length()
+	if metres>=w.return_walk.point.distance_to(w.actor.position):return Vector3.ZERO
+	if ceili(metres/ReturnWalk.EVA.WALK)>=ReturnWalk.walking_seconds(w):return Vector3.ZERO
+	return delta
+
 func _suit(w:Node)->Dictionary:
 	if w.actor.comfortable:return _departure(w)
 	var p=w.pilot
@@ -93,12 +105,18 @@ func _suit(w:Node)->Dictionary:
 			else:action="Return now   ·   Save the reserve"
 		elif route.safe:
 			action="Reach the valve" if route.valve else "Reach the airlock"
+			var delta:Vector3=route.point-w.actor.position
 			if margin and not empty:
 				if spare<0:
-					action=ReturnWalk.duration(-spare)+" short on foot   ·   "+("Valve" if route.valve else "Airlock")
+					var place:="Valve" if route.valve else "Airlock"
+					var cab:=_transport(w)
+					if cab!=Vector3.ZERO:
+						place="Kestrel"
+						delta=cab
+						if delta.length()<=12.:place+=" "+Sounding.distance(delta.length())
+					action=ReturnWalk.duration(-spare)+" short on foot   ·   "+place
 				elif p.sprinting:
 					action="Walk to the valve" if route.valve else "Walk to the airlock"
-			var delta:Vector3=route.point-w.actor.position
 			if empty and route.seconds>ceili(p.health/w.survival.SUFFOCATION):
 				action="%d s left   ·   %s ~%d s"%[ceili(p.health/w.survival.SUFFOCATION),"Valve" if route.valve else "Airlock",route.seconds]
 				if delta.length()>12.:action+="   %03d°"%Sounding.bearing(delta)
