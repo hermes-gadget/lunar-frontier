@@ -235,6 +235,35 @@ func collection()->void:
 	verify(b.page=="plan","An old click cannot open a superseded pickup")
 	b.back()
 
+func idle_batches()->void:
+	var id:=48
+	var old:Dictionary=w.pilot.cargo.duplicate()
+	w.pilot.cargo={"ice":5}
+	verify(w.net.add(id,"purifier",Vector3.ZERO,0.),"Place a walk-up ice purifier")
+	w.works.sites[id]={"kind":"purifier","pos":Vector3.ZERO,"id":id,"yaw":0}
+	var m:Dictionary=w.net.machines[id]
+	m.recipe="clean_water"
+	m.limited=true
+	var options:Dictionary=b.stores._batch_choices(w,id)
+	verify(options.get("ice","")=="purifier" and options.get("filter","")=="clean_water","Prefer the selected method, then a supplier for its ingredients")
+	verify(not options.has("frame") and not options.has("water"),"Skip unrelated parts and liquids")
+	verify(w.ops.transfer(1,id,"ice",5).begins_with("No active order") and not m.stock and w.pilot.cargo.ice==5,"Manual refusal identifies the idle queue")
+	m.recipe="nitrogen"
+	verify(b.stores._batch_choices(w,id).get("ice","")=="nitrogen","A repeat visit should keep the active compatible recipe")
+	m.recipe="clean_water"
+	m.limited=false
+	verify(b.stores._batch_choices(w,id).is_empty(),"Continuous machines retain normal transfers")
+	m.limited=true
+	w.actor.position=Vector3(13.,0.,0.)
+	verify(b.stores._batch_choices(w,id).is_empty(),"Walking away disables the batch link")
+	w.actor.position=Vector3.ZERO
+	var msg:String=w.net.enqueue_list(id,{"purifier":1},w.era())
+	verify(msg=="" and b.stores._batch_choices(w,id).is_empty(),"Live orders go straight to loading")
+	verify(w.net.manual_space(id,"ice")==1,"A single melt requires exactly one ice parcel")
+	w.net.remove(id)
+	w.works.sites.erase(id)
+	w.pilot.cargo=old
+
 func exercise()->void:
 	root.disable_3d=true
 	root.content_scale_size=Vector2i(960,540)
@@ -260,6 +289,7 @@ func exercise()->void:
 	await surplus()
 	await collection()
 	await compact()
+	idle_batches()
 	verify(w.pilot.cargo==cargo and w.net.machines.is_empty() and w.ops.forge.is_empty() and w.pilot.checklist.is_empty(),"Planner actions never spend, queue or pin")
 	w.free()
 	await process_frame

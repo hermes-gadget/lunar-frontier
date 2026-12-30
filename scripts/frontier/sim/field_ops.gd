@@ -287,6 +287,7 @@ func transfer(a:int,b:int,key:String,count:int)->String:
 			var note:String=depot_room(b,key,quantity).get("reason","")
 			if note!="":return note
 		if stored<=0 and w.net.machines[b].limited:
+			if w.net.machines[b].jobs.is_empty():return "No active order   ·   Choose a batch in Recipe and orders"
 			if not w.net.queue_missing(b).has(key):return "No more needed by this queue"
 			return "Clear outputs to free queue space"
 	if stored==0:return "Full or incompatible hold"

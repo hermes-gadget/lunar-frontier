@@ -128,6 +128,40 @@ func supply_rack(b,id:int)->void:
 			b._reveal()
 			return
 
+# A finished batch accepts no more ingredients. Offer a visit to Batch
+# with a compatible process selected. Never enqueue or transfer on entry.
+func _batch_choices(w:Node,id:int)->Dictionary:
+	var m:Dictionary=w.net.machines.get(id,{})
+	if m.get("recipe","")=="" or not m.limited or not m.jobs.is_empty():return {}
+	if not w.ops.within_reach(id) or w.net.refuge_recipes.has(id):return {}
+	var result:={}
+	var inputs:Dictionary=w.net.recipes[m.recipe].inputs
+	var scores:={}
+	for k in w.net.options(id,w.era(),w.sandbox):
+		var r:Dictionary=w.net.recipes[k]
+		# Prefer the last process, then an ingredient of that process.
+		var priority:=2 if k==m.recipe else (1 if r.outputs.keys().any(func(item):return inputs.has(item)) else 0)
+		for key in r.inputs:
+			if w.net.items[key].fluid or priority<=scores.get(key,-1):continue
+			result[key]=k
+			scores[key]=priority
+	return result
+
+func _visit_batch(b,key:String,quote:Dictionary)->void:
+	var w:Node=b.w
+	var id:int=b.subject()
+	if b.tab!=1 or id!=quote.site or not w.pilot.cargo.get(key,0) or _batch_choices(w,id).get(key)!=quote.batch or w.net.manual_space(id,key)>0:
+		b.tip("Orders or cargo changed   ·   Check Store")
+		return
+	b.child("configure",{"id":id,"n":1})
+	if b.page!="configure" or b.subject()!=id:return
+	b.change_tab(1-b.tab)
+	for i in b.rows.size():
+		if b.rows[i].id==quote.batch:
+			b.choose(i)
+			b._reveal()
+			return
+
 func _stock(b,source:int,destination:int)->void:
 	var w:Node=b.w
 	var stock:Dictionary=w.ops.stock(source)
@@ -135,6 +169,7 @@ func _stock(b,source:int,destination:int)->void:
 	var job:=_pack_job(w) if not targets.is_empty() else ""
 	var focus:=Job.recipe(w,Job.next_part(w)) if not targets.is_empty() else ""
 	var window:Dictionary=w.net.queue_window(source)
+	var choices:=_batch_choices(w,destination) if b.page=="transfer" and source==1 else {}
 	var keys:Array=b.manifest.sorted_keys(b,stock)
 	for key in keys:
 		var data:Dictionary=w.net.items[key]
@@ -150,6 +185,12 @@ func _stock(b,source:int,destination:int)->void:
 				else:desc+="No units reserved for an order."
 			elif room.free<stock[key]:desc+="Taking reserved parts can stall the queue."
 			else:desc+="You can take this stack without interrupting an order."
+		if key in choices and not w.net.manual_space(destination,key) and not w.ops.is_rare(key):
+			var recipe:String=choices[key]
+			var name:String=w.net.recipes[recipe].name
+			desc+="\n\nThis machine has finished its orders. Review "+name+" on Batch, then queue a run before loading "+w.item(key).to_lower()+". Your stack stays in the pack."
+			b.row("stack/"+key,w.item(key),"No order   ·   "+name,desc,"View batch","Plan parts","× %d"%stock[key],b.WARN,{"site":destination,"batch":recipe})
+			continue
 		var action:="Move" if destination else "Drop"
 		if data.fluid:
 			if source in w.caches:
@@ -729,6 +770,9 @@ func invoke(b,k:String,aux:bool)->void:
 			b.tip("Selection changed. Review the stack.")
 			return
 		var item:=k.substr(6)
+		if not aux and b.page=="transfer" and b.current().details.has("batch"):
+			_visit_batch(b,item,b.current().details)
+			return
 		if not aux and b.current().get("intake",0)>0:
 			b.child("intake",{"id":b.subject(),"item":item,"n":b.current().intake})
 			return
