@@ -69,9 +69,12 @@ func _initialize():
 		assert(FileAccess.get_file_as_bytes(first+suffix)==old_bytes)
 	assert(FileAccess.file_exists(backup) and FileAccess.file_exists(Archive.path_for("slot2")))
 	assert(archive.activate_frontier()==0)
-	var record={"schema":2,"district":3,"seed":55,"next_id":2,"seconds":1.0,"sandbox":false,"unlimited":false,
+	var record={"schema":Archive.Expansion.FORMAT,"district":3,"seed":55,"next_id":2,"seconds":1.0,"sandbox":false,"unlimited":false,
 		"actor":{"p":Vector3(7800,112,-200),"v":Vector3.ZERO,"yaw":0.0,"pitch":0.0},
 		"pilot":pilot.snapshot(),"geography":{},"hab":{},"industry":{},"construction":{},"freight":{},"port":{},"career":{"era":0}}
+	var retired:Dictionary=record.duplicate(true)
+	retired.schema=2
+	assert(not Archive.Expansion.valid(retired))
 	assert(archive.save("slot1",record,"Test","Order 1"),archive.error)
 	assert(Archive.new().activate_frontier()==0)
 	assert(archive.read("slot1").state==record)

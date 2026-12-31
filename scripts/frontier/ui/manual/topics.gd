@@ -62,7 +62,7 @@ const ARTICLES:={
 		"terms":"2.0 2.1 2.2 upgrade update continuity continue load game save game campaign sandbox unlimited materials free play post launch old colony",
 		"keys":[["pause","Pause menu"]],
 		"steps":[
-			["Existing save","Load an earlier colony from the same profile. You have 60 active minutes of protection to connect water and power and prove Hearth."],
+			["Existing save","This edition uses a new profile for colonies and designs. Older campaigns remain in their own edition. Save inside Pause."],
 			["Sandbox","Choose New expedition → Sandbox. All designs are unlocked. Set Unlimited on the mode screen for free materials. Facilities still need power."],
 			["Free play","After Mars departure, save and resume the same campaign. Programme has surface contracts. Spaceport → Service trials tracks optional tanker runs."]]},
 	"survey_team":{"chapter":0,"title":"Missing survey teams","note":"Two instrument finds","icon":"scanner","link":"research",

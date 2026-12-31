@@ -1,6 +1,7 @@
 extends RefCounted
 ## Shipping manifest. The open pack on the left and the specimen slip on
 ## the right both refer to the live order, including its reserved parts.
+const Holds:=preload("res://scripts/frontier/industry/holds.gd")
 const D:=preload("res://scripts/frontier/ui/draft.gd")
 const F:=preload("res://scripts/frontier/ui/folio.gd")
 const Face:=preload("res://scripts/frontier/ui/press_face.gd")
@@ -61,6 +62,9 @@ static func draw(b)->void:
 		F.counter(b,Rect2(area.position.x,area.end.y-60.,area.size.x,60.),amount_label,true)
 		area=area.grow_individual(0,0,0,-76.)
 	if e.id.begins_with("stack/"):
+		if transfer and Holds.owns(b.w.net.machines.get(b.subject(),{})):
+			_cells(b,area,e)
+			return
 		_stack(b,area,e,transfer)
 		return
 	if e.id in ["supply","supply_next","make_room"]:
@@ -68,6 +72,62 @@ static func draw(b)->void:
 		return
 	D.heading(b,sheet,b.title,e.name)
 	D.note(b,area.grow_individual(0,-145.,0,0),e.description)
+
+# The left manifest selects a material. Its physical stacks light up here.
+# Never draw the scheduled shipment as available stock.
+static func _cells(b,r:Rect2,e:Dictionary)->void:
+	var net=b.w.net
+	var m:Dictionary=net.machines[b.subject()]
+	var gauge:=Holds.ledger(net,m.id)
+	var key:String=e.get("id","").trim_prefix("stack/")
+	var label:String=Holds.status(net.items,m) if key=="" else b.w.item(key)
+	if gauge.capacity==0:label="Container travelling"
+	var title:String="Box %03d"%m.box_id if m.kind=="cradle" else b.title
+	if b.page=="station":title=b.w.works.site_name(m.id)
+	D.heading(b,r,title,label)
+	var top:=r.position+Vector2.DOWN*132.
+	D.fit(b,top,Holds.payload(gauge),24,r.size.x,D.INK,b.strong)
+	if not gauge.capacity:
+		D.note(b,r.grow_individual(0,-175.,0,0),"The belts open again when a container returns.")
+		return
+	var cells:=Holds.cells(net.items,m.stock)
+	top.y+=33.
+	var cols:=4 if gauge.capacity<=16 else 8
+	var rows:=ceili(float(gauge.capacity)/cols)
+	var step:=minf(104.,minf(r.size.x/cols,(r.end.y-top.y-86.)/rows))
+	var count:int=m.stock.get(key,0)
+	if step>=22.:
+		for i:int in gauge.capacity:
+			var cell:=Rect2(top+Vector2(i%cols,floori(float(i)/cols))*step,Vector2.ONE*step).grow(-2.)
+			var full:=i<cells.size()
+			var on_way:bool=not full and i<gauge.stored+gauge.incoming
+			var sel:bool=full and cells[i].key==key
+			b.draw_rect(cell,D.FAINT if full else D.LIFT)
+			if on_way:
+				b.draw_line(cell.position+Vector2(2,2),cell.end-Vector2(2,2),D.ORANGE,2.,true)
+			if not full:continue
+			var cargo:Dictionary=cells[i]
+			Art.specimen(b,cargo.key,cell.get_center()-Vector2.DOWN*step*.07,step*.68)
+			D.rule(b,Vector2(cell.position.x,cell.end.y-4.),cell.size.x*float(cargo.count)/cargo.max,D.GREEN,4.)
+			if sel:b.draw_rect(cell,D.ORANGE,false,4.)
+			if step>=52.:
+				var ink:=Rect2(cell.end-Vector2(34,29),Vector2(32,23))
+				b.draw_rect(ink,D.PAPER)
+				b.copy(ink.get_center(),str(cargo.count),20,D.INK,D.TITLE,.5)
+		top.y+=rows*step+22.
+	if key=="":
+		var code:="Open Transfer to take or store cargo." if b.page=="station" else "Use Store to load from your pack."
+		D.fit(b,top,code,23,r.size.x,D.NOTE)
+		return
+	var note:="%d stored   ·   %d per stack   ·   %.2f kg each"%[count,Holds.size_for(net.items[key]),net.items[key].kg]
+	D.fit(b,top,note,22,r.size.x,D.INK,b.strong)
+	var free:int=net.manual_space(m.id,key)
+	var next:="Room for %d more"%free
+	if e.get("move",0)>0:next="%s ×%d   ·   %.1f kg"%["Take" if b.tab==0 else "Store",e.move,e.move*net.items[key].kg]
+	if "blocked" in e:next=e.blocked
+	elif e.get("intake",0)>0 or (b.tab==1 and not free):next=e.get("note","Check the intake limit and payload.")
+	elif gauge.units.get(key,0)>0:next+="   ·   %d incoming"%gauge.units[key]
+	D.fit(b,top+Vector2.DOWN*34.,next,22,r.size.x,D.RED if "blocked" in e else D.GREEN,b.strong)
 
 # The slot ledger is separate from the stacks that can actually be taken.
 # Keep the material already charged into a tool and cargo still on a line
@@ -113,6 +173,9 @@ static func _station(b,r:Rect2)->void:
 	var w:Node=b.w
 	var id:int=b.subject()
 	var m:Dictionary=w.net.machines[id]
+	if Holds.owns(m):
+		_cells(b,r,{})
+		return
 	var inbound:Dictionary=w.net.incoming(id)
 	var batch:bool=m.reserved>0 and m.recipe in w.net.recipes
 	var product:String=F.S.product(w,m.recipe) if batch else inbound.keys().front() if inbound else ""

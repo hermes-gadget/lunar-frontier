@@ -23,6 +23,9 @@ static func issue(w:Node,id:int)->String:
 	var p:Dictionary=w.works.sites.get(id,{})
 	if p.is_empty() or p.kind not in w.net.cards or id not in w.net.machines:
 		return "Select an installed industrial machine"
+	if p.kind in Lines.Holds.SLOTS:
+		var bound:String=w.freight.can_remove(id)
+		if bound!="":return bound
 	if p.kind in ["digger","bore","roadheader","oxy_station"]:return "Excavators must remain at their seam or heading"
 	if w.works.timers.has(id) or not w.net.machines[id].commissioned:return "Wait for commissioning"
 	if w.actor.position.distance_to(p.pos)>REACH:return "Move within 32 m of the machine"

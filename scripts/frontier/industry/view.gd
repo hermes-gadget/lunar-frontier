@@ -6,6 +6,7 @@ const Iris=preload("res://scripts/structures/iris.gd")
 const Receiver=preload("res://scripts/structures/receiver.gd")
 const Sled=preload("res://scripts/structures/sled.gd")
 const Old=preload("res://scripts/sim/catalog.gd")
+const HoldArt=preload("res://scripts/frontier/industry/hold_art.gd")
 const Fittings=preload("res://scripts/frontier/industry/fittings.gd")
 const Hardware=preload("res://scripts/frontier/industry/service_hardware.gd")
 const Transport=preload("res://scripts/frontier/industry/transport_hardware.gd")
@@ -121,6 +122,9 @@ func _station(m:Dictionary,preview:=false)->Node3D:
 	var rig:Node3D
 	var art:String=net.cards[m.kind].art
 	if art=="iris":rig=Iris.make(not preview,_quality)
+	elif m.kind in HoldArt.Holds.SLOTS:
+		rig=HoldArt.new()
+		rig.build(tools,m,net.items,preview)
 	elif art=="oxy_station":
 		rig=IceTap.new()
 		rig.build(tools,preview)
@@ -263,7 +267,7 @@ func refresh(eye:Vector3)->void:
 		if m.kind=="iris":rig.sample(1.,rig.basis.inverse()*direction,m.generation>0.,m.generation,m.charge,net.clock)
 		elif rig is IceTap:rig.sample(net.life_reading(m.id),net.clock+net._pending)
 		elif rig is Exchanger:rig.sample(m.get("batch_kj",0.)+m.get("water_kj",0.),m.running)
-		elif rig is Fittings.Skid:rig.sample(m)
+		elif rig is Fittings.Skid or rig is HoldArt:rig.sample(m)
 		elif m.kind=="roadheader":rig.sample(m,get_process_delta_time())
 		elif m.kind=="receiver":
 			var orbital:=Vector3(sin(net.clock*.015),.68,-.6).normalized()

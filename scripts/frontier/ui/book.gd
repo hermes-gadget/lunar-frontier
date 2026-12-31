@@ -1141,7 +1141,7 @@ func adjust(by:int)->void:
 	if has_amount():
 		var limit:=100 if page in ["craft","plan"] else 9999
 		if page=="packing" and current().id.begins_with("design/"):limit=100
-		if page=="intake":limit=w.net.machines[subject()].capacity
+		if page=="intake":limit=w.net.Holds.ceiling(w.net.items,w.net.machines[subject()],context.item)
 		var before:=quantity()
 		# All follows the selected stack, including after a tab change.
 		# Convert it to an actual count before subtracting any units.

@@ -135,7 +135,14 @@ static func pickups(d,vehicles:Array)->void:
 
 static func departed(d,line:Dictionary,v:Dictionary,back:bool)->void:
 	v.erase("wait_ticks")
-	if line.item=="" or v.recall:return
+	if v.recall:return
+	if line.has("mixed"):
+		if v.load:
+			var cap:int=16 if v.manifest.box else 192
+			var used:int=d.w.net.Holds.used(d.w.net.items,v.manifest.stock) if v.manifest.box else v.load
+			line.get_or_add("load_history",[]).append([float(d.time),used,cap,back])
+		return
+	if line.item=="":return
 	var item:String=v.get("return_item",line.get("return_item","") if back else line.item)
 	if item=="":return
 	var cap:int=d.capacity(line.kind,item)

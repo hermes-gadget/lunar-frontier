@@ -92,7 +92,7 @@ def session_folder(name):
 def resume_saves(source, folder):
     # A fresh control channel and frame numbering keep the first pass
     # intact. The game still reads and validates its own save envelopes.
-    relative = Path("godot/app_userdata/Lunar Frontier/colonies")
+    relative = Path("godot/app_userdata/Lunar Frontier 3/colonies")
     origin = (source / relative).resolve()
     if not origin.is_relative_to(source) or not origin.is_dir():
         raise SystemExit("Observer has no private colony directory")

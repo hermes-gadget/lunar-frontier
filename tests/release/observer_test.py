@@ -87,7 +87,7 @@ class ObserverExit(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             source = Path(folder) / "a"
             target = Path(folder) / "b"
-            relative = Path("godot/app_userdata/Lunar Frontier/colonies")
+            relative = Path("godot/app_userdata/Lunar Frontier 3/colonies")
             records = source / relative / "expeditions"
             records.mkdir(parents=True)
             (source / relative / "quick.lfc").write_text("pilot")
@@ -106,7 +106,7 @@ class ObserverExit(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             source = Path(folder) / "a"
             target = Path(folder) / "b"
-            relative = Path("godot/app_userdata/Lunar Frontier/colonies")
+            relative = Path("godot/app_userdata/Lunar Frontier 3/colonies")
             (source / relative).mkdir(parents=True)
             for name in ("slot1.lfc", "slot1.lfc.previous", "slot1.lfc.tmp", "inputs.txt"):
                 (source / relative / name).write_text(name)

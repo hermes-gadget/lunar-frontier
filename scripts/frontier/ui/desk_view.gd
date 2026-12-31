@@ -97,7 +97,9 @@ func draw(b)->void:
 		var hint:="Try a shorter name or clear the search." if filtering else "Choose another category." if b.tabs.size()>1 else "Return to the field desk."
 		D.note(b,r.grow_individual(0,-151.,0,0),hint)
 		return
-	if b.page in ["district","jurisdiction"]:b.DistrictPanel.draw(b,r,b.current())
+	if b.page=="station" and b.current().id=="cargo" and Cargo.Holds.owns(b.w.net.machines.get(b.subject(),{})):
+		Cargo._cells(b,Cards.Bench.controls(b,r,b.current()),{})
+	elif b.page in ["district","jurisdiction"]:b.DistrictPanel.draw(b,r,b.current())
 	elif b.page=="life":b.LifePanel.draw(b,r,b.current())
 	else:b._card(r,b.current())
 

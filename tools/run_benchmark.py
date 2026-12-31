@@ -36,7 +36,7 @@ def native_data() -> Path:
     else:
         home = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
         base = home / "godot"
-    return base / "app_userdata/Lunar Frontier/benchmarks"
+    return base / "app_userdata/Lunar Frontier 3/benchmarks"
 
 
 class LinuxProbe:

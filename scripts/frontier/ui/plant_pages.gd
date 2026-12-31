@@ -1,4 +1,5 @@
 extends RefCounted
+const Holds:=preload("res://scripts/frontier/industry/holds.gd")
 const Job:=preload("res://scripts/frontier/sim/field_job.gd")
 const OrderTree:=preload("res://scripts/frontier/ui/order_tree.gd")
 const Staging:=preload("res://scripts/frontier/industry/parts_staging.gd")
@@ -158,6 +159,9 @@ func _control(b,id:int)->void:
 			b.row("jurisdiction","Crew district",w.districts.name(w.districts.owner(id)),b.DistrictPanel.ASSIGN,"Review")
 		_removal_row(b,id)
 		_identify(b,p,hab)
+		return
+	if Holds.owns(m):
+		_storage(b,m)
 		return
 	if p.kind=="roadheader":
 		Operator.station(b,m)
@@ -567,6 +571,11 @@ func invoke(b,k:String,aux:bool)->void:
 				"retrofit":b.child("retrofit",{"id":id})
 				"reclaim":PressureDesk.reclaim(b,id)
 				"fit_lock","fit_plant":PressureDesk.equip(b,k)
+				"feed","release":
+					var machine:Dictionary=w.net.machines[id]
+					if Holds.owns(machine) and machine.kind!="field_crate":
+						machine[k]=not machine.get(k,true)
+						b.rebuild()
 				"cargo":b.child("transfer",{"id":id})
 				"trace":b.child("trace",{"id":id})
 				"haul":b.haul.open(b,w.net.machines[id].ore)
@@ -823,24 +832,48 @@ func _supply(b,k:String,aux:bool)->void:
 		if n:w.net.withdraw(pump,"air",n)
 		b.tip("Transferred %d air packs"%n if n else "No capacity")
 
+func _storage(b,m:Dictionary)->void:
+	var w:Node=b.w
+	var data:=Holds.ledger(w.net,m.id)
+	var title:="%d / %d slots"%[data.stored,data.capacity]
+	var details:="Storage stays separate from construction stock.\n"+Holds.payload(data)
+	if data.units:details+="\nOn the way    "+w.goods(data.units)
+	if m.stock:details+="\n\n"+w.goods(m.stock)
+	if Holds.has_box(m):
+		if m.kind=="cradle":title="Box %03d    /    "%m.box_id+title
+		b.row("cargo",title,Holds.payload(data),details,"Transfer","","FULL" if data.free==0 else str(data.free)+" free",b.WARN if data.free==0 else b.OKAY)
+	else:b.row("empty","Empty cradle","Container in transit","Intake waits for the next container.","")
+	if m.kind!="field_crate":
+		b.row("connect","Add a connection","Belts    /    Power","Feed the left port from a mine or machine. The right port supplies the next line. The belts need %.2f kW here. Hand access works without power."%m.kw,"Connect","","ON" if m.powered else "OFF",b.OKAY if m.powered else b.WARN)
+		if Holds.has_box(m):
+			b.row("limits","Intake limits","%d restricted"%m.limits.size(),"Limit a frequent delivery or close one material. Parcels in transit still arrive.","Set limits")
+		for key in ["feed","release"]:
+			var flag:bool=m.get(key,true)
+			b.row(key,"Input belt" if key=="feed" else "Output belt","Open" if flag else "Closed","Close the gate to stop dispatch on this side. Parcels already on the belt still arrive. Hand loading stays available.","Close" if flag else "Open")
+	b.row("pin","Pin on visor","Navigation",details,"Mark")
+
 func _intake(b,id:int)->void:
 	var w:Node=b.w
 	if not w.net.machines.has(id):return
 	var m:Dictionary=w.net.machines[id]
 	var incoming:Dictionary=w.net.incoming(id)
+	var title:String="Depot" if m.kind=="depot" else w.works.cards[w.works.sites[id].kind].name
+	w.net.merge(incoming,w.net.freight_reserved(id))
 	var note:="Parcels already on the way can still arrive. Existing stock stays available. New deliveries resume when the count falls below the limit."
 	if b.page=="intake":
 		var selected:String=b.context.item
 		var status:="%d stored   /   %d inbound"%[m.stock.get(selected,0),incoming.get(selected,0)]
-		b.heading(w.item(selected),"Depot %03d   /   "%id+status,[],false)
-		b.row("set","Set parcel limit","Limit   %d of %d"%[b.quantity(),m.capacity],note,"Apply   ×%d"%b.quantity())
+		var maximum:=Holds.ceiling(w.net.items,m,selected)
+		b.heading(w.item(selected),title+" %03d   /   "%id+status,[],false)
+		b.row("set","Set parcel limit","Limit   %d of %d"%[b.quantity(),maximum],note,"Apply   ×%d"%b.quantity())
 		for percent in [25,50,75]:
-			var n:=roundi(m.capacity*percent/100.)
-			b.row(str(n),"%d%% of depot"%percent,"Limit   %d of %d"%[n,m.capacity],note,"Apply   ×%d"%n)
+			var n:=maxi(1,roundi(maximum*percent/100.))
+			b.row(str(n),"%d%% of capacity"%percent,"Limit   %d of %d"%[n,maximum],note,"Apply   ×%d"%n)
 		b.row("stop","Stop intake","Keep existing goods",note,"Stop")
 		b.row("clear","Remove limit","Allow unrestricted deliveries",note,"Clear")
 		return
-	b.heading("Intake limits","Depot %03d    /    %d free"%[id,m.capacity-w.net.total(m.stock)],["On site","Restricted","All solids"])
+	var remaining:="%d free"%(m.capacity-w.net.total(m.stock)) if m.kind=="depot" else "%d slots free"%Holds.ledger(w.net,id).free
+	b.heading("Intake limits",title+" %03d    /    "%id+remaining,["On site","Restricted","All solids"])
 	var keys:Array=[]
 	for key in w.net.items:
 		if not w.net.accepts(m,key) or w.ops.is_rare(key):continue

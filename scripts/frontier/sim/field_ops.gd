@@ -232,24 +232,32 @@ func recover_fluid(quote:Dictionary)->String:
 
 # A free slot is not necessarily free for this material. Count inbound
 # deliveries just as the automatic depot intake does.
+const Holds:=preload("res://scripts/frontier/industry/holds.gd")
 func depot_room(id:int,key:String,request:int)->Dictionary:
 	var m:Dictionary=w.net.machines.get(id,{})
-	if m.get("kind","")!="depot" or not w.net.accepts(m,key):return {}
+	var stack:bool=Holds.owns(m)
+	if (m.get("kind","")!="depot" and not stack) or not w.net.accepts(m,key):return {}
 	var inbound:Dictionary=w.net.incoming(id)
 	var held:int=m.stock.get(key,0)
 	var booked:Dictionary=w.net.freight_reserved(id)
 	var arriving:int=inbound.get(key,0)+booked.get(key,0)
 	var free:=maxi(0,m.capacity-w.net.total(m.stock)-w.net.total(inbound)-w.net.total(booked))
-	var limit:int=m.limits.get(key,m.capacity)
+	var max_count:=Holds.ceiling(w.net.items,m,key)
+	if stack:
+		w.net.merge(inbound,booked)
+		free=Holds.room(w.net.items,m,key,inbound,false)
+	var limit:int=m.limits.get(key,max_count)
 	var accept:=maxi(0,limit-held-arriving)
 	var reason:=""
-	if free==0 and not booked.is_empty():reason="Space reserved for incoming freight   ·   wait for delivery or free space"
+	if not Holds.has_box(m):reason="Container travelling"
+	elif free==0 and not booked.is_empty():reason="Space reserved for incoming freight   ·   wait for delivery or free space"
+	elif free==0 and stack:reason="At capacity   ·   check space and payload"
 	elif free==0:reason="Depot full   ·   free space or wait for an outgoing belt"
 	elif accept==0 and booked.has(key):reason="%s   ·   %d reserved for incoming freight"%[w.item(key),booked[key]]
 	elif accept==0:reason="%s intake limit   ·   %d stored   /   %d allowed"%[w.item(key),held,limit]
-	var edit:bool=free>0 and accept==0 and limit<m.capacity
+	var edit:bool=free>0 and accept==0 and limit<max_count
 	return {"reason":reason,"held":held,"arriving":arriving,"free":free,"limit":limit,
-		"room":mini(free,accept),"raise_to":mini(m.capacity,held+arriving+mini(request,free)) if edit else 0}
+		"room":mini(free,accept),"raise_to":mini(max_count,held+arriving+mini(request,free)) if edit else 0}
 
 # Explain the same restriction on Store, quick moves and a late transfer.
 # Fresh kit bays are independent of the water reserve and spent returns.
@@ -267,6 +275,12 @@ func intake_reason(id:int,key:String)->String:
 	if m.kind in w.net.STORAGE or m.kind=="fuel_cell":return "Pipes only"
 	if m.limited and m.jobs.is_empty():return "No active order"
 	if not w.net.accepts(m,key):return "Wrong input"
+	if Holds.owns(m):
+		if not Holds.has_box(m):return "Container travelling"
+		var pending:Dictionary=Holds.ledger(w.net,id).units
+		if Holds.room(w.net.items,m,key,pending,false)>0:return "Intake limit"
+		if is_finite(Holds.mass_limit(Holds.kind_of(m))) and Holds.mass(w.net.items,m.stock)+Holds.mass(w.net.items,pending)+w.net.items[key].kg>Holds.mass_limit(Holds.kind_of(m))+.00001:return "Payload limit"
+		return "Storage full"
 	if w.net.manual_buffer(id).free>0:return "Intake limit"
 	return "Storage full"
 
@@ -275,6 +289,8 @@ func transfer(a:int,b:int,key:String,count:int)->String:
 	if a!=1 and b!=1 and (a in w.hab.drawers.holds or b in w.hab.drawers.holds):return "Move drawer contents through your pack"
 	var salvage:Dictionary=w.caches.get(a,{}).get("specimens",{})
 	if is_rare(key) and (b!=1 or not salvage.values().has(key)):return "Use special finds at the lab or on equipment"
+	if w.net.machines.get(a,{}).get("lashed",false) or w.net.machines.get(b,{}).get("lashed",false):
+		return "Flight in progress   ·   cargo secured"
 	var origin:=_stock(a)
 	var quantity:=mini(count,origin.get(key,0))
 	if quantity<1:return "No cargo available"

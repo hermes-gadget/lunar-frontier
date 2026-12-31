@@ -70,7 +70,7 @@ frontier=(
     frontier/exposure_ui
     frontier/service_manual
     frontier/air_transfer
-    frontier/probe_readouts frontier/benchmark_reference)
+    frontier/probe_readouts frontier/holds frontier/hold_desk frontier/mixed_cargo frontier/payload frontier/benchmark_reference)
 if [[ "${1:-}" == "--frontier" ]]; then
     set -- "${frontier[@]}"
 elif (($#==0)); then

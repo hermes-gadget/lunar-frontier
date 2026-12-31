@@ -64,6 +64,7 @@ func add(id:int,kind:String,pos:Vector3,yaw:float,ore:String="")->bool:
 	if kind=="oxy_station" and ore!="frost":return false
 	if kind in ["digger","bore"] and (ore not in Catalog.RAW or (kind=="digger" and extractor_for(ore)!="digger")):return false
 	var m:=_station(id,kind,pos,yaw,ore,cards[kind])
+	if kind=="cradle":m.box_id=id
 	if kind=="oxy_station":
 		m.priority=0
 		Life.mount(m)
@@ -98,6 +99,7 @@ func consumer(id:int,pos:Vector3,kw:float,priority:int=0,size:Vector3=Vector3.ON
 
 static func _mount(m:Dictionary,site:Dictionary)->void:
 	m.site_kind=site.kind
+	if site.kind=="pad":m.capacity=Holds.SLOTS.cargo_bay*Holds.MAX_STACK
 	m.yaw=site.get("yaw",0)*PI*.5
 	Life.mount(m)
 
@@ -478,6 +480,9 @@ func _operate(m:Dictionary)->void:
 	elif not m.commissioned:m.status="Awaiting commissioning"
 	elif m.tripped:m.status="Thermal trip • automatic reset below 45 °C"
 	elif m.get("hold_reason","")!="":m.status=Rules.status(m)
+	elif Holds.owns(m) and (m.powered or m.kind=="field_crate"):
+		m.status=Holds.status(items,m)
+		m.running=m.powered and Holds.has_box(m)
 	elif not m.powered:
 		if m.kind in ["solar","tracking","iris"]:m.status="In terrain shadow"
 		elif m.kind=="receiver":m.status="Awaiting orbital pass"
@@ -822,7 +827,13 @@ static func valid_recovery(m:Dictionary)->bool:
 
 func restore(data:Dictionary,sites:Dictionary={})->bool:
 	if data.get("version",0)!=2 or not data.get("machines") is Dictionary or not data.get("links") is Dictionary:return false
+	var boxes:={}
 	for m:Dictionary in data.machines.values():
+		if Holds.owns(m):
+			if not Holds.valid(items,m):return false
+			if m.get("box_id",0):
+				if boxes.has(m.box_id):return false
+				boxes[m.box_id]=true
 		if m.kind!="consumer" and m.kind not in cards:return false
 		if not m.get("pace",100) is int or m.get("pace",100) not in SPEEDS:return false
 		if m.kind=="roadheader" and not Course.valid_job(m):return false
@@ -854,7 +865,7 @@ func restore(data:Dictionary,sites:Dictionary={})->bool:
 		if m.kind=="consumer" and m.id in sites:_mount(m,sites[m.id])
 		if m.get("site_kind","")=="hearth":Life.mount(m)
 		m.merge({"jobs":[],"run_next":0,"limited":false,"dispatch":{},"completed":0,"serial":0,"limits":{},"pace":100})
-		if not m.limits is Dictionary or (m.kind!="depot" and not m.limits.is_empty()):return false
+		if not m.limits is Dictionary or (m.kind!="depot" and not Holds.owns(m) and not m.limits.is_empty()):return false
 		for key in m.limits:
 			var count:Variant=m.limits[key]
 			if not key is String or not accepts(m,key) or not count is int or count<0 or count>m.capacity:return false

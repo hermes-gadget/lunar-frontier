@@ -24,7 +24,7 @@ def prepare(folder, number):
     # mkdtemp gives the run its own 0700 directory, even with parallel launches.
     # Leave it in place so that the player can recover a new save after quitting.
     temp = Path(tempfile.mkdtemp(prefix=f"lunar-chapter-{number:03}-")).resolve()
-    colony = temp / "data/godot/app_userdata/Lunar Frontier/colonies"
+    colony = temp / "data/godot/app_userdata/Lunar Frontier 3/colonies"
     colony.mkdir(parents=True)
     (colony / "quick.lfc").write_bytes(data)
     env = dict(os.environ)

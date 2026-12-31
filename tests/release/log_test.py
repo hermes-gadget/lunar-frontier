@@ -15,7 +15,7 @@ from flight_log import build
 
 PIXEL = b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk"
                   "+A8AAQUBAScY42YAAAAASUVORK5CYII=")
-SAVE = Path("godot/app_userdata/Lunar Frontier/colonies/quick.lfc")
+SAVE = Path("godot/app_userdata/Lunar Frontier 3/colonies/quick.lfc")
 
 
 class FlightLog(unittest.TestCase):

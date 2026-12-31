@@ -4,6 +4,7 @@ extends RefCounted
 var d
 const Power:=preload("res://scripts/frontier/ui/load_control.gd")
 const FreightGoal:=preload("res://scripts/frontier/ui/freight_goal.gd")
+const Waybill:=preload("res://scripts/frontier/transit/waybill_panel.gd")
 const Schedule:=preload("res://scripts/frontier/transit/schedule.gd")
 const INFO:=Color("edc38e")
 const LIVE:=Color("7fdbe2")
@@ -113,7 +114,12 @@ func _train(v:Dictionary,line:Dictionary)->String:
 	var at:float=line.length-v.s if not back else v.s
 	var text:="To %s   ·   %.0f m remaining"%[d.label(stop),at]
 	if v.mode in ["home","away"]:text="At "+d.label(line.b if back else line.a)
-	if line.item!="":text+="\n%d aboard   ·   %s"%[v.load,d.w.item(d.Returns.item(line,v))] if v.load else "\nEmpty car"
+	if line.has("mixed"):
+		if v.has("manifest"):
+			var sheet:Dictionary=v.manifest
+			text+="\n"+("Box %03d    /    "%sheet.box if sheet.box else "")+"%.1f kg"%d.Mixed.Bill.weight(d.w.net.items,sheet)+"\n"+d.w.goods(sheet.stock)
+		else:text+="\nCar empty"
+	elif line.item!="":text+="\n%d aboard   ·   %s"%[v.load,d.w.item(d.Returns.item(line,v))] if v.load else "\nEmpty car"
 	text+="\nBlock %02d / %02d    ·    %d junctions"%[d._block(line,v.s)+1,line.blocks.size()-1,d.rail.zones[line.id].size()]
 	if v.blocked:
 		var wait:=maxi(0,int(d.time-v.get("waiting",d.time)))
@@ -125,6 +131,7 @@ func _train(v:Dictionary,line:Dictionary)->String:
 		elif wait>30:text+="\nCheck power at both ends of the blocking service. Older requests take priority."
 	elif v.get("alight",false):text+="\n\nThe train waits here. Dismount or ride back."
 	elif not d._traction_live(line,v):text+="\n\nUse Schedule to lower traction demand. Recall can return on a single powered feed."
+	elif line.has("mixed"):text+="\n\nMixed freight can carry one passenger."
 	elif line.item=="":text+="\n\nBoard at either end. Call an empty train from the destination if needed."
 	text+="\n\nGrid energy   %.3f kWh    ·    Recovered   %.3f kWh"%[v.get("grid_kj",0.)/3600.,v.get("recovered_kj",0.)/3600.]
 	var drive:float=v.get("wheel_kw",0.) if v.mode in ["out","return"] else 0.
@@ -163,6 +170,7 @@ func _line(panel,line:Dictionary)->void:
 		elif v.mode in ["out","return"]:moving+=1
 		elif waiting=="":waiting=v.status
 	var cargo:String=d.w.item(line.item) if line.item!="" else "Passenger service"
+	if line.has("mixed"):cargo="Container exchange" if line.mixed.box else "Mixed freight"
 	var home:int=d.w.net.total(line.get("returned",{}))
 	var runs:int=line.arrivals+line.get("return_runs",0)
 	var report:="%s to %s   ·   %.0f m\n%d of %d en route   ·   %d %s"%[
@@ -194,7 +202,10 @@ func _line(panel,line:Dictionary)->void:
 		if holds:note=waiting
 	if line.kind=="station":
 		var quote:Dictionary=d.rail_cost(line,line.item)
-		if line.item=="":
+		if line.has("mixed"):
+			tally="%d delivered"%(line.delivered+home)
+			report+="\nHolds %03d → %03d"%[line.mixed.a,line.mixed.b]
+		elif line.item=="":
 			tally="%d rides"%line.get("passengers",0)
 			report="%s to %s   ·   %.0f m\n%s   ·   ~%d s one way"%[d.label(line.a),d.label(line.b),line.length,_count(count,"train"),ceili(quote.out)]
 		else:report+="\nUp to %.1f/min per full train on a clear line"%(quote.rate+quote.return_rate)
@@ -268,6 +279,7 @@ func _builder(panel,c:Dictionary)->void:
 		var inventory:Dictionary=d.inventory(a)
 		var offline:Dictionary=d.stranded_cargo(a)
 		if origin.kind=="station" and panel.tab==0:
+			panel.row("mixed_new","Mixed freight","Cargo bays or cradles","Select two stations and commission the track. The first departure waits for you to confirm both holds and the manifest.","Select")
 			panel.row("goods/","Passenger service","Seat only","Board from either end. The train waits for you to dismount. Call an empty train from the other platform.","Select")
 		var count:=0
 		for key:String in d.w.net.items:
@@ -299,6 +311,8 @@ func _builder(panel,c:Dictionary)->void:
 			for pt:Dictionary in d.stops.values():
 				if pt.id==a or pt.kind!=origin.kind:continue
 				var check:=_manifest(a,pt.id,c.item)
+				if c.get("mixed_job",false):
+					check={"label":"Mixed freight","detail":"Select stores and quantities after commissioning. A hold must be within 22 m of each platform.","ready":true}
 				var desc:String=check.label+"\n"+check.detail
 				var path:="Review fuel and pad clearance next."
 				if origin.kind=="station":
@@ -347,6 +361,7 @@ func _builder(panel,c:Dictionary)->void:
 			c.survey.draw=fuel
 		fuel="\n\n"+fuel+"\nClear route estimate with dedicated feeds. Change traction limits in Schedule."
 	var receipt:=_manifest(a,c.b,c.item)
+	if c.get("mixed_job",false):receipt={"label":"Mixed freight","detail":"Commission the track, then link a hold at each end. Energy estimate is for an empty train.","ready":true}
 	var msg:String=receipt.label+"\n"+receipt.detail+"\n\n"+_supplies(a,proposal.cost)+fuel
 	if c.item!="" and origin.kind!="hopper":msg+="\nAfter commissioning, choose Return cargo in Schedule to collect a second product."
 	var duration:="%.0f m · ~%ds"%[proposal.length,roundi(seconds)]
@@ -407,7 +422,7 @@ func _control(panel,line:Dictionary)->void:
 	panel.heading("Line %d"%id,"%s  /  %s"%[d.label(line.a).to_upper(),d.label(line.b).to_upper()],["Fleet","Schedule","Service"],false)
 	if panel.tab==0:
 		var local:=0
-		if line.kind=="station" and line.item=="":
+		if line.kind=="station" and line.item=="" and not line.has("mixed"):
 			for sid:int in [line.a,line.b]:
 				if d.stops[sid].pos.distance_to(d.w.actor.position)<18.:local=sid
 		for v in d.vehicles(id):
@@ -454,6 +469,7 @@ func _control(panel,line:Dictionary)->void:
 			msg+="\n\nAt full load   %.3f kWh per trip · ~%.1f/min with one Tern charging."%[cost.energy/3600.,cost.rate+cost.return_rate]
 			panel.row("charger","Shared charger","%.1f kW"%rate,msg,"Raise","Lower")
 		if line.kind=="station":
+			Waybill.overview(d,panel,line)
 			_feed(panel,line.a)
 			_feed(panel,line.b)
 		if line.kind=="hopper":
@@ -461,6 +477,7 @@ func _control(panel,line:Dictionary)->void:
 			var note:="One feed prepares all flights here. Allow %.1f kW at launch and %.1f kW when idle. Lower this setting if the grid sheds the pad. The return uses the onboard battery."%[rate+d.cards.hopper.kw,d.cards.hopper.kw]
 			panel.row("launch_feed","Launch feed","%.1f kW"%rate,note,"Raise","Lower")
 		_power_row(panel,line)
+		if line.has("mixed"):return
 		if line.item!="":
 			var units:int=maxi(1,ceili(d.capacity(line.kind,line.item)*float(line.minimum)*.01))
 			panel.row("minimum","Minimum consignment","%d%%"%line.minimum if line.minimum else "Any load",
@@ -482,7 +499,8 @@ func populate(panel)->void:
 	var c:Dictionary=panel.context
 	var id:int=c.get("id",0)
 	if c.has("line") and d.lines.has(c.line):
-		if c.get("stage")=="reroute":_reroute(panel,c,d.lines[c.line])
+		if c.get("stage")=="waybill":Waybill.populate(d,panel,d.lines[c.line])
+		elif c.get("stage")=="reroute":_reroute(panel,c,d.lines[c.line])
 		elif c.get("stage")=="return" and d.Returns.supported(d.lines[c.line]):_pickups(panel,d.lines[c.line])
 		elif c.get("confirm",false):
 			panel.heading("Retire line %d"%c.line,"DISPATCH",["Confirm"],false)
@@ -534,6 +552,9 @@ func invoke(panel,id:String,aux:bool)->void:
 	var uid:=int(arg)
 	var line:Dictionary=d.lines.get(c.get("line",0),{})
 	var message:=""
+	if c.get("stage")=="waybill" and line:
+		Waybill.invoke(d,panel,line,action,arg,aux)
+		return
 	if aux and action in ["confirm","add"]:
 		var a:int=c.id if action=="confirm" else line.a
 		if d.stops.has(a):_pin(panel,d.stops[a].pos,d.label(a),a)
@@ -557,7 +578,7 @@ func invoke(panel,id:String,aux:bool)->void:
 				if uid in c.via:c.via.erase(uid)
 				else:c.via.append(uid)
 			elif action=="target":
-				_open(panel,{"id":c.id,"item":c.item,"b":uid,"via":c.via.duplicate(),"stage":"review","proposal":d.proposal(c.id,uid,c.via)})
+				_open(panel,{"id":c.id,"item":c.item,"b":uid,"via":c.via.duplicate(),"stage":"review","mixed_job":c.get("mixed_job",false),"proposal":d.proposal(c.id,uid,c.via)})
 			else:_open(panel,{"id":uid})
 		"mode":message=d.toggle_signal(c.id)
 		"rename":
@@ -569,11 +590,25 @@ func invoke(panel,id:String,aux:bool)->void:
 			else:_open(panel,{"line":uid})
 		"new":_open(panel,{"id":c.id,"stage":"goods"})
 		"show":panel.tab=1
+		"mixed_new":_open(panel,{"id":c.id,"stage":"stops","item":"","via":[],"mixed_job":true})
+		"waybill":
+			if aux:message=d.Mixed.configure(d,line,0,0)
+			else:
+				Waybill.start(d,panel,line)
+				return
+		"mixed_wait":
+			var choices:Array=d.Policy.WAITS
+			line.max_wait=choices[clampi(choices.find(line.get("max_wait",0))+(-1 if aux else 1),0,choices.size()-1)]
 		"goods":_open(panel,{"id":c.id,"stage":"stops","item":arg,"via":[]})
 		"reset":c.via=[]
 		"confirm":
 			message=d.create(c.id,c.b,c.item,c.via,c.proposal)
-			if message=="":panel.open("dispatch",{"line":d.lines.keys().back()})
+			if message=="":
+				if c.get("mixed_job",false):
+					var fresh:Dictionary=d.lines.values().back()
+					fresh.enabled=false
+					Waybill.start(d,panel,fresh,true)
+				else:panel.open("dispatch",{"line":d.lines.keys().back()})
 		"car":
 			if uid not in d.fleet:return
 			if aux and line.get("kind")=="terminal":

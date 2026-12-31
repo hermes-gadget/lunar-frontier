@@ -7,6 +7,9 @@ const Plant := preload("res://scripts/structures/plant.gd")
 const IceTap := preload("res://scripts/frontier/industry/ice_tap.gd")
 const Exchanger := preload("res://scripts/frontier/industry/recuperator.gd")
 const Prints := preload("res://scripts/frontier/ui/prints.gd")
+const Storage:=preload("res://scripts/frontier/industry/hold_art.gd")
+const Factory:=preload("res://scripts/frontier/industry/network.gd")
+const Kit:=preload("res://scripts/frontier/industry/fittings.gd")
 const GLOBAL := Vector3(-.86,.53,-1.)
 const ANGLES := {"oxy_station":Vector3(.44,.32,-1.),"heat_exchanger":Vector3(.56,.47,-1.),
 	"iris":Vector3(.65,.5,-1.),"helios":Vector3(.68,.40,-1.),"overpass":Vector3(-.83,.37,-1.),"dispatch":Vector3(-.58,.61,1.),"cold":Vector3(.68,.48,-1.),
@@ -114,10 +117,20 @@ func _start() -> void:
 	view.near=.1
 	view.far=120.
 	RenderingServer.viewport_set_update_mode(root.get_viewport_rid(),RenderingServer.VIEWPORT_UPDATE_DISABLED)
-	for kind in Catalog.CARDS.keys()+["oxy_station","heat_exchanger"]:
+	var net:=Factory.new()
+	for kind in Catalog.CARDS.keys()+["oxy_station","heat_exchanger"]+Storage.Holds.SLOTS.keys():
 		if not selection.is_empty() and kind not in selection: continue
 		var assembly:Node3D
-		if kind=="oxy_station":
+		if kind in Storage.Holds.SLOTS:
+			var uid:int=net.machines.size()+1
+			net.add(uid,kind,Vector3.ZERO,0.)
+			net.machines[uid].powered=true
+			net.deposit(uid,"wire",200)
+			assembly=Storage.new()
+			assembly.build(Kit.new(),net.machines[uid],net.items,true)
+			assembly.sample(net.machines[uid])
+			assembly.rotation.y=PI
+		elif kind=="oxy_station":
 			assembly=IceTap.new()
 			assembly.build(IceTap.Kit.new(),true)
 			assembly.connect_suit(.68,Vector3.ZERO,0.)
@@ -137,7 +150,7 @@ func _start() -> void:
 		var extents:=Rect2()
 		var first:=true
 		var nodes:=assembly.find_children("*","MeshInstance3D",true,false)
-		if assembly is IceTap or assembly is Exchanger:nodes.append_array(assembly.find_children("*","MultiMeshInstance3D",true,false))
+		if assembly is IceTap or assembly is Exchanger or assembly is Storage:nodes.append_array(assembly.find_children("*","MultiMeshInstance3D",true,false))
 		for n: GeometryInstance3D in nodes:
 			if not n.is_visible_in_tree(): continue
 			var basis:=view.global_transform.affine_inverse()*n.global_transform

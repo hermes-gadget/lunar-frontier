@@ -564,6 +564,18 @@ The next outbound departure takes this order. On arrival the vehicle unloads fir
 
 Terns carry solid freight. Rail can also move fluids between suitable tanks. A freight service can carry a passenger, but a dedicated passenger shuttle has no pickup order. Skipjacks remain one-way deliveries. Pick **Return empty** or disable the order to stop future pickups.
 
+### Store and ship cargo
+
+A **Field crate** holds eight stacks, needs no power and opens by hand. A **Storage container** holds 24 stacks and an **Industrial warehouse** holds 48. Connect belts on the left for input and right for output. Either gate can close while you work. Cargo that has already left on a belt keeps its place, even if you pause the belt. Construction can draw from a nearby construction depot. It leaves these stores alone.
+
+Open a hold and choose **Transfer**. The selected product lights up in each stack it occupies. Weight and stack size both matter. A stack of iron breccia takes 20 parcels. After putting in 13 you can add seven more to that slot, or take all 13 to release the slot for a different product. Press **Store** to put something in by hand. Under **Intake limits** you can cap the amount of one product or close it entirely.
+
+Build a **Cargo bay** to stage up to 32 stacks or 2,400 kg. A **Freight cradle** comes with a removable 16-slot container rated for 1,100 kg. Seal liquids in drums before shipping them as dry goods. Unpack them at the other end to recover the drums.
+
+For a mixed train, build two Switchback platforms with powered holds within 22 m. Select **Mixed freight** from the departure platform, choose the destination and review the track. Commissioning pays for the line. Choose the sending and receiving holds, then select **Apply and start**. A train takes up to 192 units in 32 slots. The **Outbound** and **Return** tabs let you choose products in priority order and set maximum quantities. An empty outbound list accepts anything except products reserved for the return leg. An empty return list sends the train back empty.
+
+To move whole containers, choose cradles at both ends and use one train. The receiving cradle needs an empty container to send back. Unload it by belt or by hand before the next exchange. A vacant cradle cannot accept cargo until a new box arrives. To reassign either hold, use **Schedule**, recall the train and wait for it to unload.
+
 ### Switchback electric rail
 
 In **Freight**, inspect a stop or signal and choose **Rename**. Use the keyboard or the on-screen keys. Clear the name to restore the original call sign. The atlas shows the loading end above the destination. Track a service to pin its loading platform. If either traction feed fails, the atlas identifies the affected end.
@@ -656,6 +668,10 @@ The reservoirs can hold liquid and its own vapour together. Gas still takes up s
 The industrial test measures the grid while the chiller runs. Check qualification at the plant and track the separate production goals in Programme. The first flight needs more than the initial eight units of each product.
 
 ### Fly from a permanent spaceport
+
+Each apron includes a 32-slot cargo hold with a 2,400 kg payload limit. Feed it from a miner, any dry output, a nearby rail platform or your pack. On the apron the cyan lock takes incoming cargo. The orange lock supplies an outgoing belt. Open **Spaceport → Launch cargo** to inspect the staged load, choose to keep it here, set return quantities or review orbital stock. The separate tanker and propellant stores still need ground service.
+
+Takeoff seals the current manifest. A successful docking exchanges the cargo exactly once. A return load must fit on the apron alongside anything left behind and inbound reservations. Orbital stores have room for 96 stacks and 7,200 kg. The flight log lists dry freight separately from the rocket supplies. A replay only shows the flight.
 
 Select the pad in **Spaceport → Operations**, then open **Service watch**. The coloured tanks show what has actually loaded. **Local** counts powered stores within 110 m. **Short** excludes that stock. Pick a cargo row to inspect the feeder, see what is ahead of your order or find finished supplies elsewhere.
 

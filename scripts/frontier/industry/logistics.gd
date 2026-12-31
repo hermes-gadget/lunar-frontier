@@ -1,6 +1,7 @@
 extends RefCounted
 ## Directional lines. Parcels exist either at a station, in a batch or on a
 ## line. The rendered carriers interpolate the same time-stamped manifest.
+const Holds=preload("res://scripts/frontier/industry/holds.gd")
 const Catalog = preload("res://scripts/frontier/industry/catalog.gd")
 const Supply = preload("res://scripts/frontier/industry/life_support.gd")
 const Heat = preload("res://scripts/frontier/industry/heat_flow.gd")
@@ -56,6 +57,7 @@ static func take(stock:Dictionary,key:String,count:int)->int:
 func withdraw(id:int,key:String,count:int)->int:
 	if id not in machines:return 0
 	var m:Dictionary=machines[id]
+	if m.get("lashed",false):return 0
 	if key==Heat.WATER:Heat.remove(m,count)
 	var amount:=take(m.stock,key,count)
 	if amount and m.dispatch.has(key):take(m.dispatch,key,amount)
@@ -64,6 +66,7 @@ func withdraw(id:int,key:String,count:int)->int:
 
 func accepts(m:Dictionary,key:String)->bool:
 	if key not in items:return false
+	if Holds.owns(m):return Holds.valid_solid(items,key)
 	if m.get("site_kind","")=="hearth":return key in ["water","life_kit"]
 	if m.kind in STORAGE:return items[key].fluid
 	if m.kind in ["depot","junction"]:return not items[key].fluid
@@ -81,7 +84,7 @@ func accepts(m:Dictionary,key:String)->bool:
 func set_limit(id:int,key:String,limit:int)->bool:
 	if id not in machines:return false
 	var m:Dictionary=machines[id]
-	if m.kind!="depot" or not accepts(m,key) or limit< -1 or limit>m.capacity:return false
+	if (m.kind!="depot" and not Holds.owns(m)) or not Holds.has_box(m) or not accepts(m,key) or limit< -1 or limit>m.capacity:return false
 	if limit==-1:m.limits.erase(key)
 	else:m.limits[key]=limit
 	return true
@@ -98,6 +101,7 @@ func available_space(id:int,key:String)->int:
 	if id not in machines:return 0
 	var m:Dictionary=machines[id]
 	if not accepts(m,key):return 0
+	if Holds.owns(m):return Holds.room(items,m,key)
 	var limit:int=m.capacity
 	if m.get("site_kind","")=="hearth":limit=2 if key=="water" else 12-int(m.get("opened_kits",0))
 	elif m.kind=="depot":limit=m.limits.get(key,m.capacity)
@@ -166,7 +170,7 @@ func _queue_cost(m:Dictionary,made:Dictionary={},breakdown:Variant=null)->Dictio
 func incoming(id:int)->Dictionary:
 	var deliveries:={}
 	for line in _receivers.get(id,[]):
-		if not line.enabled or (line.kind=="pipe" and line.head<0.):continue
+		if (not line.enabled or (line.kind=="pipe" and line.head<0.)) and not Holds.owns(machines[id]):continue
 		for packet in line.packets:
 			deliveries[packet.item]=int(deliveries.get(packet.item,0))+1
 	return deliveries
@@ -254,6 +258,10 @@ func manual_space(id:int,key:String,pending:Dictionary={})->int:
 	# the whole queue, subject to batch, byproduct and parcel reservations.
 	if id not in machines or key not in items or items[key].fluid:return 0
 	var m:Dictionary=machines[id]
+	if Holds.owns(m):
+		var staged:=freight_reserved(id).duplicate()
+		merge(staged,pending)
+		return hold_space(m,key,staged)
 	if m.kind=="depot":return _delivery_space(m,key,freight_reserved(id))
 	if not m.limited or m.jobs.is_empty():return _delivery_space(m,key)
 	var bill:=queue_missing(id)
@@ -305,6 +313,7 @@ func _offers(m:Dictionary,key:String,filter:="",bills:Dictionary={})->bool:
 	if key==Heat.WATER and m.has("jacket"):return true
 	# Finished tray output already receives a dispatch tag. A purifier
 	# also takes fines as feed, including when the tray is switched off.
+	if Holds.owns(m):return Holds.valid_solid(items,key)
 	if m.kind in THROUGH:return true
 	if m.kind=="oxy_station":return key=="water"
 	if m.get("site_kind","")=="hearth":return key=="spent_kit"
@@ -339,6 +348,7 @@ func port_position(m:Dictionary,kind:String,outlet:bool)->Vector3:
 	var size:Vector3=m.size
 	var sign_x:=1. if outlet else -1.
 	var point:=Vector3(size.x*.5*sign_x,minf(1.05,size.y*.5),0.)
+	if m.get("site_kind")=="pad":point.z=8.45
 	if kind=="pipe":point=Vector3(size.x*.5*sign_x,minf(1.62,size.y*.64),size.z*.24)
 	# String the drop above the lane. The rear ceramic standoff keeps a
 	# default span clear of a suit and rover even at maximum cable sag.
@@ -378,7 +388,9 @@ func has_port(id:int,kind:String,outlet:bool)->bool:
 	return has_fitting(machines[id],kind,outlet)
 
 func has_fitting(m:Dictionary,kind:String,outlet:bool)->bool:
+	if m.kind=="field_crate":return false
 	if kind=="power":return true
+	if Holds.owns(m):return kind in ["belt","lift"]
 	if m.kind=="oxy_station":return outlet and kind=="pipe"
 	if m.get("site_kind","")=="hearth":return not outlet or kind!="pipe"
 	if m.kind=="consumer":return false
@@ -690,6 +702,11 @@ func _arrive(m:Dictionary,inputs:Array)->void:
 			if line.packets.is_empty():line.medium=""
 
 func _receive(m:Dictionary,key:String)->bool:
+	if Holds.owns(m):
+		# A parcel dispatched before an intake edit keeps its berth.
+		if Holds.room(items,m,key,{},false)<=0:return false
+		m.stock[key]=int(m.stock.get(key,0))+1
+		return true
 	if deposit(m.id,key,1)>0:return true
 	# The limit applies to dispatch. A shipment already on a belt owns
 	# a physical berth even if the operator later stops intake.
@@ -705,7 +722,19 @@ func _receive(m:Dictionary,key:String)->bool:
 	return true
 
 
+# A half-full stack holds only its own product. Count all inbound goods,
+# including parcels still travelling on temporarily paused conveyors.
+func hold_space(m:Dictionary,key:String,claims:Dictionary={})->int:
+	var due:=claims.duplicate()
+	for line:Dictionary in _receivers.get(m.id,[]):
+		for parcel:Dictionary in line.packets:
+			due[parcel.item]=int(due.get(parcel.item,0))+1
+	return Holds.room(items,m,key,due)
+
 func _delivery_space(dest:Dictionary,item:String,bookings:Dictionary={})->int:
+	if Holds.owns(dest):
+		if not dest.get("feed",true) or dest.get("clamped",false):return 0
+		return hold_space(dest,item,_freight_due.get(dest.id,bookings))
 	var free:=available_space(dest.id,item)
 	if free<=0:return 0
 	# Count incoming parcels as reservations, including parallel feeders.
@@ -832,6 +861,7 @@ func _meter_water(m:Dictionary,outputs:Array)->bool:
 
 
 func _send(m:Dictionary,outputs:Array,bills:Dictionary={})->void:
+	if m.get("lashed",false) or (Holds.owns(m) and not m.get("release",true)):return
 	var unloading:=held.has(m.id)
 	var metered:bool=not unloading and m.stock.has("water") and _meter_water(m,outputs)
 	if m.stock.is_empty():return
@@ -875,6 +905,9 @@ func _idle_status(line:Dictionary,bills:Dictionary={})->String:
 	var source:Dictionary=machines[line.a]
 	var receiver:Dictionary=machines[line.b]
 	if not source.enabled:return "Source paused"
+	if not source.get("release",true):return "Outlet closed"
+	if not receiver.get("feed",true):return "Intake closed"
+	if not Holds.has_box(source) or not Holds.has_box(receiver):return "Waiting for container"
 	if not source.powered:return "No source power"
 	if line.get("water_share",100)==0 and line.filter in ["","water"]:return "Water valve closed"
 	if receiver.limited and receiver.jobs.is_empty():return "Destination order complete"
@@ -896,7 +929,7 @@ func _idle_status(line:Dictionary,bills:Dictionary={})->String:
 			blocked="Receiving buffer full"
 			if receiver.kind in STORAGE and not compatible_fluid(receiver,key):
 				blocked="Contains "+str(items[receiver.stock.keys().front()].name)
-			if receiver.kind=="depot" and receiver.limits.has(key) and receiver.stock.get(key,0)>=receiver.limits[key]:
+			if (receiver.kind=="depot" or Holds.owns(receiver)) and receiver.limits.has(key) and receiver.stock.get(key,0)>=receiver.limits[key]:
 				blocked="%s intake limit · %d"%[items[key].name,receiver.limits[key]]
 			continue
 		if _freight_due.has(receiver.id) and _delivery_space(receiver,key)<=0:

@@ -13,7 +13,7 @@ import tempfile
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
-SAVE = Path("godot/app_userdata/Lunar Frontier/colonies/quick.lfc")
+SAVE = Path("godot/app_userdata/Lunar Frontier 3/colonies/quick.lfc")
 LEGS = {
     "hearth": ("field_run", []),
     "line": ("foundations", []),

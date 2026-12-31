@@ -302,6 +302,7 @@ func _quick(b)->void:
 func receiving_slots(w:Node,id:int,take:bool)->Dictionary:
 	if id not in w.net.machines:return {}
 	var m:Dictionary=w.net.machines[id]
+	if w.net.Holds.owns(m):return w.net.Holds.ledger(w.net,id)
 	if take or m.get("site_kind","")!="hearth":return w.net.manual_buffer(id)
 	return {"rack":true,"capacity":w.districts.RACK,"stored":m.stock.get("life_kit",0),
 		"processing":m.get("opened_kits",0),"incoming":w.net.incoming(id).get("life_kit",0),

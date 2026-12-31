@@ -148,7 +148,7 @@ def play(launcher, out, mode="eva", compatibility=False):
                "--max-physics-steps-per-frame", "20", "--", "--keep-window", "--quality=low"]
     if compatibility:
         command[1:1] = ["--rendering-method", "gl_compatibility"]
-    save = data / "godot/app_userdata/Lunar Frontier/colonies/quick.lfc"
+    save = data / "godot/app_userdata/Lunar Frontier 3/colonies/quick.lfc"
 
     def picture():
         # Sample the private desktop, independently of game code or logs.
@@ -343,7 +343,7 @@ def main():
         known = {row["chapter"]: row["output"] for row in journey["legs"]}
         if chapter.name not in known or checksum(slot) != known[chapter.name]:
             parser.error("Checkpoint differs from the verified expedition report")
-        colony = out / "data/godot/app_userdata/Lunar Frontier/colonies"
+        colony = out / "data/godot/app_userdata/Lunar Frontier 3/colonies"
         colony.mkdir(parents=True)
         shutil.copyfile(slot, colony / "quick.lfc")
         shutil.copyfile(slot, out / "supplied.lfc")

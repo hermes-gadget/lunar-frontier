@@ -10,6 +10,8 @@ const Waybill:=preload("res://scripts/frontier/ui/return_sheet.gd")
 const RoverSheet:=preload("res://scripts/frontier/ui/rover_sheet.gd")
 
 static func picture(b,id:String)->Array:
+	if id.begins_with("cap/"):return ["item",id.get_slice("/",1)]
+	if id in ["mixed_new","waybill","agree"]:return ["mark","inventory"]
 	if id.begins_with("pickup/"):
 		var cargo:=id.get_slice("/",1)
 		return ["item",cargo] if not cargo.is_empty() else ["mark","back"]
@@ -30,6 +32,7 @@ static func picture(b,id:String)->Array:
 	if path=="stop" and d.stops.has(uid):return ["design",d.stops[uid].kind]
 	if path=="line" and d.lines.has(uid):
 		var l:Dictionary=d.lines[uid]
+		if l.has("mixed"):return ["mark","inventory"]
 		return ["item",l.item] if l.item!="" else ["mark","crew"]
 	var icons:={"car":"vehicles","add":"more","enabled":"switch","interval":"pace",
 		"max_wait":"pace","return_wait":"pace","priority":"signal","return_minimum":"limits",
@@ -43,6 +46,9 @@ static func draw(b,r:Rect2,e:Dictionary)->bool:
 	if b.page=="vehicle":return RoverSheet.draw(b,r,e)
 	if b.page!="dispatch" or b.context.has("confirm"):return false
 	var d=b.w.freight.transit
+	if b.context.get("stage")=="waybill":
+		preload("res://scripts/frontier/ui/packing_plan.gd").draw(b,r,e)
+		return true
 	if e.id=="return" or e.id.begins_with("pickup/"):
 		var order:Dictionary=d.lines.get(b.context.get("line",0),{})
 		if order.is_empty():return false
@@ -133,7 +139,10 @@ static func _snapshot(b,line:Dictionary,selected:=0)->Dictionary:
 	var shortfall:bool=held<aboard
 	# Only an empty outward departure needs the scheduled minimum. A
 	# returning Tern can travel empty even when origin stores are dry.
-	if line.kind in ["terminal","station"] and line.item!="" and line.enabled and loading:
+	if line.has("mixed"):
+		held=aboard
+		shortfall=false
+	elif line.kind in ["terminal","station"] and line.item!="" and line.enabled and loading:
 		if line.get("max_wait",0)>0:
 			for car:Dictionary in cars:
 				if car.mode!="home" or car.load or (selected and car.id!=selected):continue
@@ -172,6 +181,7 @@ static func _trace(b,r:Rect2,line:Dictionary,data:Dictionary,selected:int,summar
 	var axis:=end.x-start.x
 	var kind:String=line.kind
 	var cargo:String=b.w.item(data.item) if data.item!="" else "Passengers"
+	if line.has("mixed"):cargo="Container" if line.mixed.box else "Mixed freight"
 	var label:="Line %03d    /    "%line.id+cargo
 	if summary:label="Line %03d · %d/%d moving"%[line.id,data.moving,data.cars.size()]
 	S.fit(b,Vector2(mid.x,r.position.y+31.),label,22,width-319.,S.SHELL,b.strong,.5)
@@ -245,7 +255,11 @@ static func _figures(b,r:Rect2,line:Dictionary,data:Dictionary)->void:
 		values[1]="0 / %d"%data.required
 		inks[0]=D.RED if data.stock<data.required else D.INK
 		inks[2]=D.RED if data.room<data.required else D.GREEN
-	if line.item=="":
+	if line.has("mixed"):
+		labels=["Freight aboard","Delivered","Returned"]
+		values=[str(data.aboard),str(line.delivered),str(b.w.net.total(line.get("returned",{})))]
+		inks=[D.INK,D.GREEN,D.GREEN]
+	elif line.item=="":
 		labels=["Trains","Moving","Rides"]
 		values=[str(data.cars.size()),str(data.moving),str(line.get("passengers",0))]
 		inks=[D.INK,D.INK,D.GREEN]

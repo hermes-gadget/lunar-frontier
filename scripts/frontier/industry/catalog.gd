@@ -57,6 +57,8 @@ func _init() -> void:
 		var era:=1 if key in EARLY else 2 if key in METAL else 4 if key in AVIONICS else 5 if key in AERO else 6 if key in ORBIT else 3
 		process(key,row[0],era,row[2],row[3].duplicate(),row[4].duplicate(),row[5] if row.size()>5 else "",key in VARIANTS)
 	# Unit loads are sized for EVA handling. Keep byproducts on real, separate ports.
+	recipes.ore.seconds=4.
+	recipes.press.seconds=8.
 	recipes.filter.outputs={"filter":2}
 	recipes.seal.outputs={"seal":2}
 	recipes.cable.inputs={"rope":2,"fibre":1}
@@ -184,6 +186,7 @@ func _card(key:String,label:String,family:String,art:String,era:int,cost:Diction
 
 
 func _buildings()->void:
+	preload("res://scripts/frontier/industry/holds.gd").catalogue(self)
 	_card("oxy_station","Oxygen station","Production","oxy_station",0,{"frame":1,"filter":2,"oxy_housing":1},.35,
 		"Place on shallow ice. Dock at the valve and crank by hand, or connect power to pump water to Hearth.",2,Vector3(2.3,2.1,2.3))
 	_card("solar","Sundial array","Power","solar",0,{"frame":1,"glass":1,"wire":2},0.,
@@ -195,7 +198,7 @@ func _buildings()->void:
 	_card("digger","Surface miner","Production","digger",1,{"frame":2,"wire":2,"plate":1},1.42,
 		"Site on a seam. Extraction time depends on the mineral. Connect a belt on the right to clear the output.",16)
 	_card("press","Sintering press","Production","press",1,{"frame":2,"tiles":2,"wire":1},2.55,
-		"Feed from the left. Two ore make a frame every eighteen seconds. Select another die to switch.")
+		"Feed from the left. Two ore make a frame every eight seconds. Select another die to switch.")
 	_card("depot","Construction depot","Logistics","depot",1,{"frame":1,"plate":2},.18,
 		"Stores 240 solid cargo units. Supply nearby builds and connect incoming freight.",240)
 	_card("junction","Smart splitter / merger","Logistics","junction",1,{"plate":1,"wire":1},.08,

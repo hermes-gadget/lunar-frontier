@@ -3,6 +3,8 @@ extends Node3D
 ## view of an accepted manifest, never a second place that can spend inventory.
 signal delivered
 signal cargo_loaded(line:String,count:int)
+const Payload:=preload("res://scripts/frontier/port/payload.gd")
+var freight:=Payload.new()
 const Coatings:=preload("res://scripts/frontier/industry/coatings.gd")
 const Hardware:=preload("res://scripts/frontier/port/launch_hardware.gd")
 const Site=preload("res://scripts/structures/launch_site.gd")
@@ -55,7 +57,9 @@ func install(p:Dictionary)->void:
 func _mount(p:Dictionary)->void:
 	var rig:Node3D
 	match p.kind:
-		"pad":rig=Site.make("launch")
+		"pad":
+			rig=Site.make("launch")
+			Payload.fittings(rig)
 		"telemetry":
 			rig=Site.make("gallery")
 			rig.set_doors(1.,1.)
@@ -298,7 +302,9 @@ func _clearance(id:int,issue:String)->String:
 			var n:int=m.stock.get(key,0)
 			if n<PARTS[key]:return "%s   ·   %d / %d loaded"%[Service.LABEL[key],n,PARTS[key]]
 	if flights==1 and not m.reloaded:return "Automatic turnaround check pending"
-	return _crew_hold()
+	var crew:=_crew_hold()
+	if crew!="":return crew
+	return freight.quote(w.net,id,m).issue
 
 func _launch_hold(id:int)->String:
 	return _clearance(id,_block(id))
@@ -367,6 +373,11 @@ func launch(id:int,replay:=false,recording:=0)->String:
 		if issue!="":return issue
 	_voyage={"id":id,"number":number,"replay":replay,"seconds":0.,"view":0}
 	if replay:_voyage["radio"]=w.channel.snapshot()
+	else:
+		var rejected:=freight.seal(w.net,id,manifests[id],_voyage)
+		if rejected!="":
+			_voyage.clear()
+			return rejected
 	if not _begin():
 		_abort()
 		return "Launch held • check flight instruments"
@@ -395,6 +406,7 @@ func _abort()->void:
 		_film.queue_free()
 		_film=null
 	if _voyage.has("radio"):w.channel.restore(_voyage.radio)
+	if pad in w.net.machines:w.net.machines[pad].erase("lashed")
 	_voyage.clear()
 	_pose(pad)
 
@@ -405,14 +417,19 @@ func _finish()->void:
 	var replay:bool=_voyage.replay
 	# A skipped or restored flight must pass the same mechanical handoff.
 	var received:bool=_film.delivered()
+	var shipment:Dictionary=_voyage.get("freight",{})
 	_abort()
 	if replay:return
-	if not received or number!=flights+1 or not loaded(pad):
+	if not received or number!=flights+1 or not loaded(pad) or not freight.receive(w.net,pad,shipment):
 		w.report("Launch held","Transfer unconfirmed. The load is still on the pad.")
 		return
 	var m:Dictionary=manifests[pad]
 	var previous:=Trials.earned(history) if number>3 else []
-	history.append({"flight":number,"pad":pad,"elapsed":w.elapsed,"spent":m.paid.duplicate()})
+	var entry:={"flight":number,"pad":pad,"elapsed":w.elapsed,"spent":m.paid.duplicate()}
+	if shipment.get("send",{}):entry.sent=shipment.send.duplicate()
+	if shipment.get("collect",{}):entry.received=shipment.collect.duplicate()
+	m.erase("collect")
+	history.append(entry)
 	m.paid.clear()
 	m.stock.clear()
 	m.reloaded=false
@@ -478,7 +495,7 @@ func step(dt:float)->void:
 
 func snapshot()->Dictionary:
 	return {"sites":stations.duplicate(true),"loads":manifests.duplicate(true),"flights":flights,
-		"history":history.duplicate(true),"voyage":_voyage.duplicate(),"clock":_clock,"selected_pad":_selected_pad}
+		"history":history.duplicate(true),"orbital_store":freight.stock.duplicate(),"voyage":_voyage.duplicate(true),"clock":_clock,"selected_pad":_selected_pad}
 
 
 func restore(data:Dictionary)->void:
@@ -493,7 +510,9 @@ func restore(data:Dictionary)->void:
 	history=data.history.duplicate(true)
 	_clock=data.clock
 	for p:Dictionary in stations.values():_mount(p)
-	_voyage=data.voyage.duplicate()
+	freight.stock=data.get("orbital_store",{}).duplicate()
+	_voyage=data.voyage.duplicate(true)
+	if _voyage.has("freight"):w.net.machines[_voyage.id].lashed=true
 
 
 func draw(canvas:Control)->void:
@@ -501,6 +520,9 @@ func draw(canvas:Control)->void:
 
 
 func populate(panel:Control)->void:
+	if panel.context.get("payload",false) and panel.subject() in manifests:
+		freight.panel(self,panel,panel.subject())
+		return
 	if panel.context.get("turnaround",false):
 		Desk.populate(self,panel,panel.context.get("id",0))
 		return
@@ -528,6 +550,8 @@ func populate(panel:Control)->void:
 		for i in range(history.size()-1,-1,-1):
 			var entry:Dictionary=history[i]
 			var cargo:String=w.goods(entry.spent) if not entry.spent.is_empty() else "Unlimited materials"
+			if entry.has("sent"):cargo+="\nPayload   "+w.goods(entry.sent)
+			if entry.has("received"):cargo+="\nReturned   "+w.goods(entry.received)
 			var note:="Replay over your current settlement. No cargo is spent."
 			if not id:note="Build a launch pad to replay this flight."
 			elif entry.pad not in manifests:note="Original pad removed. Replay from pad %d at no cost."%id
@@ -571,6 +595,10 @@ func populate(panel:Control)->void:
 		purpose+" "+(warning if warning!="" else "Watch from the ground, control room or orbit. Change views during flight or skip to the handover."),
 		"Check hold" if hold!="" else "Review clearance" if review else "Launch","Flight checks","",panel.TEXT,
 		{"held":hold!="","review":review,"pad":id,"number":status.number,"ready":status.ready})
+	var shipment:=freight.quote(w.net,id,m)
+	var gauge:=Payload.Holds.ledger(w.net,id)
+	var load_note:="Out   "+str(w.goods(shipment.send))+"\nBack   "+str(w.goods(shipment.collect))+"\n\nStage goods on belts or by hand, independently of tanker supplies."
+	panel.row("freight","Launch cargo","%d / 32 slots   ·   "%gauge.stored+Payload.Holds.payload(gauge),load_note,"Review","","SEND" if m.get("ship",true) else "HOLD")
 	panel.row("auto","Automatic turnaround","Enabled" if m.automatic else "Disabled",
 		"Refill this pad from nearby powered stock after each docking. Flight 02 requires automatic turnaround. Every launch still needs your command.","Disable" if m.automatic else "Enable")
 	var activity:="Flight set complete" if loaded(id) else "Loading" if m.loading or m.automatic else "Standing by"
@@ -623,6 +651,12 @@ static func _title(number:int)->String:
 
 
 func invoke(panel:Control,id:String,_aux:bool)->void:
+	if panel.context.get("payload",false):
+		freight.invoke(self,panel,panel.subject(),id,_aux)
+		return
+	if id=="freight":
+		panel.child("port",{"id":panel.subject(),"payload":true})
+		return
 	if id=="reselect":
 		panel.context.erase("id")
 		panel.context.erase("site")

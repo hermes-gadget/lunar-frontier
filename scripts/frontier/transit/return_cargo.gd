@@ -9,7 +9,7 @@ const Policy:=preload("res://scripts/frontier/transit/policy.gd")
 static var _items:={}
 
 static func supported(line:Dictionary)->bool:
-	return line.get("kind") in ["terminal","station"] and line.get("item","")!=""
+	return not line.has("mixed") and line.get("kind") in ["terminal","station"] and line.get("item","")!=""
 
 static func capacity(kind:String,key:String,items:Dictionary)->int:
 	if key in ["","frost"] or key not in items or kind not in Profile.CAPACITY:return 0
@@ -55,13 +55,17 @@ static func valid(record:Dictionary)->bool:
 			if entry.size()==4:
 				if _items.is_empty():_items=Catalog.new().items
 				if not entry[3] is bool or not entry[2] is String or entry[2] not in _items:return false
+				if line.get("mixed_history",false) and line.get("kind")=="station":continue
 				if entry[3] and not _valid_item(line,entry[2]):return false
 				if not entry[3] and entry[2]!=line.get("item"):return false
 		if line.has("return_item") and not _valid_item(line,line.return_item):return false
 		if line.has("returned"):
 			if not line.returned is Dictionary:return false
 			for key in line.returned:
-				if not _valid_item(line,key):return false
+				if line.get("mixed_history",false) and line.get("kind")=="station":
+					if _items.is_empty():_items=Catalog.new().items
+					if key not in _items:return false
+				elif not _valid_item(line,key):return false
 				if not line.returned[key] is int or line.returned[key]<=0:return false
 		if line.has("return_runs") and (not line.return_runs is int or line.return_runs<0):return false
 	for v in fleet.values():

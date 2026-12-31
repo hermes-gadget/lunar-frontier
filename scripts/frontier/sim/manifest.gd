@@ -10,7 +10,8 @@ const Trials:=preload("res://scripts/frontier/port/service_trials.gd")
 const Career:=preload("res://scripts/frontier/sim/career.gd")
 const Staged:=preload("res://scripts/frontier/sim/staged_plans.gd")
 const Districts:=preload("res://scripts/frontier/sim/districts.gd")
-const FORMAT:=2
+const StorageRecord:=preload("res://scripts/frontier/industry/storage_record.gd")
+const FORMAT:=3
 
 static func valid(state:Dictionary)->bool:
 	if state.get("schema")!=FORMAT or not state.get("district") is int or state.district<0 or state.district>=DISTRICTS.size():return false
@@ -43,7 +44,9 @@ static func valid(state:Dictionary)->bool:
 				if not key is String or not box.stock[key] is int or box.stock[key]<=0:return false
 	if not Districts.valid(state):return false
 	if not Carrier.valid(state.freight):return false
+	if not StorageRecord.valid(state.industry,state.freight.get("transit",{})):return false
 	if not Trials.valid_log(state.port,state.seconds):return false
+	if not preload("res://scripts/frontier/port/payload.gd").valid(state.industry,state.port):return false
 	if not state.actor.get("crouched",false) is bool:return false
 	if not state.actor.get("tucked",false) is bool:return false
 	if state.actor.get("tucked",false) and not state.actor.get("crouched",false):return false

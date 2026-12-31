@@ -33,7 +33,7 @@ Machine cycles include the half-second grid tick. Power is active demand with no
 | Method | Phase | Inputs | Outputs | Seconds | kW | Output per minute |
 |---|---|---|---|---:|---:|---|
 | Dense basalt | Foundations | Matching seam | 1 Dense basalt | 17 | 1.42 | 3.53 Dense basalt |
-| Iron breccia | Foundations | Matching seam | 1 Iron breccia | 9 | 1.42 | 6.67 Iron breccia |
+| Iron breccia | Foundations | Matching seam | 1 Iron breccia | 4 | 1.42 | 15 Iron breccia |
 | Silica glass | Foundations | Matching seam | 1 Silica glass | 19 | 1.42 | 3.16 Silica glass |
 | Water ice | Water and Air | Matching seam | 1 Water ice | 14 | 1.42 | 4.29 Water ice |
 | Ilmenite | Connected Settlements | Matching seam | 1 Ilmenite | 22 | 1.42 | 2.73 Ilmenite |
@@ -72,7 +72,7 @@ Machine cycles include the half-second grid tick. Power is active demand with no
 | Sintered block | Foundations | 2 Graded aggregate + 1 Vacuum mortar | 2 Sintered block | 13 | 2.55 | 9.23 Sintered block |
 | Sintered tiles · Basalt | Foundations | 1 Dense basalt | 2 Sintered tiles | 10 | 2.55 | 12 Sintered tiles |
 | Sintered tiles · Iron | Foundations | 1 Iron breccia | 2 Sintered tiles | 10 | 2.55 | 12 Sintered tiles |
-| Structural frame | Foundations | 2 Iron breccia | 1 Structural frame | 18 | 2.55 | 3.33 Structural frame |
+| Structural frame | Foundations | 2 Iron breccia | 1 Structural frame | 8 | 2.55 | 7.5 Structural frame |
 | Vacuum mortar | Foundations | 2 Graded aggregate + 1 Silica glass | 4 Vacuum mortar | 9 | 2.55 | 26.67 Vacuum mortar |
 | Aluminium channel | Heavy Industry | 1 Aluminium bars | 2 Aluminium channel | 11 | 2.55 | 10.91 Aluminium channel |
 | Aluminium wire | Heavy Industry | 1 Aluminium bars | 4 Aluminium wire | 10 | 2.55 | 24 Aluminium wire |
@@ -369,7 +369,7 @@ Machine cycles include the half-second grid tick. Power is active demand with no
 |---|---|---|---|---:|---:|---|
 | High-yield Dense basalt | Beneath the Surface | Matching seam | 3 Dense basalt | 16.5 | 12 | 10.91 Dense basalt |
 | High-yield Ilmenite | Beneath the Surface | Matching seam | 3 Ilmenite | 21 | 12 | 8.57 Ilmenite |
-| High-yield Iron breccia | Beneath the Surface | Matching seam | 3 Iron breccia | 9 | 12 | 20 Iron breccia |
+| High-yield Iron breccia | Beneath the Surface | Matching seam | 3 Iron breccia | 4 | 12 | 45 Iron breccia |
 | High-yield Silica glass | Beneath the Surface | Matching seam | 3 Silica glass | 18.5 | 12 | 9.73 Silica glass |
 | High-yield Sulphur fines | Beneath the Surface | Matching seam | 3 Sulphur fines | 23 | 12 | 7.83 Sulphur fines |
 | High-yield Water ice | Beneath the Surface | Matching seam | 3 Water ice | 13.5 | 12 | 13.33 Water ice |

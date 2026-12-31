@@ -805,7 +805,7 @@ func can_remove_group(ids:Array)->String:
 			issue=w.districts.can_remove(id)
 			if issue!="":return issue
 		if w.hab.pieces.has(id):structure[id]=true
-		if p.kind in w.freight.cards:issue=w.freight.can_remove(id)
+		if p.kind in w.freight.cards or p.kind in w.net.Holds.SLOTS or p.kind=="pad":issue=w.freight.can_remove(id)
 		if p.kind in w.port.cards:issue=w.port.can_remove(id)
 		if issue!="":return issue
 	if not structure.is_empty():

@@ -1,7 +1,7 @@
 extends "res://tests/frontier/interface.gd"
 ## M1 late-game slice captures from a recorded 2.0 campaign checkpoint (a
 ## real save, copied to the disposable profile as quick.lfc before the run):
-##   mkdir -p "$LF_PROFILE/godot/app_userdata/Lunar Frontier/colonies"
+##   mkdir -p "$LF_PROFILE/godot/app_userdata/Lunar Frontier 3/colonies"
 ##   cp dist/Lunar-Frontier-Flight-Log/checkpoints/123.lfc "$LF_PROFILE/.../colonies/quick.lfc"
 ## Captures: 05-machine (physical machine faceplate), 06-power (grid forecast),
 ## 07-orders (dense programme screen).

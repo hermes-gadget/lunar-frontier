@@ -217,22 +217,21 @@ def manuals(folder, platform, revision):
     exe = PRESETS[platform][1]
     if platform == "Linux":
         start = f"Run ./{exe} from this directory. If needed run chmod +x {exe} first."
-        saves = "$XDG_DATA_HOME/godot/app_userdata/Lunar Frontier (typically ~/.local/share/godot/app_userdata/Lunar Frontier)"
+        saves = "$XDG_DATA_HOME/godot/app_userdata/Lunar Frontier 3 (typically ~/.local/share/godot/app_userdata/Lunar Frontier 3)"
         safe = f"./{exe} -- --safe-video"
     else:
         start = f"Open {exe}. This unsigned build needs no installer."
-        saves = r"%APPDATA%\Godot\app_userdata\Lunar Frontier"
+        saves = r"%APPDATA%\Godot\app_userdata\Lunar Frontier 3"
         safe = f"{exe} -- --safe-video"
     (folder / "README.txt").write_text(f"""LUNAR FRONTIER
-South Pole   /   2.2   /   {platform} x86-64
+Storage and freight   /   3.0 preview   /   {platform} x86-64
 
 Extract this entire folder before playing. Keep LunarFrontier.pck beside the launcher.
 {start}
 
-Back up the entire colonies folder before switching editions. South Pole
-2.0 and 2.1 colonies and settings carry over. Older 1.x slots move to
-colonies/legacy-1. The expeditions folder holds recovery and migration records.
-Returning pilots have 60 active minutes to prove a working Hearth.
+This edition starts with a separate 3.0 profile and blueprint library.
+Your 2.2 colonies stay in their original profile. Open them in that edition.
+Back up the whole 3.0 colonies folder including its expeditions directory.
 
 Choose New expedition, a mode and one of five landing districts. In Campaign
 the pod is spent. You have 15 minutes of walking air or half that at a sprint.

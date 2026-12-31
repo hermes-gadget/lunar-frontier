@@ -223,7 +223,7 @@ static func populate(b)->void:
 			var state:=_line_state(w,key,path)
 			var live:=FirstLine.active(w.net.machines.get(path.get(key,0),{}))
 			reading.lamps[key]=GREEN if live else COPPER if state.count else Color("a5aba6")
-			var names:={"digger":"1 iron / 9 s","press":"1 frame / 18 s","depot":"Receive frames by belt","solar":"4.6 kW peak"}
+			var names:={"digger":"1 iron / 4 s","press":"1 frame / 8 s","depot":"Receive frames by belt","solar":"4.6 kW peak"}
 			b.row("line/"+key,w.works.cards[key].name,names[key] if not state.count else state.status,"","Build","","",b.OKAY,{"machine":key,"state":state})
 		var routes:=FirstLine.material_routes(path)
 		var feed:bool=path.get("digger",0)!=0

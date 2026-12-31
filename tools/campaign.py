@@ -19,7 +19,7 @@ import tempfile
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
-COLONIES = Path("godot/app_userdata/Lunar Frontier/colonies")
+COLONIES = Path("godot/app_userdata/Lunar Frontier 3/colonies")
 # Each script drives through the preceding section when run fresh. On a
 # continuation it presses Continue and operates the next piece of machinery.
 LEGS = """

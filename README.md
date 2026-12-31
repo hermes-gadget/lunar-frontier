@@ -8,15 +8,17 @@ Start with a pressure suit and a one-way landing pod. Choose where to live, mine
 
 [Gameplay gallery](docs/GALLERY.md) · [First Breath film](docs/FOOTAGE.md) · [Native builds](docs/PACKAGING.md) · [Campaign log](docs/CAMPAIGN_QA.md) · [Benchmarks](docs/BENCHMARK.md)
 
-## South Pole 2.2 • Development build
+## A World Worth Building · 3.0 development
 
 Lunar Frontier is an original offline, single-player game for Linux and Windows. Choose one of five landing districts, prospect for minerals, build a pressurised home and design the supply lines that will fuel the Mars departure. The region spans 16 × 16 km.
+
+Store hand samples in a field crate. Run a belt directly from a miner to a launch pad, configure a train for mixed cargo or exchange whole containers. See [storage and loading](docs/FRONTIER.md#store-and-ship-cargo).
 
 Choose between a field oxygen station and a first home at touchdown. Prove a water and electricity supply before you count on Hearth for recovery. As the colony grows, manage district supplies, measure real factory output, commission plant upgrades and investigate two missing survey teams. See [the new controls](docs/FRONTIER.md) and [current verification](docs/QA.md). The [previous release report](docs/RELEASE_QA.md) covers 2.0.
 
 Use the [offline process book](tools/line_book/README.md) to work out a line's ingredients, machines, power and transport. The [flight log](tools/flight_log/README.md) follows a recorded colony through the ending. It includes the unmodified saves and a Linux helper to try a checkpoint in a fresh temporary profile.
 
-**Back up the entire colonies folder before upgrading.** Version 2.2 reads 2.0 and 2.1 colonies and allows 60 minutes of active play to prove life support. It archives recognised 1.x slots and recovery files in `colonies/legacy-1`. See [save locations](docs/PACKAGING.md#protect-an-earlier-campaign). To try a fresh profile without touching your normal saves, run the following commands from the project directory.
+**3.0 starts with a fresh profile.** Keep the previous installation for earlier colonies and blueprints. See [save locations](docs/PACKAGING.md#protect-an-earlier-campaign). To try a fresh profile without touching your normal saves, run the following commands from the project directory.
 
 ```sh
 export LF_PROFILE="$(mktemp -d /tmp/lf-new-XXXXXXXX)"

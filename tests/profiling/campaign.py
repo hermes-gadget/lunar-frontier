@@ -21,7 +21,7 @@ def require(condition, message):
 
 def visit(profile, args):
     data = profile / "data"
-    home = data / "godot/app_userdata/Lunar Frontier"
+    home = data / "godot/app_userdata/Lunar Frontier 3"
     slots = home / "colonies"
     slots.mkdir(parents=True)
     (home / "flight-options.json").write_text('{"cap":30,"music":5,"ui_scale":115}\n', encoding="utf8")

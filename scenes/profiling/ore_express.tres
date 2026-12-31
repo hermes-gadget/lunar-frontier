@@ -7341,7 +7341,7 @@ metadata/state = {
 "boil": 0.0,
 "boost": 0,
 "bus": 2,
-"capacity": 0,
+"capacity": 1600,
 "charge": 0.0,
 "commissioned": true,
 "completed": 0,
@@ -7990,7 +7990,7 @@ metadata/state = {
 "voyage": {}
 },
 "sandbox": false,
-"schema": 2,
+"schema": 3,
 "seams": true,
 "seconds": 42729.799999883704,
 "seed": 115810,

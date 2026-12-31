@@ -1,7 +1,7 @@
 extends "res://tests/frontier/interface.gd"
 ## M1 late-game slice evidence: machine face, Power instrument, Orders.
 ## Needs the recorded 2.0 campaign checkpoint 123 copied to quick.lfc:
-##   mkdir -p "$LF_PROFILE/godot/app_userdata/Lunar Frontier/colonies"
+##   mkdir -p "$LF_PROFILE/godot/app_userdata/Lunar Frontier 3/colonies"
 ##   cp dist/Lunar-Frontier-Flight-Log/checkpoints/123.lfc "$LF_PROFILE/.../colonies/quick.lfc"
 ## Run with LF_FRAMES set and a disposable LF_PROFILE under /tmp.
 ## LF_SLICE_ONLY=power|orders|machine limits the block (compact runs).

@@ -1,6 +1,7 @@
 extends Node3D
 ## Freight conserves the actual manifests in transit. Movement and interlocks
 ## run on a fixed clock independently of the camera and driver.
+const Mixed=preload("res://scripts/frontier/transit/consignment.gd")
 const Profile=preload("res://scripts/frontier/transit/profile.gd")
 const Road=preload("res://scripts/frontier/transit/road_clearance.gd")
 const Traction=preload("res://scripts/frontier/transit/traction.gd")
@@ -115,6 +116,8 @@ func check(piece:Dictionary)->String:
 
 
 func can_remove(id:int)->String:
+	var bound:=Mixed.issue(self,id)
+	if bound!="":return bound
 	for line:Dictionary in lines.values():
 		if line.a==id or line.b==id or id in line.via:return "Retire freight line %d in Dispatch first"%line.id
 	return ""
@@ -195,6 +198,9 @@ func capacity(kind:String,item:String)->int:
 
 func set_policy(id:int,changes:Dictionary)->String:
 	if not lines.has(id):return "Service no longer exists"
+	if lines[id].has("mixed"):
+		for key in changes:
+			if key not in ["minimum","max_wait","priority"]:return "Edit the mixed waybill in Schedule"
 	return Policy.apply(self,lines[id],changes)
 
 
@@ -204,6 +210,7 @@ func metering(id:int)->Dictionary:
 
 
 func set_return(id:int,key:String)->String:
+	if lines.get(id,{}).has("mixed"):return "Edit the mixed waybill in Schedule"
 	if not lines.has(id):return "Service no longer exists"
 	var line:Dictionary=lines[id]
 	if not Returns.supported(line):return "Choose a Tern or rail freight line"
@@ -255,6 +262,7 @@ func add_vehicle(id:int)->String:
 	var line:Dictionary=lines[id]
 	var bay:=road_ahead(line,0.,false,0.)
 	if bay:return "Move %s off the loading bay first"%bay.name
+	if line.get("mixed",{}).get("box",false):return "One train per box exchange"
 	var charge:Dictionary=VEHICLE[line.kind]
 	var reason:=_spend(line.a,charge)
 	if reason!="":return reason
@@ -283,12 +291,14 @@ func retire(id:int)->String:
 	var line:Dictionary=lines[id]
 	for v:Dictionary in vehicles(id):
 		if w.freight.train==v.id:return "Leave the passenger seat first"
-		if v.mode!="home":
+		if v.mode!="home" or v.has("manifest"):
 			recall(id)
 			return "Returning to origin · retire when every vehicle is home"
 		if v.has("return_item"):
 			recall(id)
 			return "Unload %s at %s before retiring"%[w.item(v.return_item),label(line.a)]
+	if line.get("mixed",{}).get("box",false):
+		for site in [line.mixed.a,line.mixed.b]:w.net.machines[site].erase("clamped")
 	var refund:Dictionary=line.paid.duplicate()
 	for v:Dictionary in vehicles(id):
 		if v.load>0:refund[line.item]=int(refund.get(line.item,0))+v.load
@@ -379,7 +389,8 @@ func _stores(id:int,kind:String,online:=true)->Array:
 	var result:=[]
 	var origin:Vector3=stops[id].pos
 	for p:Dictionary in w.works.sites.values():
-		if p.kind==kind and p.pos.distance_squared_to(origin)<=22.*22. and w.works.power(p.id)==online:
+		var supported:bool=p.kind==kind or (kind=="depot" and p.kind in ["store","warehouse","cargo_bay","pad"])
+		if supported and not w.net.machines[p.id].get("lashed",false) and p.pos.distance_squared_to(origin)<=22.*22. and w.works.power(p.id)==online:
 			result.append(p.id)
 	return result
 
@@ -465,6 +476,7 @@ func _free(site:int,key:String,expected:Dictionary)->int:
 	var n:int=w.net.available_space(site,key)
 	if not n:return 0
 	var m:Dictionary=w.net.machines[site]
+	if w.net.Holds.owns(m):return w.net.hold_space(m,key,expected.get(site,{}))
 	# Belts and pipes have already committed their parcels. Reserve both
 	# total volume and the particular product's intake allowance.
 	var free:int=m.capacity-w.net.total(m.stock)-maxi(w.net.total(m.batch),m.reserved)
@@ -501,6 +513,9 @@ func _reservations(assigned:Dictionary={},allocations:Dictionary={})->Dictionary
 	var due:={}
 	for v:Dictionary in Policy.booked(fleet):
 		var line:Dictionary=lines[v.line]
+		if v.has("manifest"):
+			Mixed.book(self,line,v,due)
+			continue
 		var item:=Returns.item(line,v)
 		if item=="":continue
 		var receiver:=Returns.receiver(line,v)
@@ -802,6 +817,9 @@ func _dock(line:Dictionary,v:Dictionary)->void:
 		else:
 			v.status="Return cargo secured" if securing else "Docked"
 		return
+	if line.has("mixed"):
+		Mixed.dock(self,line,v,home,rider)
+		return
 	if line.kind=="station" and line.item=="":
 		if v.recall and home:v.recall=false
 		if not v.recall:
@@ -904,6 +922,7 @@ func _travel(line:Dictionary,v:Dictionary)->void:
 		var clear:=rail.authority(line,v,back)
 		if clear<.001 and v.blocked:v.draw=false
 		var mass:float=v.load*w.net.items[Returns.item(line,v)].kg if line.item!="" else 0.
+		if v.has("manifest"):mass=Mixed.Bill.weight(w.net.items,v.manifest)
 		if w.freight.train==v.id:mass+=90.
 		motor.drive(line,v,mass,clear,TICK)
 		if (v.s if back else line.length-v.s)>.001:return
