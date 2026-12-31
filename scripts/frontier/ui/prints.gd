@@ -23,6 +23,7 @@ const ORDER:=[
 	"oxy_station","heat_exchanger",
 	"field_crate","store","warehouse","cradle","cargo_bay",
 	"mill","foundry","machine_shop","reclaimer","pressure_shop","autoclave","cleanroom","coachworks","shipworks",
+	"concourse","skybridge","portico",
 ]
 
 static func draw(canvas:Control,key:String,box:Rect2,tint:=Color.WHITE)->void:

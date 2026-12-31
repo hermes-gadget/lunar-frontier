@@ -5,6 +5,7 @@ const GROW := 120.
 const SERVE := 75.
 const WATER := .25
 var dry := {}
+var greenhouse_teams:={}
 const PLANTS := ["Basil","Radish","Red sorrel"]
 const DISHES := ["Basil and tomato soup","Radish dumplings","Buckwheat with red sorrel"]
 var beds := {}
@@ -23,7 +24,8 @@ func remove(id:int)->void:
 func grow(trays:Array,dt:float,supply:=Callable(),sources:=[])->void:
 	for id:int in trays:
 		var bed:Dictionary=beds[id]
-		var seconds:=clampf(GROW-bed.growth,0.,dt)
+		var boost:=1.25 if sources and sources[0] in greenhouse_teams else 1.
+		var seconds:=clampf(GROW-bed.growth,0.,dt*boost)
 		if seconds<=0.:continue
 		if not supply.is_valid() or not supply.call(sources,seconds*WATER/GROW):
 			dry[id]=true

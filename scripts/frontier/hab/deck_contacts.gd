@@ -105,7 +105,7 @@ func tick(world:Node,dt:float) -> void:
 	# A 13 m query covers the 7 m falloff plus the distance to the centre
 	# of each room. Restrict work to the current storey, including jumps.
 	for room:Dictionary in world.hab.near(eye,13.):
-		if room.kind not in ["room","control"] or not view.models.has(room.id):continue
+		if room.kind not in ["room","control","concourse","portico"] or not view.models.has(room.id):continue
 		if eye.y<room.pos.y or eye.y>=room.pos.y+4.:continue
 		nearby[room.id]=room
 	for id in _active.keys():

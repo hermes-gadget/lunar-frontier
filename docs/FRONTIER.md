@@ -323,6 +323,22 @@ Keep both rooms powered and breathable. Supply a proven home with a sealed life-
 
 In Beneath the Surface, **Furnish a recovery room** covers the room and cot. Noor needs power at two survey masts at least 120 m apart on the map. Try the main factory and ice works. The masts may share a supply. If you have a spare corner in a furnished module, scroll down to plan just the missing fixture. Each combined list tracks the pieces you install. Use the status beside each fixture to check pressure, power and access after building.
 
+### Put a team on shift
+
+At Hearth, open **District watch → Residents**. Each row offers a three-person team. Check the available beds, places at the table and sealed kits against the numbers after arrival. A home has room for up to **12 people**, including the lead specialists and inbound passengers. A full town has 36 people across at least three homes.
+
+You choose where every room goes. **Design library** offers fitted rooms as you progress. Select **Save drawing** to see the parts and cost. Night shift sleeps three, Commons seats eight, First aid has two cots, Propagation house has four racks, and Instrument room has two analysis benches. There are also drawings for a private apartment, a public garden, a watch kitchen, a survey classroom, a service refuge and a passenger lounge. The room’s use changes as you add or remove usable furniture. The room plan displays its own volume and the total volume of every room that shares its air.
+
+Link two public rooms with an **Enclosed bridge**. Each 12 m span adds 192 m³ to the pressure system. Face its ends towards pressure collars. Keep the crossing clear. The **Public entrance** has three pressure collars. A **Glasshouse concourse** has two, a glass roof and a broad picture window on each side. Add a pressure lock where you want to step outside.
+
+Place these rooms in vacuum, then connect and fill them. **Air reserve** shows the cost. Or fit the rooms yourself. Leave the hatches clear all the way from Hearth to each bed and workstation. **Mark obstruction** points to a fitting that workers cannot pass.
+
+Invite a team from inside the home that will support it. Leave three sealed kits available for their arrival, then select **Supply project** at the same console. Review the local parts bill. **Plan part** follows a shortage back to its recipe. Once supplied, the work takes 90 seconds on a staffed watch. Find a teammate, look at their face and press **Use**. **Work together** helps finish the checks once per project. Inspect still reaches the equipment behind them.
+
+Air services can fill a suit 50% faster while drawing an extra 0.25 kW. A staffed clinic treats injuries without taking another medical pack. Crop science shortens the growing cycle to 96 seconds on the same water. Other teams work in research, survey, freight, thermal maintenance, recovery and flight operations. Their benefits depend on the local watch. A red status or **Hold** means a room, supply or working condition needs attention.
+
+**Ridge dispatch** can restart a sheltered watch automatically once the air is safe and a complete set of kits arrives. Choose **Manual restart** if you want to check the branch yourself. **Transfer out** removes a team and its service. Review the warning before confirming. The team takes its fitted equipment with it.
+
 ### Supply a district
 
 Open **Life support → District watch** inside Hearth. Each new arrival needs a sealed kit at their destination. Time left on an open kit supplies the existing watch. If a specialist is waiting for supplies, use **Plan kit** in the crew objective or open **Supply rack** to check their home.

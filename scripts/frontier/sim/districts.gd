@@ -1,6 +1,8 @@
 extends RefCounted
 ## A district has one physical address, its Hearth. Homes keep their own
 ## opened kit, personnel and relief circuit across reloads and changes of shift.
+const Town:=preload("res://scripts/frontier/sim/neighbourhood.gd")
+var town:=Town.new()
 const KIT:=1800.
 const RACK:=12
 const NEEDS:=[["bunk","mess"],["bunk","mess","greenhouse","lab"],["bunk","mess","clinic"]]
@@ -25,6 +27,7 @@ var _suspended_sites:={}
 
 func setup(owner:Node)->void:
 	w=owner
+	town.bind(self)
 
 static func valid(state:Dictionary)->bool:
 	if not state.has("districts"):return true
@@ -39,7 +42,7 @@ static func valid(state:Dictionary)->bool:
 		if not id is int or not sites.get(id) is Dictionary or sites[id].get("kind")!="hearth":return false
 		var h=d.homes[id]
 		if not h is Dictionary or not h.get("refuge") is bool:return false
-		if not h.get("credit") is float or not is_finite(h.credit) or h.credit<0. or h.credit>3.*KIT:return false
+		if not h.get("credit") is float or not is_finite(h.credit) or h.credit<0. or h.credit>(Town.MAX_DISTRICT if d.has("town") else 3)*KIT:return false
 		if h.refuge and h.credit>0.:return false
 		if not h.get("air_stop",false) is bool:return false
 		if not h.get("alarm") is int or h.alarm not in [0,1,2,3]:return false
@@ -67,10 +70,10 @@ static func valid(state:Dictionary)->bool:
 		if not i is int or i not in d.roster or not leg is Dictionary or not leg.get("to") is int or leg.get("to") not in d.homes or leg.to==d.roster[i]:return false
 		if not leg.get("left") is float or not is_finite(leg.left) or leg.left<0. or leg.left>6000.:return false
 		if not leg.get("departed") is bool:return false
-	return true
+	return d.get("town",{}) is Dictionary and Town.valid(d.get("town",{}),state)
 
 func snapshot()->Dictionary:
-	return {"homes":homes.duplicate(true),"suspended":_suspended_sites.duplicate(),"assignments":assignments.duplicate(),"roster":roster.duplicate(),"transit":transit.duplicate(true)}
+	return {"town":town.snapshot(),"homes":homes.duplicate(true),"suspended":_suspended_sites.duplicate(),"assignments":assignments.duplicate(),"roster":roster.duplicate(),"transit":transit.duplicate(true)}
 
 func restore(state:Dictionary,mount_crew:=false)->void:
 	var d:Dictionary=state.get("districts",{})
@@ -79,6 +82,7 @@ func restore(state:Dictionary,mount_crew:=false)->void:
 	_suspended_sites=d.get("suspended",{}).duplicate()
 	roster=d.get("roster",{}).duplicate()
 	transit=d.get("transit",{}).duplicate(true)
+	town.restore(self,d.get("town",{}))
 	_last_network=-1
 	_last_build=-1
 	_boundary_revision=-1
@@ -113,14 +117,15 @@ func outstanding(id:int)->int:
 	var count:=0
 	for i in transit:
 		if transit[i].to==id:count+=1
-	return count
+	return count+town.promised(id)
 
 func can_remove(id:int)->String:
-	if roster.values().has(id) or outstanding(id)>0:return "Transfer the residents to another home first"
+	if roster.values().has(id) or outstanding(id)>0 or not town.people(id).is_empty():return "Transfer the residents to another home first"
 	if homes.get(id,{}).get("credit",0.)>0. and not w.unlimited:return "Close the opened kit at the district console first"
 	return ""
 
 func forget(id:int)->void:
+	town.manual.erase(id)
 	homes.erase(id)
 	assignments.erase(id)
 	_suspended_sites.erase(id)
@@ -136,6 +141,7 @@ func members(id:int)->Array:
 	var slots:=[]
 	for i in roster:
 		if roster[i]==id and not away(i):slots.append(i)
+	if town.groups:slots.append_array(town.people(id))
 	return slots
 
 func away(i:int)->bool:
@@ -206,6 +212,8 @@ func note(id:int)->String:
 # both lead back to the correct Hearth, even when there are several homes.
 func _home_issue(slot:int,id:int)->Dictionary:
 	if not hearth(id):return {"note":"Commission Hearth"}
+	if slot not in roster or roster[slot]!=id:
+		if town.count(id)>=Town.MAX_DISTRICT:return {"note":"Twelve places filled at "+name(id)}
 	if not w.hab.working(id):return {"note":"Restore cabin air and power at "+name(id),"route":"life"}
 	var services:Dictionary=w.career.housing.by_home.get(id,{})
 	for key in NEEDS[clampi(slot,0,2)]:
@@ -449,6 +457,7 @@ func _consume(id:int,dt:float)->void:
 	elif air_stop(id) and w.net.machines[id].life.oxygen>=people*10.:
 		h.air_stop=false
 		w.report(name(id)+"   ·   Oxygen restored","Watch resumed")
+		if town.groups.get(0,{}).get("home")==id and town.groups[0].arrival<=0.:w.channel.conversation(["asha_recover","lev_watch"])
 	while bill>.000001:
 		if h.credit<=0.:
 			if w.net.withdraw(id,"life_kit",1)!=1:break
@@ -558,6 +567,9 @@ func restart_shortage(id:int)->String:
 
 func restart(id:int,quote:int)->String:
 	if not console(id):return "Return to the home console"
+	return resume_supplied(id,quote)
+
+func resume_supplied(id:int,quote:int)->String:
 	if not refuge(id):return "No restart required"
 	var count:=members(id).size()
 	if count!=quote or count<=0:return "Roster changed   ·   Review the restart"
@@ -666,6 +678,7 @@ func refresh()->void:
 
 func step(dt:float)->void:
 	_review-=dt
+	town.step(dt)
 	for id in homes.keys():
 		if not hearth(id):forget(id)
 		else:_consume(id,dt)

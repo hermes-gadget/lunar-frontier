@@ -11,7 +11,7 @@ static func draw(b,r:Rect2,e:Dictionary)->void:
 	var data:Dictionary=e.details
 	var h=b.w.hab
 	var module:Dictionary=h.pieces.get(data.room,{})
-	var plan:bool=module.get("kind","") in ["room","control"]
+	var plan:bool=module.get("kind","") in ["room","control","concourse","portico"]
 	var info:Dictionary=h.inspect(data.item if data.item else data.room)
 	var active:bool=info.get("commissioned",false)
 	var header:String="Cabin   /   "+b.w.works.site_name(data.room) if not module.is_empty() else "Habitat equipment"
@@ -105,13 +105,15 @@ static func _detail(b,r:Rect2,data:Dictionary,info:Dictionary,plan:bool)->void:
 			["Pressure","%.0f%%"%(100.*info.pressure)],
 			["Oxygen","%.1f%%"%(100.*info.oxygen)],
 			["Cabin","%.1f °C"%info.temperature],
+			["Room","%.0f m³"%info.volume],
+			["Connected","%.0f m³"%info.circuit_volume],
 			["Circuit","%.2f kW"%info.kw]
 		]
 		var row:=area.size.y/lines.size()
 		for k in lines.size():
 			var at:=area.position+Vector2.DOWN*row*(k+.5)
 			D.fit(b,at,lines[k][0],22,w*.45,D.NOTE,b.strong)
-			D.fit(b,at+Vector2.RIGHT*w,lines[k][1],26,w*.54,D.INK,D.TITLE,1.)
+			D.fit(b,at+Vector2.RIGHT*w,lines[k][1],mini(26,maxi(20,int(row*.77))),w*.54,D.INK,D.TITLE,1.)
 			D.rule(b,at+Vector2.DOWN*row*.5,w)
 		return
 	if data.has("growth"):

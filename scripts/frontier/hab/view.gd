@@ -1,6 +1,7 @@
 extends Node3D
 ## Modular construction presentation. All mesh families come from original
 ## Blender drawings. Walk surfaces use smooth collision at human-scale edges.
+const Atrium:=preload("res://scripts/frontier/hab/atrium.gd")
 const Kit := preload("res://assets/frontier_hab/kit.glb")
 const Interior := preload("res://assets/control/control.glb")
 const Interiors := preload("res://scripts/frontier/hab/interiors.gd")
@@ -306,7 +307,7 @@ func _spawn(p:Dictionary,preview:=false)->Node3D:
 		# Only the room strips follow the emergency circuit. Leave the
 		# independent berth, hatch and machine indicators under their rigs.
 		action.strips=_find_strips(base,true)
-	if p.kind in ["room","control"]:action.cabin=Cabin.new(base)
+	if p.kind in ["room","control","concourse","portico"]:action.cabin=Cabin.new(base)
 	if p.kind in ["mess","crew_wing"]:action.table=Tableware.new(base,p.kind=="crew_wing")
 	if p.kind=="bunk":action.drawer=preload("res://scripts/frontier/hab/casework.gd").new(base)
 	if not action.doors.is_empty() or not action.lamps.is_empty() or action.has("station") or family in ["module","lock","lift"] or p.kind in ["bunk","gate"]:
@@ -614,14 +615,15 @@ func _show_lift(id:int,a:Dictionary,u:Dictionary)->void:
 func _module(base:Node3D,body:StaticBody3D,p:Dictionary,size:Vector3,action:Dictionary)->void:
 	var mask:int=hab.catalog[p.kind].ports
 	if p.kind=="airlock":mask=5
-	var reflect_room:bool=p.kind in ["room","control"]
+	var reflect_room:bool=p.kind in ["room","control","concourse","portico"]
 	if p.kind=="shaft":_shaft(base,body,action)
 	else:_deck(base,body,size,reflect_room)
 	_shoes(base,body,p)
 	var top:=Node3D.new()
 	base.add_child(top)
 	top.position.y=size.y
-	_deck(top,Solid.fixed(top,"SealedWalls"),size,reflect_room)
+	if p.kind in ["skybridge","concourse"]:Atrium.vault(self,top,p.kind,size)
+	else:_deck(top,Solid.fixed(top,"SealedWalls"),size,reflect_room)
 	for storey in roundi(size.y*.25):
 		for i in 4:
 			var dir:Vector3=hab.DIRS[i]
@@ -635,15 +637,17 @@ func _module(base:Node3D,body:StaticBody3D,p:Dictionary,size:Vector3,action:Dict
 				side.position=offset
 				side.rotation.y=yaw
 				base.add_child(side)
-				if p.kind=="control" and i==0:
+				if p.kind=="control" and i==0 or p.kind in ["concourse","portico"]:
 					_draw(side,"BayWindow")
 				else:
-					var blank:="Glass" if (p.kind=="control" or i==1) and p.kind!="airlock" else "Panel"
+					var blank:="Glass" if (p.kind in ["control","skybridge"] or i==1) and p.kind!="airlock" else "Panel"
 					for t in roundi(w/4):_draw(side,blank,Vector3(2-w*.5+4*t,0,0))
 				Solid.box(Solid.fixed(side,"SealedWalls"),Vector3.UP*2,Vector3(w,4,.28))
 		if p.kind=="shaft":
 			if storey==0:_lamp(action.lift,action,Vector3(0,2.88,0),1.06)
 			else:_lamp(base,action,Vector3.UP*7.21,.21)
+		elif p.kind=="skybridge":
+			for z in [-4.,0.,4.]:_lamp(base,action,Vector3(0,3.16,z),.86)
 		else:_lamp(base,action,Vector3(0,3.21+storey*4,0),1.21)
 	if size.x>4:
 		for x in [-2.,2.]:

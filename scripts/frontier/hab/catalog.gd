@@ -22,6 +22,9 @@ static func build() -> Dictionary:
 	_add(d,"control","Control room","Home",2,Vector3(8,4,8),{"frame":4,"plate":4,"seal":4,"glass":4,"cable":2},"Panoramic observation room. Connect another module to its rear.","module",S)
 	_add(d,"airlock","Auxiliary lock","Home",2,Vector3(4,4,4),{"frame":2,"plate":4,"seal":4,"wire":2},"Rear joins a collar or rated bulkhead. Front opens to vacuum.","lock",S)
 	_add(d,"shaft","Pressure lift","Home",4,Vector3(4,8,4),{"frame":6,"motor":1,"steel":2,"seal":4},"Two connected levels. Call the carriage from either landing.","module",N|S)
+	_add(d,"concourse","Glasshouse concourse","Home",3,Vector3(8,4,8),{"frame":6,"plate":2,"seal":5,"glass":7},"Daylit public hall with a glass roof and two opposite pressure collars. Furnish as a kitchen, garden or waiting room.","module",N|S)
+	_add(d,"skybridge","Enclosed bridge","Home",3,Vector3(4,4,12),{"frame":6,"plate":2,"seal":6,"glass":6},"Twelve metre covered crossing with a glazed truss and pressure doors. Align with a collar at either end.","module",N|S)
+	_add(d,"portico","Public entrance","Home",3,Vector3(8,4,8),{"frame":5,"plate":4,"seal":6,"glass":4,"wire":1},"Furnishable entrance hall with three pressure collars and a picture window. Add an airlock to reach the surface.","module",E|S|W)
 	_add(d,"crew_wing","Crew quarters C02","Home",3,Vector3(8,4,10),{"frame":8,"plate":6,"glass":3,"seal":6,"cloth":4},"Shared galley, three berths and furnished workspaces. Attach in line.","module",N|S)
 	_add(d,"workshop","Research wing W03","Home",4,Vector3(8,4,10),{"steel":4,"frame":6,"glass":4,"seal":6,"processor":2},"Laboratory, repair stations and propagation trays. Attach in line.","module",N|S)
 	for data in [["deck","Factory plate",8,8,4],["half_deck","Half plate",4,8,2],["quarter_deck","Quarter plate",4,4,1]]:

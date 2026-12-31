@@ -620,6 +620,10 @@ func rail_cost(line:Dictionary,item:String,back:Variant=null)->Dictionary:
 	var supply:=motor.rating(stops[line.a])+motor.rating(stops[line.b])
 	var quote:=motor.price(line,kg,supply,_full_mass("station",key)).duplicate()
 	var dwell:=11.+units*.05
+	if line.kind=="station" and w.get("districts") and w.districts.town.enabled(3):
+		for id in [line.a,line.b]:
+			var district:int=w.districts.owner(id)
+			if district and w.districts.town.enabled(3,district):dwell-=2.
 	if return_units:dwell+=4.+return_units*.05
 	quote.cycle=maxf(quote.cycle+dwell,line.get("interval",0.))
 	quote.rate=60.*units/quote.cycle
@@ -956,6 +960,9 @@ func _travel(line:Dictionary,v:Dictionary)->void:
 	v.s=0. if back else line.length
 	if back:v.erase("return_skip")
 	v.timer=5. if not back else 4.
+	if line.kind=="station" and w.get("districts") and w.districts.town.enabled(3):
+		var district:int=w.districts.owner(line.a if back else line.b)
+		if district and w.districts.town.enabled(3,district):v.timer-=2.
 	v.mode="home" if back else "away"
 	v.status="Docking"
 	v.speed=0.

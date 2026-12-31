@@ -647,7 +647,7 @@ func evaluate(net:RefCounted,dt:float,solar:Variant)->void:
 			# Request includes unserved drives. Cooling is shared only
 			# between equipment that actually dissipates heat this tick.
 			if draw>4.:group.dissipation+=maxf(0.,draw-4.-m.get("jacket",{}).get("flow",0.))
-			if m.kind=="radiator":group.cooling+=18.
+			if m.kind=="radiator":group.cooling+=22.5 if m.id in net.serviced_radiators else 18.
 		else:group.shed.append(m.id)
 	_top_up_backups(net,dt)
 	if not _flex.is_empty():_managed(dt)

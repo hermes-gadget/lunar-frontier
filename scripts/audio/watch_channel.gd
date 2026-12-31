@@ -2,6 +2,15 @@ extends AudioStreamPlayer
 ## Short exchanges on the engineering channel. Field panels also receive
 ## signals while open, but the reply waits until it can be seen and heard.
 const LINES:={
+	"asha_enter":"Air services. All three of us are inside. Lev, give that locker a shove.",
+	"asha_latch":"Good. I was about to strip the latch.",
+	"asha_flow":"Second compressor's online. How's that sound your end?",
+	"asha_recover":"I'm getting flow again. Give it a second.",
+	"asha_light":"See that thread in the light? It's turning towards the vent.",
+	"lev_locker":"It's shut. That's my stomach.",
+	"lev_gloves":"Much better. I can fill a suit in the time it takes me to find my gloves.",
+	"lev_watch":"Steady here. I'll take first watch.",
+	"lev_thread":"That's how we used to check the fans on the boat.",
 	"survey_hearth":"Hearth, this is Survey. Your first factory order's on the console. You can open Orders out in the field, too.",
 	"survey_industry":"That's the last frame accounted for. You've got clearance for heavy industry.",
 	"survey_water":"We can see your tracks from up here. Time to go looking for ice.",
@@ -38,7 +47,7 @@ const LINES:={
 	"noor_dock":"Capture confirmed. Both propellant lines are green.",
 	"noor_farewell":"Safe travels. See you on Mars."
 }
-const TITLES:={"survey":"Survey    /    Orbital desk","inez":"Inez    /    Systems","sam":"Sam    /    Biosystems","noor":"Noor    /    Flight"}
+const TITLES:={"asha":"Asha    /    Air services","lev":"Lev    /    Air services","survey":"Survey    /    Orbital desk","inez":"Inez    /    Systems","sam":"Sam    /    Biosystems","noor":"Noor    /    Flight"}
 const ARGUMENT:=["inez_parts","sam_basil","inez_keep"]
 const ARRIVAL:=["noor_welcome","sam_fresh"]
 const FLIGHT:=["noor_start","noor_dock","noor_farewell","sam_burn"]

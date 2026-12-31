@@ -5,6 +5,7 @@ signal screen_requested(which:String)
 signal pointer_requested(visible:bool)
 signal milestone(id:String)
 signal incident(report:Dictionary)
+const Visit:=preload("res://scripts/frontier/crew/visit.gd")
 const Manifest:=preload("res://scripts/frontier/sim/manifest.gd")
 const RecipePath:=preload("res://scripts/frontier/ui/recipe_path.gd")
 const Sounding:=preload("res://scripts/frontier/geo/sounding.gd")
@@ -120,6 +121,7 @@ var _rng:=RandomNumberGenerator.new()
 var daylight:=preload("res://scripts/frontier/industry/daylight.gd").new()
 var _solar_alert:=false
 var _last_inside:=false
+var _speaker:=-1
 var _dock:=0
 var guiding_hatch:=false
 var _landing:=Vector3.ZERO
@@ -550,6 +552,7 @@ func recover(reason:String)->void:
 			caches[case_id].specimens=ops.fragments.duplicate()
 			ops.fragments.clear()
 	var home:=survival.return_home(origin)
+	if home and districts.town.enabled(8,home):pilot.health=75.
 	detail_report.home=home
 	var point:=hab.inside(home) if home else _landing
 	actor.warp(point)
@@ -829,6 +832,7 @@ func _survey()->void:
 	_beam_target=lamp_power(camera.position.distance_to(look.position)) if not look.is_empty() else 18.
 	_target=hit_id(look)
 	_dock=0
+	_speaker=-1
 	guiding_hatch=false
 	_resource={}
 	prompt=""
@@ -917,6 +921,13 @@ func _survey()->void:
 		else:prompt=controls.hint("use")+"   "+hab.hint(_dock,feet)
 		_target=_dock
 		return
+	if actor.comfortable and (not crew.staff.is_empty() or crew.residents.agents):
+		_speaker=Visit.aim(self,look.get("position",camera.position+sight*4.))
+		if _speaker>=0:
+			prompt=controls.hint("use")+"   Talk to "+Visit.person_name(self,_speaker)
+			detail=districts.name(Visit.home_of(self,_speaker))
+			if _target:detail+="   ·   "+controls.hint("action")+"   Inspect equipment"
+			return
 	if not _target and _resource.is_empty() and not port.stations.is_empty():
 		_target=port_target(camera.position,look.get("position",camera.position+sight*8.)).get("id",0)
 	if _target in caches:
@@ -1027,6 +1038,9 @@ func _interact(primary:bool)->void:
 	if primary and (survival.station or works.sites.get(_target,{}).get("kind")=="oxy_station"):
 		report(survival.connect_suit(_target))
 		_timer=0.
+		return
+	if _speaker>=0 and primary:
+		Visit.enter(self,_speaker)
 		return
 	if _dock and primary:
 		if commission.pending.has(_dock):

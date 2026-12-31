@@ -63,7 +63,7 @@ frontier=(
     frontier/frost frontier/oxygen_orders frontier/oxygen_plant frontier/survival
     frontier/thermal_plant frontier/industry_automation frontier/production_meter frontier/shop_floor
     frontier/section_service frontier/investigations
-    frontier/plan_methods frontier/parts_staging frontier/telemetry frontier/district_watch frontier/relief_chain frontier/freight_policy
+    frontier/plan_methods frontier/parts_staging frontier/telemetry frontier/district_watch frontier/neighbourhood frontier/civic_plans frontier/public_deck frontier/town_capacity frontier/relief_chain frontier/freight_policy
     frontier/air_controls
     frontier/service_projection
     frontier/console_matrix frontier/order_routes frontier/survey_equipment

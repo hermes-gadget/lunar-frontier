@@ -134,8 +134,9 @@ func prepare(net:RefCounted,m:Dictionary)->void:
 	dock=dock and safe and (s.oxygen>0. or generating)
 	if generating:m.kw+=ELECTROLYSER
 	if dock:
-		m.kw+=COMPRESSOR
-		if s.seconds>=PROVED:net.grid.dock_kw[m.id]=COMPRESSOR
+		var kw:=COMPRESSOR*(1.5 if m.id in net.compressors else 1.)
+		m.kw+=kw
+		if s.seconds>=PROVED:net.grid.dock_kw[m.id]=kw
 	_homes[m.id]={"route":route,"safe":safe,"dock":dock,"generate":generating}
 	if testing and generating and s.seconds>=LIVE:
 		net.grid.reserve_tests[m.id]={"loads":route,"duration":PROVED-s.seconds}
@@ -227,7 +228,7 @@ func operate(net:RefCounted,m:Dictionary,dt:float)->void:
 			s.oxygen=minf(PARCEL,s.oxygen+amount)
 		if amount+.0000001<GAS_RATE*dt and proof:reason="Low water · check inlet split"
 	if setup.dock and m.powered and not net.grid.paused_docks.has(m.id):
-		_deliver(m.id,breathe(m,minf(FILL_RATE*dt,missing)))
+		_deliver(m.id,breathe(m,minf(FILL_RATE*dt*(1.5 if m.id in net.compressors else 1.),missing)))
 	if s.seconds<PROVED:
 		if reason=="":s.seconds=minf(PROVED,s.seconds+dt)
 		else:s.seconds=LIVE if s.seconds>=LIVE else 0.

@@ -7,6 +7,9 @@ const Sequence=preload("res://scripts/frontier/industry/sequencer.gd")
 const Signals=preload("res://scripts/frontier/industry/interlock.gd")
 const Rules=preload("res://scripts/frontier/industry/load_rules.gd")
 const Course=preload("res://scripts/frontier/dig/course.gd")
+# Ephemeral work assignments. Only the staffed district ledger is saved.
+var compressors:={}
+var serviced_radiators:={}
 const SPEEDS:=[100,90,75,50,25]
 const INDUSTRIAL_KW:=75.
 const INDUSTRIAL_HOLD:=60.

@@ -222,7 +222,7 @@ func _overlap(a:Dictionary,b:Dictionary)->bool:
 		var object:=b if fa=="module" else a
 		var interior:=bounds(room)
 		interior.position.y-=.5
-		if room.kind in ["room","control"] and interior.grow(-.25).encloses(bounds(object)):return false
+		if room.kind in ["room","control","concourse","portico"] and interior.grow(-.25).encloses(bounds(object)):return false
 	var soft:=["wall","rail","column","beam"]
 	if fa in soft and fb in soft:
 		if fa!=fb:return false
@@ -282,8 +282,8 @@ func validate(piece:Dictionary,extra:Array=[])->String:
 	for q in neighbours:
 		if _overlap(piece,q):
 			if family=="furniture" and q.kind in ["hearth","crew_wing","workshop"]:
-				return "Fixed interior · furnish a Living module or Control room"
-			if q.kind=="hearth" and piece.kind in ["crew_wing","workshop","room","corridor"]:
+				return "Fixed interior · choose a furnished room or a public hall"
+			if q.kind=="hearth" and piece.kind in ["crew_wing","workshop","room","corridor","concourse","portico","skybridge"]:
 				var rear:Dictionary=sockets(q)[0]
 				for other in neighbours:
 					if other==q or shape(other) not in ["module","lock","wall"]:continue

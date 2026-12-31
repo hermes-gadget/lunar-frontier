@@ -757,13 +757,14 @@ func inspect(id:int)->Dictionary:
 	var p:Dictionary=pieces[id]
 	var title:String=catalog[p.kind].name
 	var owner:int=owners.get(id,0)
-	var result:={"name":title,"status":"Vacuum · EVA","safe":false,"commissioned":false,"volume":0.,"air":0.,"reserve":0.,"capacity":0.,"kw":0.,"powered":false,"pressure":0.,"temperature":0.,"oxygen":0.,"co2":0.,"deficit":0.,"fill_gap":0.,"lock_air":0.,"cartridges":0,"with_reserve":0,"leak":null,"rooms":[],"charge":0.,"fill_time":0.}
+	var result:={"name":title,"status":"Vacuum · EVA","safe":false,"commissioned":false,"volume":0.,"circuit_volume":0.,"air":0.,"reserve":0.,"capacity":0.,"kw":0.,"powered":false,"pressure":0.,"temperature":0.,"oxygen":0.,"co2":0.,"deficit":0.,"fill_gap":0.,"lock_air":0.,"cartridges":0,"with_reserve":0,"leak":null,"rooms":[],"charge":0.,"fill_time":0.}
 	if not owner:
 		if catalog[p.kind].rated or p.kind=="air_plant":result.status="Shell incomplete · fit a rated floor, roof and walls"
 		return result
 	var c:=_circuit(id)
 	var z:Dictionary=zones[owner]
 	result.volume=z.volume
+	result.circuit_volume=c.volume
 	result.air=z.air
 	result.leak=z.leak
 	result.powered=c.active

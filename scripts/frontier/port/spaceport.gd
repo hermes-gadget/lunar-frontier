@@ -487,7 +487,11 @@ func step(dt:float)->void:
 	for id:int in manifests:
 		var m:Dictionary=manifests[id]
 		if flights==1 and m.automatic and loaded(id) and _block(id)=="":m.reloaded=true
-		for _tick in steps:
+		var passes:=steps
+		if m.automatic and w.get("districts") and w.districts.town.enabled(9):
+			var home:int=w.districts.owner(id)
+			if home and w.districts.town.enabled(9,home):passes*=2
+		for _tick in passes:
 			if loaded(id):break
 			_fill(id)
 	for id:int in rigs:_pose(id)

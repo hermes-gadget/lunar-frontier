@@ -5,8 +5,8 @@ const Cabin:=preload("res://scripts/frontier/hab/cabin.gd")
 const Editions:=preload("res://scripts/frontier/hab/editions.gd")
 const Galley:=preload("res://scripts/frontier/hab/galley.gd")
 const Fittings:=preload("res://scripts/frontier/hab/fittings.gd")
-const ROOMS:=["room","control","workshop","crew_wing"]
-const LOOSE:=["room","control"]
+const ROOMS:=["room","control","workshop","crew_wing","concourse","portico"]
+const LOOSE:=["room","control","concourse","portico"]
 
 static func populate(b,p:Dictionary,info:Dictionary)->void:
 	var h=b.w.hab
@@ -70,6 +70,9 @@ static func _layout(b,room:int,info:Dictionary)->void:
 	var kind:String=h.pieces[room].kind
 	var free:=kind in LOOSE
 	var title:="Room plan" if free else "Installed equipment"
+	if free and info.commissioned:
+		var service:String=h.fittings.public_use(room)
+		if service:title=service
 	var status:="Ready" if info.commissioned else "Standby"
 	var count:int=h.fittings.installed[room].size()
 	var name:String=b.w.works.site_name(room)
@@ -253,6 +256,12 @@ static func _fixture(b,room:int,id:int,kind:String,info:Dictionary)->void:
 			"Harvest","","",b.OKAY,_data(room,"harvest",id,kind,"35 health","Fresh produce"))
 	if local and kind=="clinic" and w.pilot.health<100.:
 		var kits:int=w.pilot.cargo.get("medical",0)
+		var home:int=h._source(room)
+		if home and w.get("districts") and w.districts.town.enabled(1,home):
+			b.row("treat/"+str(id),"Treat injury","Clinical watch on duty",
+				"The treatment team can restore full health. Keep the medical supplies in your pack.",
+				"Treat","","",b.OKAY,_data(room,"treat",id,kind,"%d / 100"%ceili(w.pilot.health),"Health"))
+			return
 		b.row("treat/"+str(id),"Treat injury",w.item("medical")+"   %d / 1"%kits,
 			"Use one medical supply to return to full health. Food also heals you in any breathable room.",
 			"Treat" if kits else "Check stores","","",b.TEXT if kits else b.WARN,_data(room,"treat",id,kind,"%d / 100"%ceili(w.pilot.health),"Health"))

@@ -7,6 +7,9 @@ const Plant := preload("res://scripts/structures/plant.gd")
 const IceTap := preload("res://scripts/frontier/industry/ice_tap.gd")
 const Exchanger := preload("res://scripts/frontier/industry/recuperator.gd")
 const Prints := preload("res://scripts/frontier/ui/prints.gd")
+const Civic:=preload("res://scripts/frontier/hab/atrium.gd")
+const Structure:=preload("res://scripts/frontier/hab/view.gd")
+const Habitat:=preload("res://scripts/frontier/hab/habitat.gd")
 const Workshop:=preload("res://scripts/frontier/industry/workshop_art.gd")
 const Storage:=preload("res://scripts/frontier/industry/hold_art.gd")
 const Factory:=preload("res://scripts/frontier/industry/network.gd")
@@ -119,10 +122,15 @@ func _start() -> void:
 	view.far=120.
 	RenderingServer.viewport_set_update_mode(root.get_viewport_rid(),RenderingServer.VIEWPORT_UPDATE_DISABLED)
 	var net:=Factory.new()
-	for kind in Catalog.CARDS.keys()+["oxy_station","heat_exchanger"]+Storage.Holds.SLOTS.keys()+Workshop.Shops.LINES.keys():
+	for kind in Catalog.CARDS.keys()+["oxy_station","heat_exchanger"]+Storage.Holds.SLOTS.keys()+Workshop.Shops.LINES.keys()+Civic.ROOMS:
 		if not selection.is_empty() and kind not in selection: continue
 		var assembly:Node3D
-		if kind in Workshop.Shops.LINES:
+		if kind in Civic.ROOMS:
+			var mock:=Structure.new()
+			mock.setup(Habitat.new())
+			assembly=mock._spawn({"kind":kind,"pos":Vector3.ZERO,"yaw":0,"color":0,"id":1},true)
+			mock.free()
+		elif kind in Workshop.Shops.LINES:
 			var uid:int=net.machines.size()+1
 			net.add(uid,kind,Vector3.ZERO,0.)
 			var m:Dictionary=net.machines[uid]

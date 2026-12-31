@@ -373,7 +373,9 @@ func kitchen(kind:String,id:int)->String:
 			return "Meal packed   ·   Restores full health"
 		"treat":
 			if p.health>=100.:return "Already at full health"
-			if not p.consume("medical",1):return "Bring medical supplies"
+			var home:int=w.hab._source(w.hab.zone_at(w.actor.position))
+			var clinical:bool=home and w.get("districts") and w.districts.town.enabled(1,home)
+			if not clinical and not p.consume("medical",1):return "Bring medical supplies"
 			p.health=100.
 			return "Treatment complete   ·   Full health"
 	return ""

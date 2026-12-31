@@ -15,6 +15,7 @@ const STAY:={"work":29.,"meal":11.,"desk":19.,"rest":14.,"break":9.}
 const PACE:=1.08
 var w:Node
 var staff:=[]
+var residents:=preload("res://scripts/frontier/crew/residents.gd").new()
 var models:=[]
 var _rest:=[]
 var _revision:=-1
@@ -28,9 +29,10 @@ func setup(owner:Node)->void:
 	process_physics_priority=5 # sample after the visible carriage
 
 func _physics_process(_dt:float)->void:
-	if staff.is_empty():return
+	if staff.is_empty() and residents.people.is_empty():return
 	var view=w.get("hab_view")
 	if not view:return
+	residents.lifts(view)
 	for i in staff.size():
 		var p:Dictionary=staff[i]
 		if not p.route.is_empty() and p.route[0].get("shaft")==p.room:
@@ -100,6 +102,7 @@ func arrive(number:int,quarters:=0)->void:
 	w.report(NAMES[index]+" has arrived",["Systems engineer","Biosystems researcher","Flight specialist"][index])
 
 func restore(data:Array)->void:
+	residents.clear(self)
 	for art in models:
 		remove_child(art)
 		art.queue_free()
@@ -138,6 +141,7 @@ func _roster()->void:
 	w.hab.residents.clear()
 	for i in staff.size():
 		if not _away(i):w.hab.residents.append(staff[i].room)
+	for p in residents.people.values():w.hab.residents.append(p.room)
 	w.hab.crew_count=w.hab.residents.size()
 
 func _point(person:Dictionary)->Vector3:
@@ -148,10 +152,18 @@ func _point(person:Dictionary)->Vector3:
 func _away(i:int)->bool:
 	return w.get("districts")!=null and w.districts.away(i)
 
+func _neighbours()->Array:
+	var nearby:=[]
+	for i in staff.size():
+		if not _away(i):nearby.append(staff[i])
+	if residents.people:nearby.append_array(residents.people.values())
+	return nearby
+
 func positions()->Array:
 	var out:=[]
 	for i in staff.size():
 		if not _away(i):out.append(_point(staff[i]))
+	for p in residents.people.values():out.append(_point(p))
 	return out
 
 func _outside_work(spot:Vector3,boxes:Array)->bool:
@@ -169,9 +181,7 @@ func _refuge(p:Dictionary,boxes:Array)->Vector3:
 			if not _lanes.clear(p.room,p.pos,end) or not _outside_work(end,boxes):continue
 			if w.actor.position.distance_to(end)<1.:continue
 			var valid:=true
-			for j in staff.size():
-				if _away(j):continue
-				var peer:Dictionary=staff[j]
+			for peer:Dictionary in _neighbours():
 				if is_same(peer,p):continue
 				var mark:Vector3=peer.post.get("pos",peer.pos)
 				if end.distance_to(mark)<.9 or end.distance_to(_point(peer))<.9:
@@ -181,9 +191,7 @@ func _refuge(p:Dictionary,boxes:Array)->Vector3:
 	return Vector3.INF
 
 func make_room(boxes:Array)->void:
-	for i in staff.size():
-		if _away(i):continue
-		var p:Dictionary=staff[i]
+	for p:Dictionary in _neighbours():
 		if p.room not in w.hab.pieces or not _lanes.safe(p.room):continue
 		if not Ride.current(p).is_empty() or w.hab.shape(w.hab.pieces[p.room])!="module":continue
 		if _outside_work(_point(p),boxes):continue
@@ -199,14 +207,13 @@ func make_room(boxes:Array)->void:
 func _assign(i:int,p:Dictionary)->void:
 	var ways:=_lanes.connected(p.room,p.pos)
 	var reserved:=[]
-	for j in staff.size():
-		if _away(j):continue
-		var other:Dictionary=staff[j]
+	for other:Dictionary in _neighbours():
 		if is_same(other,p):continue
 		reserved.append(other.post.get("pos",other.pos))
 		if other.post.has("seat"):reserved.append(other.post.seat)
 	var role:String=SHIFT[p.duty%SHIFT.size()]
-	var choice:=_lanes.destination(ways,i,role,reserved)
+	var choice:Dictionary=residents.choose(self,p,reserved,ways) if p.has("person") else _lanes.destination(ways,i,role,reserved)
+	if choice:role=choice.role
 	if choice.is_empty():
 		p.post={}
 		p.dest=p.room
@@ -229,8 +236,8 @@ func tea_requirements(room:int)->String:
 	if not h.working(room):return "Restore air and power"
 	if h.zone_at(w.actor.position)!=room:return "Step into the common room"
 	if h.stations_at(w.actor.position,"mess").is_empty():return "Add a reachable Galley table"
-	if staff.is_empty():return "Welcome your first specialist"
-	for p in staff:
+	if staff.is_empty() and residents.people.is_empty():return "Welcome your first specialist"
+	for p in _neighbours():
 		if p.post.get("tea",false) and p.dest==room:return "Tea break in progress"
 	return ""
 
@@ -276,14 +283,18 @@ func invite(room:int,table:=0,harvest:=0)->String:
 		if supper_source(room)!=harvest:return "Harvest changed   ·   check the rack"
 	var reserved:=[w.actor.position]
 	var invited:PackedStringArray=[]
-	for i in staff.size():
-		var p:Dictionary=staff[i]
-		if w.get("districts") and w.districts.report_to(i):continue
+	for key in range(staff.size())+residents.people.keys():
+		var employee:bool=key>=3
+		var p:Dictionary=residents.people[key] if employee else staff[key]
+		var i:int=p.slot if employee else key
+		if employee:
+			if w.districts.paused(p.home) or room not in w.districts.town.floorplan(p.home).rooms:continue
+		elif _away(i) or (w.get("districts") and w.districts.report_to(i)):continue
 		if not Ride.current(p).is_empty() or p.post.get("role")=="clear" or p.get("recover",0.)>0.:continue
 		var ways:=_lanes.connected(p.room,p.pos)
 		var spot:=_lanes.tea(ways,room,i,reserved,table)
 		if spot.is_empty():continue
-		invited.append(NAMES[i])
+		invited.append(residents.Town.TEAMS[p.team][4][p.local] if employee else NAMES[i])
 		reserved.append(spot.pos)
 		if spot.has("seat"):reserved.append(spot.seat)
 		_cancel(p)
@@ -314,9 +325,7 @@ func _cancel(p:Dictionary)->void:
 	p.delay=0.
 
 func _spacing(p:Dictionary,candidate:Vector3)->bool:
-	for j in staff.size():
-		if _away(j):continue
-		var other:Dictionary=staff[j]
+	for other:Dictionary in _neighbours():
 		if is_same(other,p):continue
 		var there:=_point(other)
 		if candidate.distance_squared_to(there)<minf(.69*.69,p.pos.distance_squared_to(there)):return false
@@ -436,8 +445,9 @@ func _step_person(i:int,p:Dictionary,dt:float)->String:
 		Ride.recover(self,p)
 		return "idle"
 	if not Ride.current(p).is_empty():
-		return "walk" if Ride.step(self,i+1,p,dt) else "idle"
+		return "walk" if Ride.step(self,p.get("person",i)+1,p,dt) else "idle"
 	var muster:int=w.districts.report_to(i) if w.get("districts") else 0
+	if p.has("person"):muster=p.home if w.districts.paused(p.home) else 0
 	if muster and _lanes.safe(p.room):return _shelter(i,p,muster,dt)
 	if not muster and p.post.get("role")=="refuge":_cancel(p)
 	if not _lanes.safe(p.room):
@@ -457,8 +467,9 @@ func _step_person(i:int,p:Dictionary,dt:float)->String:
 		_assign(i,p)
 	return _activity(i,p)
 
-func _present(i:int,p:Dictionary,action:String,dt:float)->void:
-	var art:Node3D=models[i]
+func _present(i:int,p:Dictionary,action:String,dt:float,employee:Dictionary={})->void:
+	var art:Node3D=employee.rig if employee else models[i]
+	var rest:Node=employee.rest if employee else _rest[i]
 	var at_person:=_point(p)
 	var travel:=at_person-art.position
 	travel.y=0.
@@ -475,12 +486,12 @@ func _present(i:int,p:Dictionary,action:String,dt:float)->void:
 	var delta:Vector3=w.actor.position-art.position
 	var inside:bool=w.hab.breathable(art.position)
 	art.set_inside(inside)
-	var visible_now:=not _away(i) and delta.length_squared()<150.*150.
+	var visible_now:=(p.has("person") or not _away(i)) and delta.length_squared()<150.*150.
 	if art.visible!=visible_now:
 		art.visible=visible_now
 		art.player.active=visible_now
 		if visible_now:art.reset_physics_interpolation()
-		else:_rest[i].set_down()
+		else:rest.set_down()
 	if not visible_now:return
 	if inside and action=="idle" and delta.length_squared()<17. and delta.dot(-art.basis.z)>.2:
 		art.set_look_target(w.actor.position+Vector3.UP*1.59)
@@ -492,7 +503,7 @@ func _present(i:int,p:Dictionary,action:String,dt:float)->void:
 	if action=="operate" and (fixture in ["greenhouse","clinic"] or (fixture=="workshop" and i==1)):
 		action="inspect"
 	art.set_activity(action if inside or action=="walk" else "idle",speed)
-	_rest[i].station=fixture
+	rest.station=fixture
 	var focus:=Vector3.INF
 	var cup:MeshInstance3D
 	if inside and action=="seated" and p.post.get("dining",false):
@@ -503,10 +514,10 @@ func _present(i:int,p:Dictionary,action:String,dt:float)->void:
 			if (at-art.position).dot(-art.basis.z)<.3:continue
 			focus=at
 			break
-		if i==2 and p.post.has("cup") and w.hab_view!=null:
+		if not employee and i==2 and p.post.has("cup") and w.hab_view!=null:
 			var table:Dictionary=w.hab_view.animate.get(p.post.station,{})
 			if table.has("table"):cup=table.table.cup_at(p.post.cup)
-	_rest[i].sample(art,p,focus,cup,dt)
+	rest.sample(art,p,focus,cup,dt)
 	if dt==0.:art.reset_physics_interpolation()
 
 func _table()->void:
@@ -522,6 +533,9 @@ func _table()->void:
 				p.post.greeting=true
 				if staff[0].post.get("tea",false) and staff[0].dest==p.room:
 					w.channel.offer("sam_crew" if p.post.has("supper") else "sam_tea")
+	for p in residents.people.values():
+		if p.post.get("role")=="meal" and p.route.is_empty():
+			meals[p.room]=meals.get(p.room,0)|(1<<int(p.slot))
 	for room in meals.keys()+_meals.keys():
 		if meals.get(room,0)==_meals.get(room,0):continue
 		var rig:Dictionary=view.animate.get(room,{})
@@ -529,7 +543,10 @@ func _table()->void:
 	_meals=meals
 
 func step(dt:float)->void:
-	if staff.is_empty():return
+	residents.step(self,dt)
+	if staff.is_empty():
+		if residents.people or w.hab.residents:_roster()
+		return
 	_chat+=dt
 	if _chat>146. and staff.size()>=2 and not _away(0) and not _away(1):
 		_chat=0.

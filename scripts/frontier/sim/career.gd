@@ -103,7 +103,7 @@ func name_for()->String:return ERAS[era]
 func research_terms(w:Node,key:String,local:Dictionary)->Dictionary:
 	var t:Array=TECH[key]
 	var hold:String=w.districts.research_hold() if w.get("districts") else ""
-	var here:bool=hold=="" and (w.sandbox or room_here(w,t[2]))
+	var here:bool=hold=="" and (w.sandbox or room_here(w,t[2]) or (w.get("districts") and w.districts.town.at_research_desk(t[2])))
 	var available:bool=w.era()>=t[0]
 	var missing:Dictionary={} if w.unlimited else Supply.shortfall(t[3],local)
 	return {"here":here,"available":available,"missing":missing,"hold":hold,
@@ -125,6 +125,9 @@ func research(w:Node,key:String)->String:
 
 func room_here(w:Node,kind:String)->bool:
 	if w.get("districts") and w.districts.research_hold()!="":return false
+	if kind=="observatory" and w.get("districts") and w.districts.town.enabled(7):
+		var survey:Dictionary=w.districts.town.groups[7]
+		if survey.work in w.hab.stations_at(w.actor.position,"lab"):return true
 	return not w.hab.stations_at(w.actor.position,kind).is_empty()
 
 func measure_sites(net:RefCounted)->void:

@@ -1,4 +1,5 @@
 extends RefCounted
+const CivicPlans:=preload("res://scripts/frontier/hab/civic_plans.gd")
 const Supply:=preload("res://scripts/frontier/sim/supply.gd")
 const Operator:=preload("res://scripts/frontier/dig/operator.gd")
 const LINK:={
@@ -171,6 +172,7 @@ func populate(b)->void:
 				var plan:Dictionary=w.works.templates[i]
 				var cost:Dictionary=w.works.template_bill(i)
 				b.row(str(i),plan.name,_summary(plan),w.goods(cost),"Project design","Manage")
+			if not kit.remote:CivicPlans.offer(b)
 		"template":
 			var index:int=b.context.index
 			if index<0 or index>=w.works.templates.size():return
@@ -470,6 +472,9 @@ func invoke(b,k:String,aux:bool)->void:
 				return
 			if k=="lock":
 				b.tip("Commission Hearth first")
+				return
+			if k.begins_with("kit/"):
+				CivicPlans.open(b,k.get_slice("/",1).to_int())
 				return
 			if k.begins_with("draft/"):
 				b.SitePlans.open(b,k.get_slice("/",1).to_int())

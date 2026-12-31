@@ -165,6 +165,27 @@ func _exits(id:int)->Array:
 func safe(id:int)->bool:
 	return hab.zones.has(id) and hab.pieces.has(id) and hab.breathable(hab.pieces[id].pos)
 
+# Inspect the very same right-hand sill segments that _exits() tests.
+# The preview can then point at a real fixture rather than guessing which
+# end of a connected, pressurised room made its berths unreachable.
+func obstruction(ways:Dictionary)->Dictionary:
+	for here in ways:
+		var room:Dictionary=hab.pieces[here]
+		for door in hab.sockets(room):
+			var next:int=hab.links.get(here,{}).get(door.slot,0)
+			if not next or next in ways or not hab.zones.has(next) or not hab.passage(here,door.slot):continue
+			if not hab.working(next):continue
+			var sill:Vector3=door.pos+door.dir.cross(Vector3.UP)*LANE
+			for side in [here,next]:
+				var stop:Vector3=sill+door.dir*(-1. if side==here else 1.)
+				for id in hab.fixtures.get(side,[]):
+					var box:AABB=hab.bounds(hab.pieces[id])
+					var body:=_core(box.get_center(),box.size)
+					body.position.y+=sill.y
+					if body.intersects_segment(sill,stop)!=null:
+						return {"fixture":id,"room":side,"blocked":next}
+	return {}
+
 func connected(id:int,point:Vector3)->Dictionary:
 	if not safe(id):return {}
 	var queue:=[id]

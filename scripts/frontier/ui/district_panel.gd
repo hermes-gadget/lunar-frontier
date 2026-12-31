@@ -4,6 +4,7 @@ extends RefCounted
 const Sounding:=preload("res://scripts/frontier/geo/sounding.gd")
 const D:=preload("res://scripts/frontier/ui/draft.gd")
 const F:=preload("res://scripts/frontier/ui/folio.gd")
+const Residents:=preload("res://scripts/frontier/ui/residents_panel.gd")
 const COPPER:=Color("ffc487")
 const ASSIGN:="Use this home’s watch to run the selected equipment. Only that district’s work stops when its kits run out. Water, power and inbound freight stay available."
 const RELIEF:="Run one life-support assembler and its connected ingredient machines. Deliver the kits to the rack. The rest of this district stays in refuge until you restart."
@@ -138,7 +139,12 @@ static func populate(b)->void:
 			b.row("assign/"+str(p.id),d.name(p.id),d.note(p.id),ASSIGN,"Assign","Inspect","HERE" if p.id==current else "",b.WARN if d.paused(p.id) else b.TEXT,{"current":current})
 		return
 	if not d.hearth(id):return
-	b.heading(d.name(id),"District service",["Watch","Sites","Relief"],b.tab==1)
+	var pages:=["Watch","Sites","Relief"]
+	if w.era()>=3 or b.context.has("speaker"):pages.append("Residents")
+	b.heading(d.name(id),"District service",pages,b.tab==1)
+	if b.tab==3:
+		Residents.rows(b,id)
+		return
 	if b.tab==1:
 		for site in w.works.sites.values():
 			if not d.can_assign(site.id) or d.owner(site.id)!=id:continue
@@ -288,6 +294,7 @@ static func invoke(b,key:String,aux:bool)->void:
 		_mark(b,id)
 		return
 	match key.get_slice("/",0):
+		"team":Residents.invoke(b,id,row,aux)
 		"name":
 			if d.console(id):b.lettering.begin(b,"District name",w.works.site_name(id),24,w.works.rename.bind(id))
 		"rack":
@@ -423,6 +430,9 @@ static func draw(b,r:Rect2,e:Dictionary)->void:
 	F.actions(b,r,e)
 	if not d.hearth(id):return
 	var area:=r.grow_individual(0,-126.,0,-100.)
+	if e.id.begins_with("team/"):
+		Residents.draw(b,area,id,e)
+		return
 	var box:=Rect2(area.position,Vector2(area.size.x,clampf(area.size.y*.48,185.,296.)))
 	b.draw_rect(box,D.DARK)
 	var accent:=COPPER if d.paused(id) or d.migration_cover(id) or (not d.members(id).is_empty() and d.duration(id)<=1800.) else D.MINT

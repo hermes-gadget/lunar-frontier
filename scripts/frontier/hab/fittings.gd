@@ -81,6 +81,35 @@ func stations(room:int,key:String,feet:Vector3)->Array:
 		if can_reach(room,id,feet):local.append(id)
 	return local
 
+func public_use(room:int)->String:
+	if not hab.working(room):return ""
+	var home:int=hab._source(room)
+	if home<=0 or not hab.working(home):return ""
+	var ways:=connected(home,hab.pieces[home].pos)
+	if room not in ways:return ""
+	var n:={}
+	for kind in installed.get(room,{}):
+		for item in installed[room][kind]:
+			if item==room or kind not in SERVICES or reachable(ways,room,item):
+				n[kind]=n.get(kind,0)+1
+	var deck:String=hab.pieces[room].kind
+	if n.has("clinic") and n.has("air_reservoir"):return "Emergency shelter"
+	if n.has("clinic"):return "Clinic"
+	if n.has("bunk"):return "Private apartment" if n.bunk==1 else "Residential quarters"
+	if n.has("greenhouse"):
+		if n.has("mess"):return "Watch kitchen"
+		if n.has("plant") and n.has("recreation"):return "Public garden"
+		return "Growing hall"
+	if n.has("lab"):
+		if n.get("chair",0)>=2 and n.has("observatory"):return "Survey classroom"
+		return "Research laboratory"
+	if deck=="portico" and n.has("chair"):return "Passenger lounge"
+	if n.has("mess"):return "Canteen"
+	if n.has("workbench"):return "Maintenance shop"
+	if n.has("recreation"):return "Recreation room"
+	if n.has("observatory") or n.has("control"):return "Observation lounge"
+	return ""
+
 func trays(circuit:Dictionary)->int:
 	var count:=0
 	for room:int in circuit.trays:
