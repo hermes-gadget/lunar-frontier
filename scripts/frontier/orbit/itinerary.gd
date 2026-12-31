@@ -47,7 +47,7 @@ static func show(b,r:Dictionary)->void:
 static func _detail(b,x:Dictionary,up:bool)->String:
 	var summary:String=b.w.goods(x.filter) if x.filter else "No specific parts"
 	if x.fluid:summary+="\n%d %s"%( [x.amount,b.w.item(x.fluid)] )
-	if x.fill:summary+="\nFill spare slots with other goods."
+	if x.fill:summary+="\nFill spare slots, leaving returned goods for local use."
 	elif not x.filter and not x.fluid:summary+="\nEmpty return." if not up else "\nSelect at least one part."
 	else:summary+="\nLeave unused slots open."
 	return summary
@@ -72,7 +72,7 @@ static func filter_menu(b,r:Dictionary,up:bool)->void:
 		b.row("wait","Maximum wait","%ds"%x.wait if x.wait else "No delay",
 			"Depart when full, or after this delay if the minimum is met. A closed window still holds the ship. For four minutes, choose 240 seconds.","Longer","Shorter")
 		b.row("fill","Spare slots","Any other goods" if x.fill else "Listed goods only",
-			"Load the order first. Optionally take other parts without exceeding any listed maximum. The Order tab changes quantities and priority.","Listed only" if x.fill else "Fill spare")
+			"Fill spare space after the listed items. Returned parts stay available on the ground. List them explicitly to send them back.","Listed only" if x.fill else "Fill spare")
 		b.row("fluid","Tank cell",b.w.item(x.fluid) if x.fluid else "Dry freight only",
 			"One insulated cell holds 80 units and occupies four slots when filled. The contents go between powered lunar tanks and the station. Propellant reserves are kept separate.","Next fluid","Previous")
 		if x.fluid:b.row("units","Liquid or gas limit","Up to %d units"%x.amount,"Choose the maximum per trip. Sending a full tank leaves four fewer stack slots.","Add","Reduce",str(x.amount),ACTIVE,{"amount":true})

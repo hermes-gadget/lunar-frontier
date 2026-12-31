@@ -1,5 +1,6 @@
 extends "res://scripts/frontier/industry/logistics.gd"
 ## Authoritative industrial simulation. No camera, scene or player references.
+const TradeService:=preload("res://scripts/frontier/orbit/trade_service.gd")
 const Grid=preload("res://scripts/frontier/industry/grid.gd")
 const Life=preload("res://scripts/frontier/industry/life_support.gd")
 const Meters=preload("res://scripts/frontier/industry/meters.gd")
@@ -610,12 +611,14 @@ func nominal_kw(m:Dictionary,percent:=0,recipe:="")->float:
 	# Running spent material through a separator adds drive power and
 	# consequently heat. A process with no waste bypasses the separator.
 	var load:=1.+(.15*clampi(m.recovery,0,3) if r.waste_kg>0. else 0.)
+	load*=TradeService.draw(m)
 	return r.kw*[1.,1.45,2.,3.5][clampi(m.boost,0,3)]*(.1+.9*pace*.01)*load
 
 
 static func _interval(m:Dictionary,r:Dictionary,percent:=0)->float:
 	var pace:int=m.get("pace",100) if percent==0 else percent
 	var seconds:float=r.seconds/[1.,1.25,1.5,2.][clampi(m.boost,0,3)]*(100./pace)
+	seconds*=TradeService.duration(m)
 	return seconds*100./m.grade if m.has("grade") else seconds
 
 
@@ -836,6 +839,7 @@ func snapshot()->Dictionary:
 
 
 static func valid_recovery(m:Dictionary)->bool:
+	if not TradeService.valid(m):return false
 	if not Rules.valid(m) or not Life.valid(m) or not Heat.valid(m):return false
 	if m.has("firm_seconds"):
 		var t:Variant=m.firm_seconds

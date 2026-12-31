@@ -49,7 +49,8 @@ static func valid(state:Dictionary)->bool:
 	if not preload("res://scripts/frontier/orbit/archive.gd").valid(state,orbital_boxes):return false
 	if not StorageRecord.valid(state.industry,state.freight.get("transit",{}),orbital_boxes):return false
 	if not Trials.valid_log(state.port,state.seconds):return false
-	if not preload("res://scripts/frontier/port/payload.gd").valid(state.industry,state.port):return false
+	if not preload("res://scripts/frontier/port/payload.gd").valid(state.industry,state.port,preload("res://scripts/frontier/orbit/station_record.gd").racks(state),
+		preload("res://scripts/frontier/orbit/station_record.gd").reserve(state)):return false
 	if not state.actor.get("crouched",false) is bool:return false
 	if not state.actor.get("tucked",false) is bool:return false
 	if state.actor.get("tucked",false) and not state.actor.get("crouched",false):return false

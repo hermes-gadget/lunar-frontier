@@ -42,6 +42,11 @@ static func load_from(m:Dictionary,stock:Dictionary,back:bool)->Dictionary:
 		if box<=0 or m.stock!=stock:return {}
 		m.box_id=0
 	for k in stock:
+		# A returned orbital parcel loses its spare-space exclusion on
+		# deliberate transfer. A replacement box must not inherit it.
+		if m.get("dispatch",{}).has(k):
+			m.dispatch[k]-=stock[k]
+			if m.dispatch[k]<=0:m.dispatch.erase(k)
 		if stock[k]==m.stock[k]:m.stock.erase(k)
 		else:m.stock[k]-=stock[k]
 	return {"stock":stock.duplicate(),"box":box,"back":back}

@@ -91,7 +91,7 @@ static func _state(m:Dictionary)->Dictionary:
 	# calibration does require a fresh review. Never overwrite live progress.
 	var state:={}
 	for key in ["stock","batch","reserved","jobs","recipe","limited","serial","run_next","priority",
-		"pace","enabled","tripped","boost","recovery","limits","heat_watch","power_floor"]:
+		"pace","enabled","tripped","boost","orbit_fit","recovery","limits","heat_watch","power_floor"]:
 		state[key]=m.get(key)
 	return state.duplicate(true)
 

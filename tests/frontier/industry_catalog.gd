@@ -44,6 +44,7 @@ func _init()->void:
 			if key not in seen or order.cargo[key]<1:bad("Invalid surface order for "+key)
 			used[key]=true
 	var finds:=["crystal","inclusion","instrument","log","ration","produce","meal","frost","morrow_probe","sable_probe"]
+	finds.append_array(preload("res://scripts/frontier/orbit/trade.gd").PRODUCTS.keys())
 	var equipment:=["tank_mk2","tank_mk3","life_kit","station_core","oriole"]
 	for key in preload("res://scripts/frontier/industry/concentrates.gd").ASSAYS:finds.append("core_"+key)
 	equipment.append_array(preload("res://scripts/frontier/range/reliefs.gd").KIT.keys())

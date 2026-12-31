@@ -65,6 +65,8 @@ frontier=(
     frontier/wayfarer frontier/range_kit frontier/morrow frontier/sable
     frontier/stock_claims frontier/ingredient_access frontier/town_guidance frontier/relief_guidance
     frontier/shipworks frontier/spaceway frontier/deployment frontier/carrier_faults frontier/crossing
+    frontier/attachment frontier/spin frontier/rotor frontier/trade frontier/watch_motion frontier/orbital_watch
+    frontier/settle_cairn frontier/ring_life frontier/endurance
     frontier/section_service frontier/investigations
     frontier/plan_methods frontier/parts_staging frontier/telemetry frontier/district_watch frontier/neighbourhood frontier/civic_plans frontier/public_deck frontier/town_capacity frontier/relief_chain frontier/freight_policy
     frontier/air_controls

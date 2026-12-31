@@ -48,7 +48,7 @@ const FOCUS:=[
 	"Deliver three loads or 12 parts from a linked industrial campus. Keep the town supplied on backup power.",
 	"Locate deep seams. Check Polar atlas → Caves for a nearby entrance or open Orders → Tools → Excavation to tunnel. Fit a gallery borer on the seam.",
 	"Make Oriole and the folded Cairn core. Deploy from the spaceport and run the first cargo service.",
-	"Connect a launch apron, fabrication, telemetry and storage. Qualify an uncrewed tanker.",
+	"Extend Cairn, supply a rotating habitat and commission your orbital shipyard.",
 	"Supply two follow-up flights without cutting power or air to the crew. Confirm Mars departure.",
 	"Keep building or take a supply contract."
 ]
@@ -397,6 +397,7 @@ func checks(w:Node)->Array:
 				_line("Complete a scheduled cargo run",w.orbit.runs>0,"Send and recover a load on Repeat","spaceway/cargo")
 				_line("Visit the station",w.orbit.trips>0,"Reserve a seat within 38 m of the pad","spaceway/seat")
 		7:
+			if w.get("orbit"):_checks.append_array(preload("res://scripts/frontier/orbit/programme.gd").list(w.orbit))
 			_line("Commission the spaceport",w.port.ready_site(),"Power services within %d m of pad"%int(w.port.RANGE),"flight/field")
 			_line("Load a flight set",w.port.loaded() or w.port.flights>0,"Deliver a tanker and both cryogens","flight/load")
 			_line("Qualify the tanker",w.port.flights>0,"Complete a trial docking","flight/trial")

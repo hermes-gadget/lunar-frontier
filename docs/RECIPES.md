@@ -1,6 +1,6 @@
 # South Pole • Process book
 
-576 recipes across 23 types of equipment, including the portable fabricator. The [material index](#material-index) lists all 313 materials, their masses and the machines that make and consume them.
+576 recipes across 23 types of equipment, including the portable fabricator. The [material index](#material-index) lists all 317 materials, their masses and the machines that make and consume them.
 
 Each row describes one batch at normal speed. Read the last column to match continuous production lines. Supply power and enough input for a whole batch, then leave space for every output. A full byproduct port can stall the main product.
 
@@ -713,6 +713,7 @@ Each mass is for one unit, rounded to the nearest gram. Use the in-game pack dis
 | Aluminium channel | 2 | Belt | Sintering press · Aluminium channel • Rolling mill · Aluminium channel · Pair | Sintering press · Light-gauge wire • Sintering press · Quick foil † • Precision cell · Compliant rim • Vehicle hall · Compliant rim · Pair |
 | Aluminium wire | 1 | Belt | Portable fabricator · Aluminium wire • Sintering press · Aluminium wire • Sintering press · Light-gauge wire • Rolling mill · Aluminium wire · Pair • Materials recovery · Strip redundant drives | Portable fabricator · Electrolyser housing • Portable fabricator · Emergency cell • Portable fabricator · Insulated harness • Portable fabricator · Suit regulator • Sintering press · Packed cable † • Sintering press · Stranded cable • Sintering press · Woven mesh • Precision cell · Basalt loom † • Precision cell · Conductor strip • Precision cell · Dust covers • Precision cell · Field coil • Precision cell · Tripod lamp • Precision cell · Wiring loom • Precision cell · Reclaimed mesh † • Precision cell · Seismic staff • Precision cell · Photodiode • Precision cell · Printed circuits • Precision cell · Resistive lens † • Precision cell · Thermocouple • Rolling mill · Stranded cable · Pair • Rolling mill · Woven mesh · Pair • Machine shop · Field coil · Pair • Microelectronics lab · Instrument bus • Microelectronics lab · Photodiode · Pair • Microelectronics lab · Printed circuits · Pair • Spacecraft hall · Folding solar blanket |
 | Ammonia solution | 0.55 | Belt | Chemical works · Ammonia solution | Chemical works · Nutrient gel |
+| Apex optical glass | 1.15 | Belt | — | — |
 | Argon | 0.5 | Pipe | Chemical works · Unpack argon • Isotope separator · Argon | Vacuum furnace · Doped substrate • Vacuum furnace · Fused substrate † • Vacuum furnace · Turbine superalloy • Precision cell · Wire-purge kit • Chemical works · Bottle argon • Induction foundry · Turbine superalloy · Pair |
 | Avionics rack | 3.8 | Belt | Precision cell · Avionics rack • Microelectronics lab · Avionics rack · Pair | Precision cell · Guidance package • Precision cell · Orbital service module • Microelectronics lab · Guidance package · Pair • Spacecraft hall · Orbital service module · Pair |
 | Axial stator | 2 | Belt | Precision cell · Axial stator • Machine shop · Axial stator · Pair | Precision cell · Rotor loom • Precision cell · Traction inverter • Microelectronics lab · Traction inverter · Pair |
@@ -766,8 +767,8 @@ Each mass is for one unit, rounded to the nearest gram. Use the in-game pack dis
 | Distribution bar | 1.3 | Belt | Precision cell · Conductor strip • Precision cell · Distribution bar | Precision cell · Drive battery • Precision cell · Protected bus |
 | Docking beacon | 1.2 | Belt | Precision cell · Docking beacon • Microelectronics lab · Docking beacon · Pair | Precision cell · Shielded airlock |
 | Docking bulkhead | 19 | Belt | Precision cell · Docking bulkhead • Spacecraft hall · Docking bulkhead · Pair | Precision cell · Shielded airlock |
-| Docking collar | 8.1 | Belt | Precision cell · Docking collar • Precision cell · Gas blanket weld • Precision cell · Shielded airlock • Spacecraft hall · Docking collar · Pair | Precision cell · Orbital service module • Spacecraft hall · Orbital service module · Pair |
 | Docking collar | 10 | Belt | Spacecraft hall · Docking collar | Spacecraft hall · Station service spine |
+| Docking collar | 8.1 | Belt | Precision cell · Docking collar • Precision cell · Gas blanket weld • Precision cell · Shielded airlock • Spacecraft hall · Docking collar · Pair | Precision cell · Orbital service module • Spacecraft hall · Orbital service module · Pair |
 | Docking umbilical | 2.4 | Belt | Spacecraft hall · Docking umbilical | Spacecraft hall · Docking collar |
 | Dopant beads | 0.2 | Belt | Isotope separator · Dopant beads | Vacuum furnace · Doped substrate |
 | Doped substrate | 0.3 | Belt | Vacuum furnace · Doped substrate • Vacuum furnace · Fused substrate † | Precision cell · Photodiode • Precision cell · Semiconductor wash • Microelectronics lab · Photodiode · Pair |
@@ -801,6 +802,7 @@ Each mass is for one unit, rounded to the nearest gram. Use the in-game pack dis
 | Folded refuge | 9.6 | Belt | Pressure vessel shop · Folded refuge | — |
 | Folding solar blanket | 8.7 | Belt | Spacecraft hall · Folding solar blanket | Spacecraft hall · Cairn orbital core |
 | Foundation pack | 6.4 | Belt | Sintering press · Foundation pack | — |
+| Free-drift gauge | 1.5 | Belt | — | — |
 | Fresh produce | 0.25 | Belt | — | — |
 | Front-surface mirror | 0.9 | Belt | Precision cell · Front-surface mirror | Precision cell · Star tracker • Microelectronics lab · Star tracker · Pair • Vehicle hall · Field array |
 | Fuel cell | 1.7 | Belt | Precision cell · Fuel cell • Precision cell · Low-loss fuel cell † | Precision cell · Long-range EVA pack |
@@ -820,6 +822,7 @@ Each mass is for one unit, rounded to the nearest gram. Use the in-game pack dis
 | Heat pipe | 0.6 | Belt | Precision cell · Heat pipe • Precision cell · Wick pipe • Pressure vessel shop · Heat pipe · Pair | Precision cell · Radiator panel • Precision cell · Phase change core |
 | Heat transfer fluid | 0.5 | Pipe | Chemical works · Dual coolant † • Chemical works · Heat transfer fluid • Chemical works · Unpack heat transfer fluid • Radiator field · Coolant regeneration | Precision cell · Cold plate • Chemical works · Bottle heat transfer fluid • Chemical works · Hot return fluid • Pressure vessel shop · Cold plate · Pair |
 | Helium | 0.1 | Pipe | Chemical works · Unpack helium • Isotope separator · Helium | Cryogenic plant · Pulse chilling † • Chemical works · Bottle helium |
+| Hollow-core fibre | 0.4 | Belt | — | — |
 | Honeycomb core | 1.2 | Belt | Rolling mill · Honeycomb core | Composite autoclave · Sandwich skin |
 | Hose coupling | 0.4 | Belt | Precision cell · Hose coupling • Machine shop · Hose coupling · Pair | Precision cell · Gas cylinder • Precision cell · Docking collar • Precision cell · Transfer skid • Pressure vessel shop · Gas cylinder · Pair • Spacecraft hall · Docking collar · Pair • Spacecraft hall · Transfer skid · Pair |
 | Hot gas turbine | 7 | Belt | Precision cell · Hot gas turbine • Vehicle hall · Hot gas turbine · Pair | Precision cell · Hot section |
@@ -1006,6 +1009,7 @@ Each mass is for one unit, rounded to the nearest gram. Use the in-game pack dis
 | Vacuum mat | 1 | Belt | Precision cell · Vacuum mat • Composite autoclave · Vacuum mat · Pair | Precision cell · Laminated tube † • Precision cell · Cryogenic feed line • Precision cell · Vacuum dewar • Composite autoclave · Cryogenic membrane • Pressure vessel shop · Cryogenic feed line · Pair • Pressure vessel shop · Vacuum dewar · Pair |
 | Vacuum mortar | 2 | Belt | Sintering press · Vacuum mortar | Sintering press · Sintered block |
 | Vacuum sleeve | 2.4 | Belt | Precision cell · Laminated tube † • Precision cell · Vacuum sleeve • Pressure vessel shop · Vacuum sleeve · Pair | Precision cell · Cryocooler • Precision cell · Insulated tank • Pressure vessel shop · Cryocooler · Pair • Spacecraft hall · Insulated tank · Pair |
+| Vacuum spindle | 4.8 | Belt | — | — |
 | Vector gimbal | 4 | Belt | Precision cell · Vector gimbal • Machine shop · Vector gimbal · Pair | Precision cell · Capture ring • Precision cell · Inertial unit • Microelectronics lab · Inertial unit · Pair • Spacecraft hall · Capture ring · Pair |
 | Water | 4.5 | Pipe | Ice purifier · Cold trap wash † • Ice purifier · Deep fraction wash • Ice purifier · Dry ice wash † • Ice purifier · Filtered recovery † • Ice purifier · Water • Ice purifier · Closed brine return ‡ • Chemical works · Unpack water • Radiator field · Cool return water • District heating plant · Recover district heat | Ice purifier · Distilled water • Ice purifier · Sealant resin • Ice purifier · Sterile water • Ice purifier · Wash recovered silica ‡ • Electrolyser · Hydrogen priority · vent oxygen • Electrolyser · Oxygen • Electrolyser · Oxygen priority · vent hydrogen • Electrolyser · Staged hydrogen † • Precision cell · Heat pipe • Chemical works · Bottle water • Chemical works · Sulphate salts • Materials recovery · Dense glass flotation ‡ • Pressure vessel shop · Heat pipe · Pair |
 | Water ice | 11 | Belt | Surface miner · Water ice • Ice purifier · Desorb polar regolith ‡ • Gallery borer · High-yield Water ice | Ice purifier · Cold trap wash † • Ice purifier · Deep fraction wash • Ice purifier · Dry ice wash † • Ice purifier · Filtered recovery † • Ice purifier · Low pressure filter † • Ice purifier · Nitrogen • Ice purifier · Trapped volatiles • Ice purifier · Water • Isotope separator · Argon |

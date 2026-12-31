@@ -5,6 +5,9 @@ const S:=preload("res://scripts/frontier/orbit/services.gd")
 const M:=S.M
 const H:=M.Holds
 const Rules:=preload("res://scripts/frontier/orbit/itinerary.gd")
+const Nav:=preload("res://scripts/frontier/orbit/wayboard.gd")
+const Programme:=preload("res://scripts/frontier/orbit/programme.gd")
+const StationDesk:=preload("res://scripts/frontier/orbit/station_desk.gd")
 const Card:=preload("res://scripts/frontier/orbit/flight_card.gd")
 const MODES:=["Departures","Route","Cargo","Flight log"]
 const BAY:="Build a launch pad, assembly hall, mission control, two reservoirs and a depot within 110 m. Power all six. Connect a belt to the blue inlet on the pad or deliver by hand."
@@ -93,9 +96,12 @@ static func _summary(b,r:Dictionary)->void:
 	var total:="%d oxygen   /   %d hydrogen"%[supplies.get(S.FUEL[0],0),supplies.get(S.FUEL[1],0)]
 	b.row("tanks","Cryogenic stores",total,"Reserve up to %d units of each cryogen in powered tanks within 110 m. A light flight takes less. The entire return journey is paid for at liftoff."%need,"Oxygen" if surface else "","Hydrogen" if surface else "")
 	if not surface:_home(b)
+	elif o.online():
+		b.row("station","Cairn   /   operations","Station link online","Review construction costs, trade and service conditions from the Moon.","Open")
 
 static func _home(b)->void:
 	b.row("station","Cairn   /   operations","Station controls","Check the hull and utilities, inventory and surface operations.","Open")
+	b.row("surface_watch","Surface watch",b.w.orbit.surface.summary(),"Inspect lunar factories, towns, power and train services. Set alert thresholds.","Monitor")
 	b.row("escape","Emergency capsule","Return to landing bench","A one-person capsule takes you to the Moon. All luggage stays in a personal locker aboard Cairn. No commercial cargo.","Review")
 
 static func _log(b)->void:
@@ -162,6 +168,22 @@ static func populate(b)->void:
 	var w=b.w
 	var o=w.orbit
 	var mode:String=b.context.get("mode","port")
+	if mode=="navigate":
+		Nav.populate(b)
+		return
+	if mode=="programme":
+		Programme.populate(b)
+		return
+	if mode=="resupply":
+		StationDesk.Resupply.populate(b)
+		return
+	if mode=="surface_watch":
+		o.surface.populate(b)
+		return
+	if StationDesk.handles(mode):
+		if not b.subject():b.context.id=o.origin if o.origin else w.port._pad()
+		StationDesk.populate(b)
+		return
 	var pad:int=b.context.get("id",0)
 	if pad not in w.port.manifests:pad=w.port._pad()
 	var r:Dictionary=o.routes.order(pad) if pad else {}
@@ -176,10 +198,29 @@ static func populate(b)->void:
 		_stock(b)
 		return
 	if mode=="station":
-		b.heading("Cairn orbital station","Core   /   Dock 01",[],false)
+		var g=o.station.life
+		b.heading("Cairn orbital station","%d modules    /    %d residents"%[o.station.modules.size(),g.crew],[],false)
+		var jobs:=Programme.list(o)
+		var i:=jobs.find_custom(func(j):return not j.done)
+		b.row("programme","Orbital programme","Commissioned" if i<0 else jobs[i].title,"Choose an engineering goal to inspect it. Your colony keeps working while you plan.","Review","","",b.OKAY if i<0 else b.TEXT,{"unit":1})
+		b.row("construction","Extend the station","%d open sockets"%o.station.sockets().size(),
+			"Begin with a pressure spine. Place modules with the crane from inside, or step outside on a tether. Parts come from the orbital racks.","Designs")
+		b.row("utilities","Power and life support","%.1f kW   /   %d residents"%[g.load_kw,g.crew],
+			"Inspect heat, charge, air and food. Switch modules or call a paid crew transfer.","Review")
+		b.row("exchange","Orbital industry","%d jobs"%o.trade.jobs.size(),
+			"Grow food, draw fibre, float glass and build precision components. Schedule return loads for your lunar machines.","Workshops")
+		if o.where=="orbit":
+			b.row("navigate","Cabin routes","Pressure deck   /   Visor","Pick a pressure module, a docking collar or the wheel. The visor will point through open hatches. Your lunar pin stays unchanged.","Destinations")
+			b.row("survey","Inspect the station","Free-flying service camera","Orbit your working station. Select the wheel, yard or a dock for a close inspection. Your pilot stays inside.","View")
+			b.row("airlock","Reel in tether" if o.room.eva else "Go outside","Exterior airlock   /   Core",
+				"86 m safety line. Use Construction beside a free face. Interact to return at any time.","Return" if o.room.eva else "Begin EVA")
+			b.row("suit","Suit manifold","%d%%   /   %ds of cabin air"%[w.pilot.oxygen_percent(),floori(g.water)],
+				"Draw from the orbital air reserve. Keep at least one minute per resident aboard.","Fill tank")
+			b.row("surface_watch","Surface watch",o.surface.summary(),"Check lunar operations and change alert thresholds.","Monitor")
+			b.row("timer","Advance one watch","120 s   /   Live simulation","Wait in a pressure cabin. Stop early with Interact. Active alerts and crew faults interrupt the watch.","Advance")
 		b.row("stock","Open the racks","Air, power and emergency boat online",
 			"Move with your normal movement keys. Use jump and Precision to move vertically. The orange collar is your departure gate. The red cabinet contains a return capsule.","Stores")
-		b.row("escape","Emergency capsule","One emergency seat","Your pack stays on the station.","Review")
+		if o.where=="orbit":b.row("escape","Emergency capsule","One emergency seat","Your pack stays on the station.","Review")
 		return
 	if mode in ["up","back"] and r:
 		Rules.filter_menu(b,r,mode=="up")
@@ -217,6 +258,18 @@ static func invoke(b,id:String,aux:bool)->void:
 	var uid:int=b.subject()
 	var r:Dictionary=s.fleet.get(uid,{})
 	var mode:String=b.context.get("mode","port")
+	if mode=="navigate":
+		Nav.invoke(b,id,aux)
+		return
+	if mode=="resupply":
+		StationDesk.Resupply.invoke(b,id,aux)
+		return
+	if mode=="surface_watch":
+		o.surface.invoke(b,id,aux)
+		return
+	if StationDesk.handles(mode):
+		StationDesk.invoke(b,id,aux)
+		return
 	var key:=id.get_slice("/",1)
 	var leaf:=id.get_slice("/",0)
 	var err:=""
@@ -225,7 +278,27 @@ static func invoke(b,id:String,aux:bool)->void:
 			var reason:String=o.broadcast.begin(o)
 			if reason:b.tip(reason)
 			return
-		"escape","station","stock":
+		"cairn":
+			if aux:b.child("orbit",{"id":uid})
+			else:Programme.open(b,key)
+			return
+		"survey":
+			err=o.room.survey.begin(o.room)
+			if not err:b.close();return
+		"airlock":
+			err=o.room.airlock()
+			if not err:b.close();return
+		"suit":
+			err=o.room.fill_tank()
+		"timer":
+			if o.where!="orbit" or not o.room.safe() or o.room.rim.active:err="Use a stationary pressure cabin"
+			elif o.station.project:err="Finish assembly first"
+			elif o.station.life.shortage():err=o.station.life.shortage()
+			else:
+				b.close()
+				o._advance=120.
+				return
+		"escape","station","stock","programme","navigate","construction","utilities","exchange","surface_watch":
 			b.child("orbit",{"mode":leaf,"id":uid})
 			return
 		"evacuate":
@@ -316,4 +389,9 @@ static func invoke(b,id:String,aux:bool)->void:
 		if err:b.tip(err)
 
 static func draw(b,r:Rect2,e:Dictionary)->void:
-	Card.draw(b,r,e)
+	var mode:String=b.context.get("mode","port")
+	if mode=="navigate":Nav.draw(b,r,e)
+	elif mode=="resupply":StationDesk.Resupply.draw(b,r,e)
+	elif mode=="surface_watch":b.w.orbit.surface.draw(b,r,e)
+	elif StationDesk.handles(mode) or mode in ["station","programme"]:StationDesk.draw(b,r,e)
+	else:Card.draw(b,r,e)

@@ -10,6 +10,9 @@ const HELM:=preload("res://scripts/frontier/orbit/instruments.gd")
 const DOCKING:="Dock 01"
 var w
 var routes:=Service.new()
+var station:=preload("res://scripts/frontier/orbit/station.gd").new()
+var surface:=preload("res://scripts/frontier/orbit/watch.gd").new()
+var trade:=preload("res://scripts/frontier/orbit/trade.gd").new()
 var rig:=View.new()
 var room:=Cabin.new()
 var broadcast:=preload("res://scripts/frontier/orbit/downlink.gd").new()
@@ -42,7 +45,10 @@ func setup(world:Node)->void:
 	name="Spaceway"
 	w=world
 	routes.o=self
+	station.bind(self)
+	trade.o=self
 	w.net.shuttle_hold=routes.committed
+	w.port.freight.reserve=station.refunds
 	rig.o=self
 	room.o=self
 	add_child(intercom)
@@ -50,6 +56,7 @@ func setup(world:Node)->void:
 func snapshot()->Dictionary:
 	return {"version":1,"where":where,"origin":origin,"epoch":epoch,"home":home,"runs":runs,
 		"ride":boarding_pad,"trips":trips,"escape":escape,"motion":room.snapshot(),"locker":locker.duplicate(),
+		"station":station.snapshot() if online() else {},"watch":surface.snapshot(),"trade":trade.snapshot(),
 		"bulk":bulk.duplicate(),"fleet":routes.fleet.duplicate(true),"serial":routes.serial,"log":routes.logbook.duplicate(true),
 		"last_window":routes._last_window,"fractions":routes.fractions,"turns":routes.turns,
 		"deliveries":routes.deliveries,"receipts":routes.receipts.duplicate()}
@@ -74,6 +81,10 @@ func restore(s:Dictionary)->void:
 	routes.turns=s.turns
 	routes.deliveries=s.deliveries
 	routes.receipts=s.receipts.duplicate()
+	station.restore(s.get("station",{}))
+	surface.restore(s.get("watch",{}))
+	var valid:bool=trade.restore(s.get("trade",{}))
+	assert(valid)
 	room.restore(s.motion)
 	for id in routes.fleet:redraw(id)
 	if away():
@@ -83,10 +94,10 @@ func restore(s:Dictionary)->void:
 
 func online()->bool:return origin>0
 func dry()->Dictionary:return w.port.freight.stock
-func cells()->int:return w.port.freight.CELLS
-func limit()->float:return w.port.freight.LIMIT
-func docks()->int:return 1
-func bulk_capacity()->int:return 384
+func cells()->int:return w.port.freight.CELLS+station.count("rack")*32
+func limit()->float:return w.port.freight.LIMIT+station.count("rack")*2400.
+func docks()->int:return station.dock_count()
+func bulk_capacity()->int:return 384+station.count("rack")*96
 func away()->bool:return where!="moon"
 func flying()->bool:return where in ["up","back","escape"]
 func age()->float:return maxf(0.,w.elapsed-epoch) if online() else 0.
@@ -100,6 +111,7 @@ func commission(id:int)->void:
 	origin=id
 	epoch=w.elapsed
 	home=w.port.stations[id].pos
+	station.commission()
 	w.channel.offer("ellis_core")
 	w.milestone.emit("orbit")
 
@@ -115,7 +127,7 @@ func passage_hold(r:Dictionary)->String:
 	if w.pilot.reserved_kg>0.:return "Finish the suit batch before boarding"
 	if fare()>Service.CABIN+.001:return "Stow cargo first   ·   %.1f / 45 kg"%fare()
 	if r.request=="back":
-		if where!="orbit" or not room.at_gate():return "Return to Cairn’s boarding collar"
+		if where!="orbit" or not room.at_gate(r.dock):return "Return to Dock %02d"%(r.dock+1)
 		return ""
 	if where!="moon" or not online() or w.port.in_flight():return "Check passage"
 	if w.freight.riding or w.expeditions.restriction() or w.thrust or w.work.mast or w.survival.station:return "Approach the terminal on foot"
@@ -163,7 +175,7 @@ func wait_for(id:int)->String:
 		w.advance(210)
 		if not w.fast:return "Shift unavailable"
 	else:
-		if not room.safe():return "Return to the pressure cabin"
+		if not room.safe() or room.rim.active:return "Return to a stationary pressure cabin"
 		w.book.close()
 		_advance=210.
 	_watch=id
@@ -211,6 +223,7 @@ func ride(id:int,up:bool)->void:
 
 func evacuate()->String:
 	if where!="orbit" or not room.safe():return "Use the shelter first"
+	if station.project:return "Finish or cancel assembly first"
 	if boarding():return "Cancel the current passage first"
 	# The lifeboat is not a freight route. Keep the whole field bag here,
 	# even when a fully stocked station would refuse a normal delivery.
@@ -247,10 +260,10 @@ func arrive(id:int,up:bool)->void:
 	escape=0.
 	trips+=1
 	if up:
-		room.entry()
+		room.entry(routes.fleet.get(id,{}).get("dock",0))
 		_enter_station()
 		w.channel.offer("tess_first")
-		_notice="Cairn   /   core"
+		_notice="Cairn   /   Dock %02d"%(routes.fleet.get(id,{}).get("dock",0)+1)
 		_detail="Welcome aboard"
 		_time=6.
 	else:
@@ -306,6 +319,14 @@ func handle(event:InputEvent)->bool:
 
 func step(dt:float)->void:
 	routes.tick(dt)
+	if online():
+		if where=="orbit":room.breathe(dt)
+		station.tick(dt)
+		trade.step(dt)
+		surface.tick(self,dt)
+		if _advance and station.life.shortage():
+			advance_stop()
+			station.signal_event("Watch interrupted",station.life.shortage())
 	if where=="escape":
 		escape+=dt
 		if escape>=Service.DOWN:arrive(0,false)
@@ -365,7 +386,7 @@ func position_name()->String:
 func berth(r:Dictionary)->String:
 	if r.phase!="berth":return "Wait for the green docking lamp"
 	if r.recall or r.request or boarding():return "Seat unavailable"
-	if where!="orbit" or not room.at_gate():return "Board at Dock 01 in the core"
+	if where!="orbit" or not room.at_gate(r.dock):return "Board at Dock %02d"%(r.dock+1)
 	if fare()>Service.CABIN+.001:return "Stow excess weight in the station"
 	r.request="back"
 	r.turnaround=maxf(r.turnaround,r.elapsed+2.)

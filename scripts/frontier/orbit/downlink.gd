@@ -17,7 +17,7 @@ func begin(o)->String:
 	clock=0.
 	film=Replay.new()
 	o.add_child(film)
-	film.station_factory=o.room.showcase
+	film.station_factory=o.room.compact
 	film.begin(w,o.home,w.quality)
 	film.sample(0.)
 	w.visor.queue_redraw()

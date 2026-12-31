@@ -83,6 +83,8 @@ func _ribs()->void:
 		for j in 8:
 			var k:=(j+1)%8
 			var lip:=outer if j in [3,4,5,6] else inner
+			# Two diagonal faces are edge-on. Their projected quads have zero area.
+			if absf((lip[k]-lip[j]).cross(offset))<.0001:continue
 			_fill(SHADE if j%2 else AL,[lip[j],lip[k],lip[k]+offset,lip[j]+offset])
 		for j in 8:
 			var k:=(j+1)%8

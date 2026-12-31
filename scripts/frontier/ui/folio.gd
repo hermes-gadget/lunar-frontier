@@ -332,10 +332,14 @@ static func index(b,r:Rect2,picture:Callable,spacing:=83.)->Rect2:
 			D.fit(b,Vector2(cx,cy+12.),e.note,17,tspan,D.SILVER)
 			continue
 		var icon:Array=picture.call(b,e.id) if picture.is_valid() else []
+		if b.page=="orbit":
+			var module:String=e.details.get("plan",e.details.get("module",""))
+			if module in preload("res://scripts/frontier/orbit/module_prints.gd").KEYS:icon=["module",module]
 		if icon:
 			var h:=minf(step-13.,78.) if icon[0]!="mark" else 42.
 			var tile:=Rect2(at-Vector2.DOWN*h*.5,Vector2.ONE*h)
-			if icon[0]=="item":D.Parts.draw(b,icon[1],tile)
+			if icon[0]=="module":preload("res://scripts/frontier/orbit/module_prints.gd").draw(b,icon[1],tile)
+			elif icon[0]=="item":D.Parts.draw(b,icon[1],tile)
 			elif icon[0]=="design":D.Prints.draw(b,icon[1],tile)
 			elif icon[0]=="patch":b.draw_texture_rect_region(icon[1],tile,icon[2])
 			else:D.Marks.draw(b,icon[1],tile,D.ORANGE if selected else D.SILVER)
@@ -390,10 +394,14 @@ static func _orders_index(b,r:Rect2,picture:Callable)->void:
 		elif inside and not lane_focus:b.draw_rect(box,D.FOCUS,false,2.)
 		var gx:=Vector2(box.position.x+48.,box.get_center().y)
 		var icon:Array=picture.call(b,e.id) if picture.is_valid() else []
+		if b.page=="orbit":
+			var module:String=e.details.get("plan",e.details.get("module",""))
+			if module in preload("res://scripts/frontier/orbit/module_prints.gd").KEYS:icon=["module",module]
 		var at:=Vector2(box.position.x+90.,box.get_center().y)
 		if icon:
 			var tile:=Rect2(gx-Vector2(30.,30.),Vector2(60.,60.))
-			if icon[0]=="item":D.Parts.draw(b,icon[1],tile)
+			if icon[0]=="module":preload("res://scripts/frontier/orbit/module_prints.gd").draw(b,icon[1],tile)
+			elif icon[0]=="item":D.Parts.draw(b,icon[1],tile)
 			elif icon[0]=="design":D.Prints.draw(b,icon[1],tile)
 			elif icon[0]=="patch":b.draw_texture_rect_region(icon[1],tile,icon[2])
 			else:D.Marks.draw(b,icon[1],tile,D.ORANGE if selected else D.SILVER)

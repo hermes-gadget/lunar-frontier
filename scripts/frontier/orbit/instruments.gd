@@ -32,6 +32,76 @@ static func _journey(h,o)->void:
 	var control:String=("%s   View       %s   Skip   ·   %ds"%[c.hint("camera"),c.hint("use"),clock]) if not o._skip else "Finishing transit"
 	_plate(h,h.span.x-462.,y+8.,430.,control,LABEL,22,.5)
 
+static func _rig(h,cabin,right:float,mid:float,y:float)->void:
+	var hand=cabin.hand
+	var o=cabin.o
+	var s=o.station
+	var b=o.w.controls
+	var piece:Dictionary=hand.mount
+	if not piece:return
+	var shot:String="EVA" if cabin.eva else "YARD CRANE"
+	var name:String=s.P.TITLE[hand.kind]
+	var port:String=s.node_name(piece.parent)+"   /   "+s.P.LABEL[piece.face]
+	_plate(h,32.,27.,475.,shot+"    /    "+name,LABEL,21)
+	_plate(h,right-440.,27.,440.,port,NEEDLE,22,.5)
+	var move:="%s  %s    Socket     %s   View"%( [b.hint("left"),b.hint("right"),b.hint("camera")])
+	if cabin.eva:
+		move="%s  %s    Socket     %s   Brake"%[b.hint("left"),b.hint("right"),b.hint("action")]
+		var here:Vector3=hand.marker(cabin)
+		var distance:float=cabin.at.distance_to(here)
+		var point:Vector3=cabin.scene.global_transform*here
+		if not cabin.eye.is_position_behind(point):
+			var uv:Vector2=cabin.eye.unproject_position(point)*h.span/cabin.eye.get_viewport().get_visible_rect().size
+			uv=uv.clamp(Vector2(95.,180.),Vector2(right-60.,y-182.))
+			h.draw_arc(uv,21.,0.,TAU,32,NEEDLE,2.5,true)
+			h.copy(uv+Vector2.DOWN*41.,"%.1f m"%distance,21,LABEL,h.strong,.5)
+		_plate(h,32.,87.,325.,"%.1f m    /    Air  %ds"%[distance,cabin.air_seconds()],h.ok,22)
+	_plate(h,32.,y,469.,move,LABEL,21,.5)
+	var label:="%s    Attach       %s    Cancel"%[b.hint("use"),b.hint("back")]
+	var text:=""
+	var tint:Color=h.ok
+	if hand.lift and s.project:
+		var f:float=clampf(float(s.project.elapsed)/s.project.duration,0.,1.)
+		text="Bringing %s into place    /    %d%%"%[name,roundi(f*100.)] if f<1. else "Move clear of the incoming hull"
+		label=b.hint("back")+"    Recall lift and refund"
+		h.draw_rect(Rect2(mid-284.,y-32.,568.,5.),TRACK)
+		h.draw_rect(Rect2(mid-284.,y-32.,f*568.,5.),NEEDLE)
+	elif hand.price:
+		text=hand.price.issue
+		if text:tint=h.warn
+		else:text=o.w.goods(hand.price.cost)
+	_plate(h,right-430.,y,430.,label,LABEL,22,.5)
+	var width:=minf(1060.,h.span.x-110.)
+	var words:PackedStringArray=h.wrap_text(text,22,width-44.)
+	var bottom:=y-45.
+	var top:=bottom-18.-words.size()*29.
+	h._plaque(Rect2(mid-width*.5,top,width,bottom-top))
+	for i in words.size():h.copy(Vector2(mid,top+23.+i*29.),words[i],22,tint,h.strong,.5)
+
+static func _meter(h,cabin)->void:
+	var station=cabin.o.station
+	var name:="CORE   01"
+	var speed:float=cabin.velocity.length()
+	var state:="Damped" if cabin.assisted else "Coasting"
+	var ink:Color=h.ok
+	if cabin.eva:
+		name="EVA   /   %ds O₂"%cabin.air_seconds()
+		state="%dm line"%ceili(cabin.SPOOL-cabin.at.distance_to(cabin.ANCHOR))
+		if cabin.air_seconds()<90 or cabin.at.distance_to(cabin.ANCHOR)>80.:ink=h.warn
+	elif cabin.rim.active:
+		var rpm:float=station.life.speed*60./TAU
+		name="RIM   /   %.2f rpm"%rpm
+		speed=cabin.rim.v.length()
+		state="%.2f m/s²"%cabin.rim.weight
+	else:
+		var cell:=Vector3i((cabin.at/station.P.STEP).round())
+		var id:int=station._occupied.get(cell,0)
+		if id>1:name=station.node_name(id).to_upper()
+	h._plaque(Rect2(32.,26.,365.,75.))
+	h.draw_rect(Rect2(32.,26.,5.,75.),ink)
+	h.copy(Vector2(54.,48.),"CAIRN   /   "+name.left(23),20,LABEL,h.strong)
+	h.copy(Vector2(54.,79.),"%.2f m/s   ·   %s"%[speed,state],21,ink,h.strong)
+
 static func draw(h,o)->void:
 	if o.w.book.visible:return
 	if o.flying():
@@ -51,13 +121,25 @@ static func draw(h,o)->void:
 		h._plaque(box)
 		for i in lines.size():
 			h.copy(Vector2(mid,box.position.y+11.+(i+.5)*font_px*1.28),lines[i],font_px,LABEL,h.strong,.5)
-	if not h.minimal:
-		h._plaque(Rect2(32.,26.,316.,75.))
-		h.draw_rect(Rect2(32.,26.,5.,75.),h.ok)
-		h.copy(Vector2(54.,48.),"CAIRN    /    CORE   01",21,LABEL,h.strong)
-		h.copy(Vector2(54.,79.),"%.2f m/s   ·   %s"%[cabin.velocity.length(),"Damped" if cabin.assisted else "Coasting"],21,h.ok,h.strong)
-		_plate(h,right-353.,27.,353.,"%s   Assist     %s   Flight desk"%[c.hint("camera"),c.hint("log")],LABEL,21,.5)
-		_plate(h,32.,y,426.,"%s   Up      %s   Down      %s   Brake"%[c.hint("jump"),c.hint("slow"),c.hint("action")],LABEL,21,.5)
+	if cabin.survey.active:
+		_plate(h,32.,27.,422.,cabin.survey.subject(cabin),LABEL,23)
+		_plate(h,32.,y,652.,"%s   %s    Focus      Move   Zoom      Look   Rotate"%[c.hint("left"),c.hint("right")],LABEL,21)
+		_plate(h,right-323.,y,323.,c.hint("use")+"    Return to cabin",h.warn,22,.5)
+		return
+	if cabin.hand.active():
+		_rig(h,cabin,right,mid,y)
+		return
+	if cabin.destination and o._time<=0. and not o.waiting():
+		preload("res://scripts/frontier/orbit/wayboard.gd").visor(h,cabin)
+	if not h.minimal or cabin.eva:
+		_meter(h,cabin)
+		_plate(h,right-470.,27.,470.,"%s   Assist     %s   Build     %s   Flight desk"%[c.hint("camera"),c.hint("build"),c.hint("log")],LABEL,21,.5)
+		var lower:="%s   Up      %s   Down      %s   Brake"%[c.hint("jump"),c.hint("slow"),c.hint("action")]
+		if cabin.rim.active and cabin.rim.radius>3.:
+			lower="%s    Jump      %s    Run     %d m radius"%[c.hint("jump"),c.hint("run"),roundi(cabin.rim.radius)]
+		if cabin.rim.active and cabin.rim.radius<2.4 and cabin.rim.prompt() and not cabin.rim.rail:
+			lower="%s   %s    Choose spoke     /     %s"%[c.hint("left"),c.hint("right"),cabin.rim.district()]
+		_plate(h,32.,y,495.,lower,LABEL,21,.5)
 		h.draw_circle(h.center,3.,h.NOTCH,true,-1.,true)
 		h.draw_circle(h.center,1.9,LABEL,true,-1.,true)
 		if not o.waiting():_plate(h,right-398.,y,398.,c.hint("use")+"     "+cabin.prompt(),h.warn,23,.5)

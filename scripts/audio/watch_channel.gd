@@ -6,6 +6,8 @@ const LINES:={
 	"tess_first":"Welcome aboard. Try letting go of the rail for a second.",
 	"tess_load":"Got your shipment. There's still moon dust in the hinges.",
 	"tess_cargo":"Your box is back on the pad, exactly where you left it.",
+	"tess_wheel":"Don't look down the spoke yet. Feel your boots getting heavier? That's your floor.",
+	"tess_watch":"Twelve bunks, twelve names on the board. Can we get a bigger kettle?",
 	"kite_return":"The return is frozen solid. Both gauges show the same pressure, down to the last digit.",
 	"kite_clock":"Check the clock against Earthrise. Someone moved the emergency call by eleven minutes.",
 	"kite_signal":"We can hear you through the pipe. Both of us. Tell us when the crawler is ready.",

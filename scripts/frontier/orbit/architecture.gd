@@ -6,6 +6,7 @@ const Yard := preload("res://scripts/frontier/orbit/structure_yard.gd")
 
 
 static func make(kind: String, quality: int, solid: bool = true) -> Node3D:
+	if kind=="farm":return preload("res://scripts/frontier/orbit/trade_farm.gd").make(quality,solid)
 	var module := Assembly.new()
 	module.configure(kind,quality,solid)
 	if kind in ["wing","radiator","workshop","rack","gantry"]:

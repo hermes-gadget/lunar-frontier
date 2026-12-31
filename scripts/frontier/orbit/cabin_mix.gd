@@ -17,6 +17,12 @@ var _next:=0
 var _burn:AudioStreamPlayer
 var _pulse:=0.
 var _overshoot:=0.
+var _foot:=0.
+var _heel:=0
+var _rail:=false
+var _beat:=0.
+var _lift:=false
+var _near_air:=false
 
 func _ready()->void:
 	for i in 5:
@@ -49,7 +55,7 @@ func start(up:bool,time:float)->void:
 		_next+=1
 
 func sample(o,dt:float)->void:
-	var air:bool=not o.flying() and o.room.safe()
+	var air:bool=not o.flying() and not o.room.eva
 	var duck:bool=o.w.channel.current!=""
 	if o.flying():
 		var time:float=o.progress()*(26. if o.where=="up" else 22.)
@@ -61,8 +67,34 @@ func sample(o,dt:float)->void:
 	else:
 		var cabin=o.room
 		var proximity:=1.-clampf(cabin.at.length()/12.,0.,1.)
-		var speed:float=cabin.velocity.length()
-		o.w.audio.surroundings(dt,air,not air,false,0.,speed*.21,.19+proximity*.33 if air else 0.,duck)
+		var rim=cabin.rim
+		var speed:float=rim.v.length() if rim.active else cabin.velocity.length()
+		var spin:float=clampf(o.station.life.speed/.201062,0.,1.) if rim.active else 0.
+		var underfoot:float=spin*smoothstep(.8,28.,rim.radius)
+		var machinery:=.16+proximity*.34+underfoot*.35
+		if cabin.hand.lift and air:machinery+=.23
+		if air:
+			if rim.rail and not _rail:cue([0.,"hoist",1.24,-21.])
+			if rim.active and rim.supported and speed>.18 and not rim.rail:
+				_foot+=dt*speed
+				if _foot>.91:
+					_foot-=.91
+					_heel=(_heel+1)%3
+					o.w.audio.one("deck_%d"%(_heel+1),"Machinery",-14.-(6. if duck else 0.),.91+.025*_heel)
+			else:_foot=0.
+			if underfoot>.08:
+				# Four load changes per revolution, at the primary spokes.
+				_beat+=o.station.life.speed*dt
+				if _beat>PI*.5:
+					_beat-=PI*.5
+					if not duck:cue([0.,"hoist",.57,-30.])
+			if cabin.hand.lift and not _lift:o.w.audio.one("crane","Machinery",-14.,.79)
+			if _lift and not cabin.hand.lift:cue([0.,"dog",.82,-19.])
+		elif _near_air:o.w.audio.one("pressure_release","Suit",-10.,1.)
+		_near_air=air
+		_rail=rim.rail!=0
+		_lift=cabin.hand.lift
+		o.w.audio.surroundings(dt,air,not air,false,0.,minf(1.,speed*.21),machinery if air else 0.,duck)
 		_pulse+=dt
 		if _pulse>=31. and air and not duck:
 			_pulse=0.
@@ -73,6 +105,11 @@ func sample(o,dt:float)->void:
 			_overshoot=0.
 
 func quiet()->void:
+	_foot=0.
+	_rail=false
+	_lift=false
+	_near_air=false
+	_beat=0.
 	for player:AudioStreamPlayer in _voices:
 		player.stop()
 		player.stream=null

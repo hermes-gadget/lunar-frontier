@@ -8,13 +8,12 @@ const Catalog:=preload("res://scripts/frontier/industry/catalog.gd")
 const CELLS:=96
 const LIMIT:=7200.
 var stock:={}
+var racks:=0
+var reserve:Callable
 static var _items:={}
 
-static func _fits(items:Dictionary,bay:Variant)->bool:
-	if not bay is Dictionary or bay.size()>CELLS:return false
-	for key in bay:
-		if not key is String or not Holds.valid_solid(items,key) or not bay[key] is int or bay[key]<=0 or bay[key]>4800:return false
-	return Holds.used(items,bay)<=CELLS and Holds.mass(items,bay)<=LIMIT+.00001
+static func _fits(items:Dictionary,bay:Variant,additional:=0)->bool:
+	return Holds.fits(items,bay,CELLS+32*additional,LIMIT+2400.*additional)
 
 static func _remove(target:Dictionary,cargo:Dictionary)->bool:
 	for key in cargo:
@@ -26,12 +25,14 @@ static func _remove(target:Dictionary,cargo:Dictionary)->bool:
 static func _add(target:Dictionary,cargo:Dictionary)->void:
 	for key in cargo:target[key]=int(target.get(key,0))+cargo[key]
 
-static func _exchange(items:Dictionary,hold:Dictionary,orbit:Dictionary,flight:Dictionary)->String:
+static func _exchange(items:Dictionary,hold:Dictionary,orbit:Dictionary,flight:Dictionary,additional:=0,pending:={})->String:
 	if not _remove(hold,flight.send) or not _remove(orbit,flight.collect):return "Freight changed · review manifest"
 	_add(hold,flight.collect)
 	_add(orbit,flight.send)
 	if not Holds.valid_stock(items,"cargo_bay",hold):return "Leave room on the pad for the return shipment"
-	if not _fits(items,orbit):return "Orbital stores full · arrange a return load"
+	var allocated:=orbit.duplicate()
+	_add(allocated,pending)
+	if not _fits(items,allocated,additional):return "Orbital stores full · arrange a return load"
 	return ""
 
 func quote(net,id:int,plan:Dictionary)->Dictionary:
@@ -39,7 +40,7 @@ func quote(net,id:int,plan:Dictionary)->Dictionary:
 	var send:Dictionary=m.stock.duplicate() if plan.get("ship",true) else {}
 	var collect:Dictionary=plan.get("collect",{}).duplicate()
 	var freight:={"send":send,"collect":collect}
-	var reason:=_exchange(net.items,m.stock.duplicate(),stock.duplicate(),freight)
+	var reason:=_exchange(net.items,m.stock.duplicate(),stock.duplicate(),freight,racks,reserve.call() if reserve.is_valid() else {})
 	if not collect.is_empty() and reason=="":
 		var reserved:Dictionary=net.incoming(id)
 		net.merge(reserved,net.freight_reserved(id))
@@ -63,15 +64,17 @@ func receive(net,id:int,freight:Dictionary)->bool:
 	if freight.is_empty():return true
 	var hold:Dictionary=net.machines[id].stock.duplicate()
 	var orbit:=stock.duplicate()
-	if _exchange(net.items,hold,orbit,freight)!="":return false
+	if _exchange(net.items,hold,orbit,freight,racks,reserve.call() if reserve.is_valid() else {})!="":return false
 	net.machines[id].stock=hold
+	if not freight.send.is_empty():net.machines[id].dispatch={}
+	if freight.collect: _add(net.machines[id].dispatch,freight.collect)
 	stock=orbit
 	return true
 
-static func valid(industry:Dictionary,state:Dictionary)->bool:
+static func valid(industry:Dictionary,state:Dictionary,additional:=0,pending:={})->bool:
 	if not state.has("orbital_store"):return true
 	if _items.is_empty():_items=Catalog.new().items
-	if not _fits(_items,state.orbital_store):return false
+	if not _fits(_items,state.orbital_store,additional):return false
 	if not state.get("loads") is Dictionary or not state.get("voyage") is Dictionary:return false
 	var flight:Dictionary=state.voyage
 	var active:bool=flight.has("freight")
@@ -86,7 +89,7 @@ static func valid(industry:Dictionary,state:Dictionary)->bool:
 		if not locked:continue
 		var ticket=flight.freight
 		if not ticket is Dictionary or not Holds.valid_stock(_items,"cargo_bay",ticket.get("send")) or not Holds.valid_stock(_items,"cargo_bay",ticket.get("collect")):return false
-		if not pad.get("stock") is Dictionary or _exchange(_items,pad.stock.duplicate(),state.orbital_store.duplicate(),ticket)!="":return false
+		if not pad.get("stock") is Dictionary or _exchange(_items,pad.stock.duplicate(),state.orbital_store.duplicate(),ticket,additional,pending)!="":return false
 	for e in state.history:
 		for key in ["sent","received"]:
 			if not Holds.valid_stock(_items,"cargo_bay",e.get(key,{})):return false
@@ -130,7 +133,7 @@ func panel(port,b,id:int)->void:
 		for k in stock:
 			b.row("request/"+k,w.item(k),"%d in orbit   ·   %.2f kg each"%[stock[k],w.net.items[k].kg],"Choose the amount for the next flight back. Allow room on the ground for goods already travelling.","Add","Reduce",str(orders.get(k,0)))
 	else:
-		b.row("status","Orbital storage","%d / %d slots   ·   %.0f / %.0f kg"%[Holds.used(w.net.items,stock),CELLS,Holds.mass(w.net.items,stock),LIMIT],"Cargo remains here until used in orbit or called back. Use Return to prepare a down shipment.","Operations")
+		b.row("status","Orbital storage","%d / %d slots   ·   %.0f / %.0f kg"%[Holds.used(w.net.items,stock),CELLS+racks*32,Holds.mass(w.net.items,stock),LIMIT+racks*2400.],"Cargo remains here until used in orbit or called back. Use Return to prepare a down shipment.","Operations")
 		for key in stock:b.row("orb/"+key,w.item(key),"%d stored"%stock[key],"Request parts for this pad on the Return tab.","Return order")
 
 func invoke(port,b,id:int,action:String,aux:bool)->void:

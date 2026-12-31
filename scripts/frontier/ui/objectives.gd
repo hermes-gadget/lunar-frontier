@@ -74,6 +74,11 @@ static func row(b,goal:Dictionary)->void:
 		_row(b,goal,"make/"+key,"process",key,goal.note+"   ·   "+w.item(product),brief,
 			_open("View process","catalog",key,{"output":product}),_plan(recipe.maker,labels[recipe.maker]))
 		return
+	if goal.topic.begins_with("cairn/"):
+		var task:=preload("res://scripts/frontier/orbit/programme.gd").find(goal.topic.get_slice("/",1))
+		var next:=_open("Review","orbit",task[3],{"mode":task[2],"id":b.w.orbit.origin})
+		_row(b,goal,goal.topic,"project","pad",goal.note,task[4],next,_open("Shuttle service","orbit"))
+		return
 	if goal.topic.begins_with("spaceway/"):
 		var action:String=goal.topic.get_slice("/",1)
 		var detail:String={

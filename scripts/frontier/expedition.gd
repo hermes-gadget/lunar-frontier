@@ -1145,6 +1145,8 @@ func cancel_tool()->bool:
 	if orbit.broadcast.film:orbit.broadcast.finish(self)
 	elif book.visible:book.back()
 	elif orbit.away():
+		if orbit.where=="orbit" and orbit.room.survey.stop(orbit.room):return true
+		if orbit.where=="orbit" and orbit.room.hand.cancel(orbit.room):return true
 		if orbit._advance<=0.:return false
 		orbit.advance_stop()
 	elif map.visible:map.back()

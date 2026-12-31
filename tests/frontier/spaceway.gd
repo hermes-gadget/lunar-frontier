@@ -262,6 +262,12 @@ func mixed()->bool:
 	w.net.machines[bay].enabled=true
 	if not leg("stand",10.):return false
 	verify(w.net.machines[container].box_id==box and w.net.machines[container].stock=={"frame":2},"Return to originating cradle")
+	var probe:=r.duplicate(true)
+	probe.up.filter={}
+	probe.up.fill=true
+	verify(line.quote(probe).issue.contains("Cradle"),"Hold a returning box until local unloading")
+	probe.up.filter={"frame":2}
+	verify(not line.quote(probe).issue.contains("Cradle"),"An explicit outbound quantity permits re-export")
 	verify(int(w.net.machines[bay].stock.get("frame",0))==1,"One frame over the limit remains at source")
 	if not verify(carrier.runs==1 and r.returned==2 and r.mode=="repeat","Automatic turnaround"):return false
 	b=w.book

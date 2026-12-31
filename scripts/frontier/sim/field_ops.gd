@@ -512,6 +512,8 @@ func calibrate(id:int,key:String,remove:=false)->String:
 	return "Calibrated · level %d"%m[field]
 
 func dismount(id:int)->String:
+	if w.net.machines.get(id,{}).has("orbit_fit"):
+		return "Remove the orbital service part before dismantling"
 	if collection.drawers.has(id):return "Empty the specimen drawer first   ·   Research → Finds"
 	if mole.engaged(id):return "Stop the roadheader pass before dismantling"
 	if id not in _part_ids:return ""

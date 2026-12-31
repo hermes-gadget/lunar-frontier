@@ -180,7 +180,7 @@ func _tanks(r:Dictionary,amounts:Dictionary)->Dictionary:
 	return splits
 
 func inbound(except:=0)->Dictionary:
-	var due:={"stock":{},"bulk":{}}
+	var due:={"stock":o.station.refunds(),"bulk":{}}
 	for r:Dictionary in fleet.values():
 		if r.pad==except or r.phase not in ["climb","approach"]:continue
 		M.add(due.stock,M.solids(r.load))
@@ -193,10 +193,17 @@ func inbound(except:=0)->Dictionary:
 func committed(id:int,key:String)->int:
 	for r:Dictionary in fleet.values():
 		if r.phase!="stand" or r.mode=="off":continue
-		if r.cradle==id and not r.core:return 2400
+		if r.cradle==id and not r.core:
+			var cradle:Dictionary=o.w.net.machines.get(id,{})
+			if cradle.get("dispatch",{}).get(key,0)>r.up.filter.get(key,0):return 0
+			return 2400
 		if r.stand!=id:continue
 		if r.core:return 1 if key==M.CORE else 0
 		var promised:int=r.up.filter.get(key,2400 if r.up.fill else 0)
+		if r.up.fill and not r.up.filter.has(key):
+			var hold:Dictionary=o.w.net.machines.get(id,{})
+			var dropped:int=hold.get("dispatch",{}).get(key,0)
+			if dropped:promised=maxi(0,hold.stock.get(key,0)-dropped)
 		var box:Dictionary=o.w.net.machines.get(r.cradle,{})
 		if box:promised=maxi(0,promised-int(box.stock.get(key,0)))
 		return promised
@@ -217,7 +224,8 @@ func _occupied(r:Dictionary)->bool:
 	return false
 
 func cargo_capacity(r:Dictionary)->float:
-	return M.MAN+CABIN if r.request else 0.
+	if r.request:return M.MAN+CABIN
+	return 3.*M.MAN if o.station.life.booked(r) else 0.
 
 func _fault(r:Dictionary)->String:
 	var w=o.w
@@ -232,11 +240,16 @@ func _fault(r:Dictionary)->String:
 	if r.core and o.online():return "Cairn already deployed"
 	if not r.core and not o.online():return "Launch a Cairn core from this pad"
 	if r.dock>=o.docks() or _occupied(r):return "Dock occupied"
+	var issue:String=o.station.dock_issue(r.dock)
+	if issue:return issue
 	if r.cradle and not r.core:
 		var socket:Dictionary=net.machines.get(r.cradle,{})
 		if not socket or not w.works.power(r.cradle):return "Power the freight cradle"
 		if not socket.get("box_id",0) or socket.get("clamped",false) or socket.get("lashed",false):return "Waiting for the freight box"
 		if net.incoming(socket.id) or net.freight_reserved(socket.id):return "Wait for the last box delivery"
+		for key in socket.get("dispatch",{}):
+			if mini(socket.dispatch[key],socket.stock.get(key,0))>int(r.up.filter.get(key,0)):
+				return "Unload %s at Cradle %03d or list it outbound"%[w.item(key),r.cradle]
 	return ""
 
 func _charge(r:Dictionary,weight:float)->int:
@@ -248,7 +261,17 @@ func quote(r:Dictionary)->Dictionary:
 	var net=o.w.net
 	var q:={"load":M.fresh(),"fuel":_fuel(r),"issue":_fault(r),"tanks":{},"ready":false}
 	if q.issue:return q
-	var stock:Dictionary=net.machines[r.stand].stock
+	var hold:Dictionary=net.machines[r.stand]
+	var stock:Dictionary=hold.stock
+	# Keep returned parts available to local belts and the player. The
+	# spare-space policy must never take a delivery back on the next
+	# passenger service. A deliberate outbound limit opts it back in.
+	if not r.core and r.up.fill and hold.get("dispatch",{}):
+		stock=stock.duplicate()
+		for key in hold.dispatch:
+			if key in r.up.filter or not key in stock:continue
+			stock[key]-=int(hold.dispatch[key])
+			if stock[key]<=0:stock.erase(key)
 	var liquids:=stocks(r.pad)
 	var due:=inbound(r.pad)
 	var room:Dictionary=o.dry().duplicate()
@@ -327,7 +350,12 @@ func depart(r:Dictionary)->String:
 	# Requote, then transfer without yielding. Physical source stock
 	# changes only here. Partial loads never count towards a later order.
 	_withdraw(q.tanks)
+	var hold:Dictionary=net.machines[r.stand]
+	var delivered:Dictionary=hold.get("dispatch",{}).duplicate()
 	_withdraw({r.stand:q.load.loose})
+	if r.up.fill and not r.core:
+		for key in q.load.loose:
+			if key in delivered and not key in r.up.filter:hold.dispatch[key]=delivered[key]
 	if q.load.box:
 		var socket:Dictionary=net.machines[r.cradle]
 		var box:=M.Bill.load_from(socket,socket.stock.duplicate(),false)
@@ -336,7 +364,7 @@ func depart(r:Dictionary)->String:
 	r.load=q.load
 	r.ticket={"id":serial,"pad":r.pad,"dock":r.dock,"start":o.w.elapsed,"fuel":q.fuel,
 		"up":M.solids(r.load),"bulk":r.load.bulk.duplicate(),"box":r.load.box,"core":r.core,
-		"returned":{},"pumped":{},"passenger":r.request,"recall":false,"regular":r.mode=="repeat"}
+		"returned":{},"pumped":{},"passenger":r.request,"recall":false,"regular":r.mode=="repeat","watch":o.station.life.booked(r)}
 	serial+=1
 	r.spent=0.
 	r.phase="climb"
@@ -362,8 +390,12 @@ func _admit(r:Dictionary)->String:
 		var incoming:=M.solids(r.load)
 		var after:Dictionary=o.dry().duplicate()
 		M.add(after,incoming)
+		M.add(after,o.station.refunds())
 		if not H.fits(o.w.net.items,after,o.cells(),o.limit()):return "Orbital racks full   ·   make space or recall"
 		if M.sum(o.bulk)+M.sum(r.load.bulk)>o.bulk_capacity():return "Orbital tanks full"
+		# An invitation stays escrowed if the manifest cannot cross the
+		# receiving hatch. Recall and retry must never strand a group.
+		if r.ticket.get("watch",0):o.station.life.arrive(r.ticket.watch)
 		M.add(o.dry(),incoming)
 		M.add(o.bulk,r.load.bulk)
 		M.add(receipts,incoming)
@@ -400,7 +432,14 @@ func _back(r:Dictionary)->String:
 	var load:Dictionary=r.load
 	if not r.core and not r.recall:
 		var capacity:=_tank_space(r.pad,r.back.fluid) if r.back.fluid else 0
-		load=M.plan(net.items,r.back,o.dry(),o.bulk,r.load,target,32,M.LIMIT,capacity,M.MAN+CABIN if board else 0.,true)
+		var available:Dictionary=o.dry()
+		if r.back.fill and r.ticket.up:
+			available=available.duplicate()
+			for k in r.ticket.up:
+				if k in r.back.filter or not k in available:continue
+				available[k]-=int(r.ticket.up[k])
+				if available[k]<=0:available.erase(k)
+		load=M.plan(net.items,r.back,available,o.bulk,r.load,target,32,M.LIMIT,capacity,M.MAN+CABIN if board else 0.,true)
 		if not board and r.mode!="off":
 			if M.count(load)<r.back.minimum:return "Awaiting return minimum   /   %d of %d"%[M.count(load),r.back.minimum]
 			if r.elapsed<r.turnaround+r.back.wait and not M.full(net.items,load,r.back):
@@ -465,14 +504,19 @@ func _unload(r:Dictionary)->String:
 		var pumped:int=net.deposit(id,fluid,split[id])
 		assert(pumped==split[id])
 	M.add(hold.stock,r.load.loose)
+	if not r.ticket.recall:M.add(hold.dispatch,r.load.loose)
 	if r.load.box:
 		box.box_id=r.load.box
 		box.stock=r.load.boxed.duplicate()
+		box.dispatch={} if r.ticket.recall else box.stock.duplicate()
 		box.erase("lashed")
 	r.ticket.finish=o.w.elapsed
 	logbook.push_front(r.ticket)
 	if logbook.size()>96:logbook.pop_back()
-	o.report(r,"Oriole %03d returned"%r.ticket.id,"%d parcels at Hold %03d"%[M.count(r.load),r.stand])
+	var receipt:="%d loose at Hold %03d"%[M.sum(r.load.loose),r.stand]
+	if r.load.box:receipt+="   /   Box %03d at Cradle %03d"%[r.load.box,r.cradle]
+	if r.load.bulk:receipt+="   /   %d fluid"%M.sum(r.load.bulk)
+	o.report(r,"Oriole %03d returned"%r.ticket.id,receipt)
 	if not r.ticket.recall:
 		r.returned+=1
 		turns+=1

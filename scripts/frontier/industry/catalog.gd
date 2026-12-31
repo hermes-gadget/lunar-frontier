@@ -137,6 +137,7 @@ func _init() -> void:
 	preload("res://scripts/frontier/industry/utilities.gd").populate(self)
 	preload("res://scripts/frontier/range/reliefs.gd").populate(self)
 	preload("res://scripts/frontier/orbit/manifest.gd").populate(self)
+	preload("res://scripts/frontier/orbit/trade.gd").populate(self)
 	# Derive the upper bound for the packed load after instrument methods and
 	# co-products have been added. No process can regenerate its raw feedstock.
 	for pass_id in 40:

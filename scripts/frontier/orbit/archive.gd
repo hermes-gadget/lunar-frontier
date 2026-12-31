@@ -6,6 +6,7 @@ const Service:=preload("res://scripts/frontier/orbit/services.gd")
 const M:=Service.M
 const H:=M.Holds
 const Catalog:=preload("res://scripts/frontier/industry/catalog.gd")
+const Settlement:=preload("res://scripts/frontier/orbit/station_record.gd")
 static var items:={}
 
 static func n(x:Variant,cap:=2147483647)->bool:
@@ -31,6 +32,7 @@ static func _ticket(q:Variant,time:float,old:bool)->bool:
 	if not n(q.get("dock"),15) or not seconds(q.get("start"),time) or not n(q.get("box")):return false
 	if not q.get("core") is bool or not q.get("recall") is bool or q.get("passenger") not in ["","up","back"]:return false
 	if not q.get("fuel") is int or not q.get("regular",false) is bool:return false
+	if not n(q.get("watch",0),4) or (q.get("watch",0) and (q.core or q.passenger=="up")):return false
 	if q.core:
 		if q.get("up")!={M.CORE:1} or q.fuel!=M.CORE_FUEL or q.box or q.passenger or q.recall:return false
 	elif q.fuel<M.BASE_FUEL or q.fuel>16:return false
@@ -88,6 +90,7 @@ static func _service(r:Dictionary,state:Dictionary,id:int,away:Array,claims:Dict
 		if not r.cradle:return false
 		away.append(r.load.box)
 	if r.phase in ["climb","approach"]:
+		if q.get("watch",0) and not M.load_ok(items,r.load,M.MAN*3.):return false
 		if q.up!=M.solids(r.load) or q.bulk!=r.load.bulk or q.returned or q.pumped:return false
 		if r.phase=="climb" and r.elapsed>=Service.UP:return false
 	elif r.phase=="berth":
@@ -110,7 +113,8 @@ static func valid(state:Dictionary,away:Array)->bool:
 	if s.serial<=s.turns or s.runs>s.turns or s.deliveries>=s.serial:return false
 	if not s.get("last_window") is int or s.last_window< -1 or s.last_window>floori(state.seconds/90.):return false
 	if not seconds(s.get("fractions"),1.) or not seconds(s.get("epoch"),state.seconds) or not _numbers(s.get("receipts")):return false
-	if not wet(s.get("bulk"),384) or not s.get("fleet") is Dictionary or not s.get("log") is Array or s.log.size()>96:return false
+	if not Settlement.valid(s,state.port.get("orbital_store",{}),items):return false
+	if not wet(s.get("bulk"),384+96*Settlement.racks(state)) or not s.get("fleet") is Dictionary or not s.get("log") is Array or s.log.size()>96:return false
 	if not M.locker_ok(items,s.get("locker")):return false
 	if not s.get("home") is Vector3 or not s.home.is_finite():return false
 	if s.get("where") not in ["moon","orbit","up","back","escape"]:return false
@@ -122,6 +126,8 @@ static func valid(state:Dictionary,away:Array)->bool:
 		if field.get("inside",false) or field.get("tent",0) or field.get("clip",{}).get("id",0):return false
 		if state.freight.get("train",0) or state.freight.get("driving",false):return false
 		if not _motion(s.motion):return false
+		if s.motion.get("eva",false) and (s.where!="orbit" or s.motion.at.distance_to(Vector3(1.21,5.52,-.82))>86.01):return false
+		if s.motion.get("rim",{}) and not preload("res://scripts/frontier/orbit/plans.gd").count(s.get("station",{}).get("modules",{}),"wheel"):return false
 	var ids:={}
 	var claims:={}
 	var request:=""
@@ -138,6 +144,7 @@ static func valid(state:Dictionary,away:Array)->bool:
 			if core or (s.origin>0)!=(r.phase in ["berth","fall","apron"]):return false
 			core=true
 		elif not s.origin and (r.mode!="off" or r.phase!="stand"):return false
+	if not Settlement.assigned(s):return false
 	if tracked:
 		if s.ride!=tracked or s.where!=request:return false
 	elif s.ride or s.where in ["up","back"]:return false
@@ -151,7 +158,12 @@ static func valid(state:Dictionary,away:Array)->bool:
 	return true
 
 static func _motion(p:Dictionary)->bool:
-	if not p.get("assisted",true) is bool:return false
+	if not p.get("assisted",true) is bool or not n(p.get("route",0)):return false
+	for k in ["eva","returning"]:
+		if not p.get(k,false) is bool:return false
+	if p.get("returning",false) and not p.get("eva",false):return false
+	if not preload("res://scripts/frontier/orbit/rim_motion.gd").valid(p.get("rim",{})):return false
+	if p.get("eva",false) and p.get("rim",{}):return false
 	for key in ["at","v"]:
 		if not p.get(key) is Vector3 or not p[key].is_finite() or p[key].length()>620.:return false
 	for key in ["yaw","pitch"]:

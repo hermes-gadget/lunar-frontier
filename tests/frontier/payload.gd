@@ -9,6 +9,17 @@ func run()->void:
 	var p:=w.port
 	var m:Dictionary=n.machines[1]
 	var plan:Dictionary=p.manifests[1]
+	# The station keeps the last kilogrammes for a pending watch.
+	p.freight.stock={"ore":899}
+	var last:={"send":{"ore":1},"collect":{}}
+	m.stock={"ore":1}
+	check(p.freight.quote(n,1,plan).issue=="","A full rack may reach its certified mass")
+	p.freight.reserve=func():return {"meal":3,"life_kit":1}
+	check("full" in p.freight.quote(n,1,plan).issue and not p.freight.receive(n,1,last),"Both ends protect a pending watch refund")
+	check(m.stock==last.send and p.freight.stock=={"ore":899},"No partial handoff on orbital refusal")
+	p.freight.reserve=Callable()
+	p.freight.stock={}
+	m.stock={}
 	check(n.has_port(1,"belt",true) and n.has_port(1,"belt",false),"Pad has an inbound and an outbound conveyor")
 	check(n.add(15,"digger",Vector3(23.45,0.,23.),0.,"ore"),"Miner")
 	check(n.wire(111,"belt",15,1,"ore")=="","Direct miner to cargo lock")

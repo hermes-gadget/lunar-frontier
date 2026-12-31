@@ -1,4 +1,5 @@
 extends RefCounted
+const TradePanel:=preload("res://scripts/frontier/orbit/trade_panel.gd")
 const Holds:=preload("res://scripts/frontier/industry/holds.gd")
 const Job:=preload("res://scripts/frontier/sim/field_job.gd")
 const OrderTree:=preload("res://scripts/frontier/ui/order_tree.gd")
@@ -155,6 +156,7 @@ func _control(b,id:int)->void:
 				b.row("pace","Drive speed","%.2f kW when running"%w.net.process_kw(m),drive,"Slower","Faster" if m.pace<100 else "","%d%%"%m.pace,b.TEXT,{"minimum":m.pace==25})
 				_calibration(b,m,"crystal")
 				_calibration(b,m,"inclusion")
+			TradePanel.fitting(b,m)
 		if w.era()>=3 and w.get("districts") and w.districts.can_assign(id):
 			b.row("jurisdiction","Crew district",w.districts.name(w.districts.owner(id)),b.DistrictPanel.ASSIGN,"Review")
 		_removal_row(b,id)
@@ -591,6 +593,7 @@ func invoke(b,k:String,aux:bool)->void:
 				"forecast":ControlPanel.forecast(b,id)
 				"fault":Check.invoke(b,w.net.machines.get(id,{}))
 				"rules":b.child("rules",{"id":id})
+				"orbit_fit":TradePanel.fit(b,id)
 				"instrument":b.child("industry_panel",{"id":id})
 				"retrofit":b.child("retrofit",{"id":id})
 				"reclaim":PressureDesk.reclaim(b,id)
