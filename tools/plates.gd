@@ -7,6 +7,7 @@ const Plant := preload("res://scripts/structures/plant.gd")
 const IceTap := preload("res://scripts/frontier/industry/ice_tap.gd")
 const Exchanger := preload("res://scripts/frontier/industry/recuperator.gd")
 const Prints := preload("res://scripts/frontier/ui/prints.gd")
+const Workshop:=preload("res://scripts/frontier/industry/workshop_art.gd")
 const Storage:=preload("res://scripts/frontier/industry/hold_art.gd")
 const Factory:=preload("res://scripts/frontier/industry/network.gd")
 const Kit:=preload("res://scripts/frontier/industry/fittings.gd")
@@ -118,10 +119,19 @@ func _start() -> void:
 	view.far=120.
 	RenderingServer.viewport_set_update_mode(root.get_viewport_rid(),RenderingServer.VIEWPORT_UPDATE_DISABLED)
 	var net:=Factory.new()
-	for kind in Catalog.CARDS.keys()+["oxy_station","heat_exchanger"]+Storage.Holds.SLOTS.keys():
+	for kind in Catalog.CARDS.keys()+["oxy_station","heat_exchanger"]+Storage.Holds.SLOTS.keys()+Workshop.Shops.LINES.keys():
 		if not selection.is_empty() and kind not in selection: continue
 		var assembly:Node3D
-		if kind in Storage.Holds.SLOTS:
+		if kind in Workshop.Shops.LINES:
+			var uid:int=net.machines.size()+1
+			net.add(uid,kind,Vector3.ZERO,0.)
+			var m:Dictionary=net.machines[uid]
+			m.powered=true
+			m.progress=.875
+			assembly=Workshop.new()
+			assembly.build(Kit.new(),m,true)
+			assembly.rotation.y=PI
+		elif kind in Storage.Holds.SLOTS:
 			var uid:int=net.machines.size()+1
 			net.add(uid,kind,Vector3.ZERO,0.)
 			net.machines[uid].powered=true
@@ -150,7 +160,7 @@ func _start() -> void:
 		var extents:=Rect2()
 		var first:=true
 		var nodes:=assembly.find_children("*","MeshInstance3D",true,false)
-		if assembly is IceTap or assembly is Exchanger or assembly is Storage:nodes.append_array(assembly.find_children("*","MultiMeshInstance3D",true,false))
+		if assembly is IceTap or assembly is Exchanger or assembly is Storage or assembly is Workshop:nodes.append_array(assembly.find_children("*","MultiMeshInstance3D",true,false))
 		for n: GeometryInstance3D in nodes:
 			if not n.is_visible_in_tree(): continue
 			var basis:=view.global_transform.affine_inverse()*n.global_transform

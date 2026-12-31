@@ -8,8 +8,9 @@ const MAX_KJ:=CYCLE*TRANSFER_KW
 const ASSIST_KW:=1.5
 const TRAY_KW:=.15
 const WATER:="warm_water"
-const SOURCES:=["smelter","cold","separator","chemical","electrolyser","bore","assembler","purifier","press"]
-const TRAYS:=["smelter","press","purifier"]
+const SOURCES:=["smelter","cold","separator","chemical","electrolyser","bore","assembler","purifier","press",
+	"mill","foundry","machine_shop","reclaimer","pressure_shop","autoclave","cleanroom","coachworks","shipworks"]
+const TRAYS:=["smelter","press","purifier","mill","foundry","reclaimer"]
 
 
 static func jacket(m:Dictionary,enabled:bool)->void:

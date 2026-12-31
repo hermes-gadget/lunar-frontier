@@ -226,11 +226,21 @@ At an unwired miner, open **Operation**. The drawing turns to the rear breaker. 
 
 Choose **Ore hopper → Start belt** to begin at the miner’s output. The seam supplies the cutter directly. You can check the destination of each outgoing belt at the hopper, or collect the ore yourself under **Output tray → Transfer**.
 
-Run power leads to the miner, press and depot. Run a belt from the miner outlet to the press input, then a second belt from the press to the depot. A miner supplies one iron every nine seconds. A press uses two iron every eighteen seconds for a structural frame. Follow the actual connected route in the diagram.
+Run power leads to the miner, press and depot. Run a belt from the miner outlet to the press input, then a second belt from the press to the depot. At standard speed on iron, a miner supplies one ore every four seconds. A powered press turns two ore into a structural frame every eight seconds. Once the line fills, it can make 30 frames in four minutes. Follow the actual connected route in the diagram.
 
 Foundations counts extraction, **12 machine-made frames** and at least one belt arrival at storage separately. You can ship those same frames. Make eight tiles from basalt in your suit or at a press. Both basalt and the older iron process remain available at the press.
 
 Orders shows tiles held in your pack. Within 13 m of Hearth or a construction depot it shows what is available at that desk against the remaining order. **Shipped** counts only confirmed deliveries. Use **Mark** to find a handover or **Review** at the desk. Adjust quantities or exclude a source. Confirm to hand over the selected stock. Partial deliveries stay credited. Later orders let you expand each finished part into ingredients and machines. The plan counts shared stock once and distinguishes incoming parcels from stock you can spend now. Confirm actual jobs at each machine.
+
+For early buffers, place a **Field crate** for eight hand-loaded stacks or a **Storage container** for 24 stacks fed by belt. Keep parts for the next build in a construction depot. See [Store and ship cargo](#store-and-ship-cargo) for warehouses, rail loads and detachable boxes. You can also [run the miner straight to a launch bay](#fly-from-a-permanent-spaceport).
+
+### Choose a production method
+
+The flexible cells work well for small orders. Inspect a specialist machine in Build for its footprint, power and available processes. A rolling mill can form channel, an induction foundry casts rails and a machine shop cuts drives. Reclaim the offcuts. The pressure vessel shop and autoclave make tanks and composite skins. The electronics lab, vehicle hall and spacecraft hall handle larger assemblies. Paired dies need the full batch up front. Compare the output per minute and allow room for secondary products.
+
+At a machine, **History** shows measured production, energy, peak temperature and the biggest loss of running time. For short supplies, trace the input upstream. For a full output, check the destination and its discharge rules.
+
+Under **Signals**, use a stock contact to run a press while the store holds fewer than 20 frames. Choose the store, the frames and the threshold, then **Apply**. Add a second contact for battery charge. **All** requires both conditions. **Any** accepts either. The drive completes work already paid for before waiting. If a sensor site disappears, replace the contact or remove the rule. Removing the last condition restores normal operation.
 
 ## Work through ridge shadow
 

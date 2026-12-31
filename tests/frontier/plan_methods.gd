@@ -153,9 +153,9 @@ func _meter()->void:
 	w.net.step(18.)
 	w.net.step(8.,0.)
 	var rates:=Forecast.rates(w,"press","frame")
-	verify(is_equal_approx(rates.nominal,60./18.) and is_equal_approx(rates.rated,60./18.),"One local press is rated for 3.33 frames/min")
+	verify(is_equal_approx(rates.nominal,60./8.) and is_equal_approx(rates.rated,60./8.),"One local press is rated for 7.5 frames/min")
 	verify(is_equal_approx(rates.actual,60./36.) and rates.seconds==36. and rates.meters==1,"Meter records a single completed run in 36 s")
-	verify(rates.short=="ore" and is_equal_approx(rates.need.ore,120./18.) and not rates.feed.get("ore",0),"Hand loading cannot count as steady conveyor supply")
+	verify(rates.short=="ore" and is_equal_approx(rates.need.ore,120./8.) and not rates.feed.get("ore",0),"Hand loading cannot count as steady conveyor supply")
 	var b=w.book
 	b.open("plan",{"item":"frame","n":12,"preferred":{"frame":"press"}})
 	b.change_tab(3)

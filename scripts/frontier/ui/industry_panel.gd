@@ -3,6 +3,7 @@ extends RefCounted
 ## network, exactly like a finite workshop order. Nothing is simulated here.
 const D:=preload("res://scripts/frontier/ui/draft.gd")
 const Seq:=preload("res://scripts/frontier/industry/sequencer.gd")
+const SignalDesk:=preload("res://scripts/frontier/ui/signal_desk.gd")
 const Meter:=preload("res://scripts/frontier/industry/meters.gd")
 const Heat:=preload("res://scripts/frontier/industry/heat_flow.gd")
 const Trace:=preload("res://scripts/frontier/industry/input_trace.gd")
@@ -24,6 +25,9 @@ static func populate(b,id:int)->void:
 	var w:Node=b.w
 	var m:Dictionary=w.net.machines.get(id,{})
 	if m.get("recipe","")=="":return
+	if b.context.has("signal_row"):
+		SignalDesk.editor(b,m)
+		return
 	if b.context.has("edit_rule"):
 		b.heading("Stock rule",_site(w,id),[],false)
 		_editor(b,m,b.context.edit_rule)
@@ -32,11 +36,15 @@ static func populate(b,id:int)->void:
 		b.heading("Add process",_site(w,id),[],true)
 		_picker(b,m)
 		return
-	b.heading("Production meter",_site(w,id),["Live","Rules","Trials"],false)
+	var tabs:=["Live","Rules","Trials","History"]
+	if (w.sandbox or w.era()>=3) and SignalDesk.Relay.supported(m):tabs.append("Signals")
+	b.heading("Production meter",_site(w,id),tabs,false)
 	match b.tab:
 		0:_live(b,m)
 		1:_rules(b,m)
 		2:_trial(b,m)
+		3:SignalDesk.history(b,m)
+		4:SignalDesk.contacts(b,m)
 
 
 static func _live(b,m:Dictionary)->void:
@@ -149,7 +157,7 @@ static func _editor(b,m:Dictionary,row:Dictionary)->void:
 	var reading:=Seq.read(w.net,m,row)
 	var details:String="%d counted, %d in transit. The line carries one physical reservation per parcel."%[reading.count,reading.pending] if reading.ready else reading.reason
 	var choices:=Seq.sensors(w.net,m,Seq.product(w.net,row))
-	b.row("sensor","Measure stock",site,details+"\n\nConnect a compatible depot or tank directly to watch it instead of the tray.","Next sensor" if choices.size()>1 or row.sensor not in choices else "")
+	b.row("sensor","Measure stock",site,details+"\n\nConnect a storage unit or tank directly to watch it instead of the tray.","Next sensor" if choices.size()>1 or row.sensor not in choices else "")
 	b.row("low","Restart at","%d or fewer"%row.low,"The drive requests a batch when stock falls to this mark.","Add one","Subtract one")
 	b.row("high","Stop at","%d or more"%row.high,"Finish whole batches. A multi-part batch can pass this mark.","Add one","Subtract one")
 	b.row("save",w.net.recipes[row.recipe].name,"Check and apply","A queued order or paid batch finishes before the new rule can change recipes.","Apply rule")
@@ -206,6 +214,9 @@ static func invoke(b,id:int,k:String,aux:bool)->void:
 	var guard:=_guard(b,m)
 	if guard:
 		b.tip(guard)
+		return
+	if name=="relay":
+		SignalDesk.invoke(b,m,k,aux)
 		return
 	var era:int=8 if w.sandbox else w.era()
 	var rules:Array=m.get("program",[]).duplicate(true)
@@ -276,7 +287,9 @@ static func draw(b,r:Rect2,e:Dictionary)->void:
 		b.draw_rect(Rect2(panel.position,Vector2(5.,panel.size.y)),D.ORANGE)
 		var inner:=panel.grow_individual(-19.,-13.,-15.,-13.)
 		var rule:Dictionary=b.context.get("edit_rule",e.details.get("rule",{}))
-		if not rule.is_empty():_sensor(b,inner,m,rule)
+		if e.details.has("chart"):SignalDesk.chart(b,inner,e.details.chart,INKS)
+		elif e.details.has("contacts"):SignalDesk.diagram(b,inner,e.details.contacts)
+		elif not rule.is_empty():_sensor(b,inner,m,rule)
 		elif e.details.has("score"):_score(b,inner,e.details.score)
 		else:_strip(b,inner,e.details.sample if e.details.has("sample") else b.w.net.meter_reading(m.id))
 		body=body.grow_individual(0,-panel.size.y-17.,0,0)

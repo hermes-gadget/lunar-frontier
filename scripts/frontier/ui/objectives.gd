@@ -141,7 +141,7 @@ static func row(b,goal:Dictionary)->void:
 			var advice:="Stand within 13 m of Hearth or a construction depot. Open Shipment to deliver from your pack and local stores. Partial deliveries count."
 			if contract:
 				advice=w.career.SURFACE[w.career.surface_slot].brief+"\n\nDeliver at Hearth or a depot within 13 m. Partial deliveries count."
-				if w.career.contract<w.career.SURFACE.size():advice+=" Six deliveries unlock the Freight yard print."
+				if w.career.contract<w.career.YARD_DELIVERIES:advice+=" Six deliveries unlock the Freight yard print."
 			_row(b,goal,"surface" if contract else "goal/delivery","shipment","",note,
 				advice,
 				_open("View shipment","shipment"),plan)

@@ -4,6 +4,7 @@ const Grid=preload("res://scripts/frontier/industry/grid.gd")
 const Life=preload("res://scripts/frontier/industry/life_support.gd")
 const Meters=preload("res://scripts/frontier/industry/meters.gd")
 const Sequence=preload("res://scripts/frontier/industry/sequencer.gd")
+const Signals=preload("res://scripts/frontier/industry/interlock.gd")
 const Rules=preload("res://scripts/frontier/industry/load_rules.gd")
 const Course=preload("res://scripts/frontier/dig/course.gd")
 const SPEEDS:=[100,90,75,50,25]
@@ -367,6 +368,8 @@ func step(dt:float,sunlight:Variant=1.)->void:
 		# All rules inspect the same pre-dispatch manifests. Movement
 		# rebuilds its own claims after the power and arrival phases.
 		var readings:={}
+		for m:Dictionary in machines.values():
+			if m.has("interlock"):Signals.sample(self,m)
 		for m:Dictionary in machines.values():_prepare(m,readings)
 		grid.evaluate(self,TICK,sunlight)
 		for m:Dictionary in machines.values():
@@ -393,6 +396,9 @@ func _prepare(m:Dictionary,readings:Dictionary={})->void:
 	m.kw=m.demand
 	if m.has("life"):life.prepare(self,m)
 	if not m.enabled or not m.commissioned or m.tripped or m.recipe=="":return
+	if m.has("signal_hold"):
+		m.kw=minf(m.demand,.04)
+		return
 	if m.has("program") and not refuge_recipes.has(m.id):
 		Sequence.choose(self,m,readings)
 		if m.has("stock_hold"):
@@ -491,6 +497,7 @@ func _operate(m:Dictionary)->void:
 		else:m.status="Power deficit • check circuit"
 	elif m.limited and m.jobs.is_empty():
 		m.status="Order complete"
+	elif m.has("signal_hold"):m.status=m.signal_hold
 	elif m.has("stock_hold"):m.status=m.stock_hold
 	elif m.recipe=="":
 		m.status="Generating" if m.generation>0. else "Online"
@@ -838,6 +845,7 @@ func restore(data:Dictionary,sites:Dictionary={})->bool:
 		if not m.get("pace",100) is int or m.get("pace",100) not in SPEEDS:return false
 		if m.kind=="roadheader" and not Course.valid_job(m):return false
 		if not valid_recovery(m):return false
+		if not Signals.check(m,items):return false
 		if not Meters.valid(m,items,recipes) or not Sequence.valid(m,recipes):return false
 		if m.recipe!="" and m.recipe not in recipes:return false
 	for line:Dictionary in data.links.values():
@@ -858,6 +866,7 @@ func restore(data:Dictionary,sites:Dictionary={})->bool:
 	grid.paused_docks.clear()
 	machines=data.machines.duplicate(true)
 	for m:Dictionary in machines.values():
+		m.erase("signal_hold")
 		if not m.has("recovered_share"):m.recovered_share=0.
 		if m.kind=="roadheader":
 			m.demand=Course.LOAD if m.has("drive") and m.drive.phase=="cutting" else Course.IDLE

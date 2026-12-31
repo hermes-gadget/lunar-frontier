@@ -224,7 +224,7 @@ def manuals(folder, platform, revision):
         saves = r"%APPDATA%\Godot\app_userdata\Lunar Frontier 3"
         safe = f"{exe} -- --safe-video"
     (folder / "README.txt").write_text(f"""LUNAR FRONTIER
-Storage and freight   /   3.0 preview   /   {platform} x86-64
+Industrial works   /   3.0 preview   /   {platform} x86-64
 
 Extract this entire folder before playing. Keep LunarFrontier.pck beside the launcher.
 {start}

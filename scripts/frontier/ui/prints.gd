@@ -22,6 +22,7 @@ const ORDER:=[
 	"pressure_half_roof","pressure_quarter_roof","pressure_half_wall","pressure_half_port","half_bulkhead",
 	"oxy_station","heat_exchanger",
 	"field_crate","store","warehouse","cradle","cargo_bay",
+	"mill","foundry","machine_shop","reclaimer","pressure_shop","autoclave","cleanroom","coachworks","shipworks",
 ]
 
 static func draw(canvas:Control,key:String,box:Rect2,tint:=Color.WHITE)->void:

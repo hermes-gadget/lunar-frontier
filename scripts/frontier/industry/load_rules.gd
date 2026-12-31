@@ -2,7 +2,8 @@ extends RefCounted
 ## An operator may make process loads interruptible. Life support, cooling,
 ## generation, alarms and transport always use the ordinary priority lanes.
 const APPLIES:=["digger","bore","press","smelter","purifier","electrolyser","assembler",
-	"cold","separator","chemical","roadheader"]
+	"cold","separator","chemical","roadheader",
+	"mill","foundry","machine_shop","reclaimer","pressure_shop","autoclave","cleanroom","coachworks","shipworks"]
 const LEVELS:=[0,25,50,75,100]
 const WARM:=75.
 const COOL:=55.

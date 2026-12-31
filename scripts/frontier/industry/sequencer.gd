@@ -16,7 +16,7 @@ static func sensors(net,m:Dictionary,key:String)->Array[int]:
 		if line.filter!="" and line.filter!=key:continue
 		if line.kind=="pipe" and (line.head<0. or line.medium not in ["",key]):continue
 		var relay:Dictionary=net.machines[line.b]
-		if relay.kind in ["depot","tank"] and net.accepts(relay,key):result.append(line.b)
+		if (relay.kind in ["depot","tank"] or net.Holds.owns(relay)) and net.accepts(relay,key):result.append(line.b)
 	return result
 
 
@@ -81,7 +81,7 @@ static func install(net,m:Dictionary,rows:Array,era:int,sandbox:bool)->String:
 		if row.recipe not in allowed:return "Unavailable process"
 		if row.recipe in seen:return "Each recipe can appear once"
 		var item:=product(net,row)
-		if row.sensor not in sensors(net,m,item):return "Connect a compatible depot or tank"
+		if row.sensor not in sensors(net,m,item):return "Connect a compatible storage unit"
 		var dest:Dictionary=net.machines[row.sensor]
 		if row.high>mini(dest.capacity,dest.limits.get(item,dest.capacity)):return "High mark exceeds storage limit"
 		seen[row.recipe]=true

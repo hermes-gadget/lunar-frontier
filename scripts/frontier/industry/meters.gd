@@ -2,6 +2,7 @@ extends RefCounted
 ## Meter a single drive, after dispatch and before movement. Moving or
 ## manually adding stock can never earn production credit. Times use the
 ## fixed colony clock even when long catch-up intervals are subdivided.
+const Recorder:=preload("res://scripts/frontier/industry/recorder.gd")
 const WINDOW:=120
 const STEP:=.5
 const DURATION:=300.
@@ -26,7 +27,7 @@ static func _mass(net,goods:Dictionary)->float:
 
 static func _state(net,m:Dictionary,finished:bool)->int:
 	if m.running or finished:return RUN
-	if net.held.has(m.id) or m.get("stock_hold","")!="" or m.get("hold_reason","")!="":return HELD
+	if net.held.has(m.id) or m.has("signal_hold") or m.get("stock_hold","")!="" or m.get("hold_reason","")!="":return HELD
 	if m.tripped:return HOT
 	if not m.enabled or not m.commissioned or (m.limited and m.jobs.is_empty()):return IDLE
 	if not m.powered:return SHED
@@ -68,6 +69,7 @@ static func sample(net,m:Dictionary,recipe:String,retained:float)->void:
 	ring.parts[slot]=product
 	ring.head=(slot+1)%WINDOW
 	ring.size=mini(ring.size+1,WINDOW)
+	if ring.head==0:Recorder.minute(m)
 	if m.has("trial") and m.trial.state in ["armed","active"]:
 		_advance(m,product,units,kj,feed,mass+balance,recipe,retained)
 
@@ -176,6 +178,7 @@ static func _int(value:Variant,limit:=2147483647)->bool:
 
 
 static func valid(m:Dictionary,items:Dictionary,recipes:Dictionary)->bool:
+	if not Recorder.valid(m,items):return false
 	if m.has("_meter_output"):return false
 	if m.has("meter"):
 		if not m.meter is Dictionary:return false

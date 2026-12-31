@@ -68,7 +68,7 @@ func _request(slot:int)->bool:
 	if slot==3:
 		if not await reload():return false
 		if not verify(w.career.contract==slot and w.career.surface_slot==slot and w.career.deliveries=={first:1},"Partial handover after a real load"):return false
-	if not verify(Plates.YARD not in Plates.available(w),"No early award at "+str(slot)):return false
+	if not verify((Plates.YARD in Plates.available(w))==(slot>=6),"Six completed deliveries required before partial handover "+str(slot+1)):return false
 	w.pilot.checklist={"shipment":9,"n":1}
 	for key:String in w.career.outstanding():
 		w.pilot.cargo={key:w.career.outstanding()[key],"plate":1}
@@ -147,14 +147,15 @@ func deliveries()->bool:
 		verify(not Manifest.valid(record),"Reject out-of-range and non-numeric slots")
 	for i in CareerState.SURFACE.size():
 		if not await _request(i):return false
-	if not verify(Plates.YARD in Plates.available(w) and w.career.demand()==CareerState.SURFACE[0].cargo,"After six deliveries, rotate and issue the print"):return false
+		verify((Plates.YARD in Plates.available(w))==(i>=5),"Yard print still unlocks on the sixth receipt")
+	if not verify(Plates.YARD in Plates.available(w) and w.career.demand()==CareerState.SURFACE[0].cargo,"After a full rotation, retain the print"):return false
 	if not await open_prints():return false
 	await pad(JOY_BUTTON_X)
 	if not await hanging(Plates.YARD):return false
 	await capture("print-03-freight")
 	w.book.close()
 	if not await reload():return false
-	if not verify(w.career.surface_slot==0 and w.career.contract==6 and Plates.YARD in Plates.available(w),"Continuous service persists"):return false
+	if not verify(w.career.surface_slot==0 and w.career.contract==CareerState.SURFACE.size() and Plates.YARD in Plates.available(w),"Continuous service persists"):return false
 	if not await hanging(Plates.YARD):return false
 	await face(w.hab_view.models[room].get_node("WallPrint").global_position)
 	await wait(12)

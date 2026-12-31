@@ -61,7 +61,7 @@ frontier=(
     frontier/freight_instruments frontier/launch_readiness frontier/habitat_section frontier/habitat_views frontier/research_plate
     frontier/shift_alerts frontier/rail_hold frontier/room_network settings/focus
     frontier/frost frontier/oxygen_orders frontier/oxygen_plant frontier/survival
-    frontier/thermal_plant frontier/industry_automation frontier/production_meter
+    frontier/thermal_plant frontier/industry_automation frontier/production_meter frontier/shop_floor
     frontier/section_service frontier/investigations
     frontier/plan_methods frontier/parts_staging frontier/telemetry frontier/district_watch frontier/relief_chain frontier/freight_policy
     frontier/air_controls

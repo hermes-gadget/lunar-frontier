@@ -35,7 +35,7 @@ static func available(w)->Array:
 		if filed>=MILESTONES[i]:keys.append(SERIES+i)
 	if w.port.flights>3:
 		for i in Trials.earned(w.port.history):keys.append(FLEET+i)
-	if w.career.contract>=w.career.SURFACE.size():keys.append(YARD)
+	if w.career.contract>=w.career.YARD_DELIVERIES:keys.append(YARD)
 	return keys
 
 static func survey_hint(filed:int)->String:

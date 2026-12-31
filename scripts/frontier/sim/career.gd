@@ -16,6 +16,7 @@ const SHIPMENTS:=[{},{"frame":12,"tiles":8},{"steel":8,"motor":2,"gear":2},
 const SHIPMENT_CALLS:={1:"survey_industry",2:"survey_water",3:"survey_settle",
 	4:"survey_gallery",5:"survey_alloy",6:"survey_port"}
 # Keep the first three requests in the original order for open 2.0 saves.
+const YARD_DELIVERIES:=6
 const SURFACE:=[
 	{"name":"Ridge convoy","cargo":{"steel":20,"chassis":1},
 		"brief":"A freight crew needs a second carrier to run the ridge road through the long shadow."},
@@ -28,7 +29,15 @@ const SURFACE:=[
 	{"name":"Winter quarters","cargo":{"air_loop":1,"seal_kit":4},
 		"brief":"Dust has scored the hatch seals in a remote shelter. Overhaul the airlocks and replace its circulation unit."},
 	{"name":"Night freight","cargo":{"hauler":1,"tracking_kit":2},
-		"brief":"A second ice route opens at shift change. Supply a Tern drive kit and solar trackers for the two charging stations."}]
+		"brief":"A second ice route opens at shift change. Supply a Tern drive kit and solar trackers for the two charging stations."},
+	{"name":"Isolation ward","cargo":{"ward":2,"filter_bank":2},
+		"brief":"The valley clinic is opening a sterile procedure room. Supply two cabinets and matching laminar flow hoods."},
+	{"name":"Basement rocks","cargo":{"spectrometer":2,"crawler_hull":1},
+		"brief":"A geologist has found a window into the crater floor. Send a pressure hull and two instruments for the descent."},
+	{"name":"Wide loads","cargo":{"flatbed":1,"saddle":1},
+		"brief":"The northern siding is taking oversized modules. Fit a low container chassis with an ascent payload saddle."},
+	{"name":"Shadow laboratory","cargo":{"cold_package":1,"service_spine":1},
+		"brief":"An orbital team wants to examine untouched ice. Build their station spine and a cold store before the next sampling window."}]
 const FOCUS:=[
 	"Choose a project in Orders. Refill on ice or build Hearth first. Prove a home to enable respawning.",
 	"Build a miner on an ore seam. Connect its outlet to the press, then route finished frames to storage.",
@@ -270,7 +279,7 @@ func deliver(w:Node,id:int,review:Dictionary={},allow_diversion:=false)->String:
 		# A tracked order belongs to the shipment just delivered. A new
 		# contract may share the era without sharing any of its parts.
 		if w.pilot.checklist.get("shipment",-1)==9:w.pilot.checklist={}
-		if contract==SURFACE.size():return "Six deliveries   ·   Freight yard print unlocked"
+		if contract==YARD_DELIVERIES:return "Six deliveries   ·   Freight yard print unlocked"
 		return "Contract %03d supplied   ·   Next   %s"%[contract,SURFACE[surface_slot].name]
 	if outstanding().is_empty():
 		var prior:=era
