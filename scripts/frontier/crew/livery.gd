@@ -3,6 +3,7 @@ extends RefCounted
 ## deck each trade wears its own overshirt and head protection. Geometry
 ## is attached to the moving portrait, with no animation of its own.
 const TAPE:=preload("res://assets/crew/watch_tapes.svg")
+const FIELD:=preload("res://assets/crew/field_tapes.svg")
 const LETTERS:=preload("res://shaders/watch_tape.gdshader")
 const COLORS:=[Color("468da9"),Color("c0d5d2"),Color("568c74"),Color("c47134"),Color("8292a3"),Color("ab8b61"),Color("795a4d"),Color("b97958"),Color("b34c43"),Color("45668c"),Color("7875a0")]
 const HAIR:=[Color("926347"),Color("b78a5d"),Color("37292a"),Color("543a34"),Color("ccbaa2"),Color("292124"),Color("bd7954")]
@@ -27,7 +28,7 @@ static func _oval(head:Node3D,at:Vector3,size:Vector3,shade:Color)->void:
 	lens.rings=9
 	_part(head,lens,at,size,shade)
 
-static func fit(art,face:BoneAttachment3D,team:int,slot:int)->void:
+static func fit(art,face:BoneAttachment3D,team:int,slot:int,survey:=false)->void:
 	var dye:Color=COLORS[team].lightened(.06*slot)
 	var item:MeshInstance3D=art._layers[StringName(art.PROFILES[art.specialist][0]+"Station")]
 	for surface in item.mesh.get_surface_count():
@@ -36,8 +37,9 @@ static func fit(art,face:BoneAttachment3D,team:int,slot:int)->void:
 			var badge:=ShaderMaterial.new()
 			badge.shader=LETTERS
 			badge.set_shader_parameter("cloth",cloth.albedo_texture)
-			badge.set_shader_parameter("tape",TAPE)
-			badge.set_shader_parameter("badge",Vector2(slot,team))
+			badge.set_shader_parameter("tape",FIELD if survey else TAPE)
+			if survey:badge.set_shader_parameter("atlas",Vector2(2,1))
+			badge.set_shader_parameter("badge",Vector2(slot,0 if survey else team))
 			item.set_surface_override_material(surface,badge)
 			continue
 		var jacket:=item.get_surface_override_material(surface) as StandardMaterial3D

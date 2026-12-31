@@ -2,6 +2,15 @@ extends AudioStreamPlayer
 ## Short exchanges on the engineering channel. Field panels also receive
 ## signals while open, but the reply waits until it can be seen and heard.
 const LINES:={
+	"kite_return":"The return is frozen solid. Both gauges show the same pressure, down to the last digit.",
+	"kite_clock":"Check the clock against Earthrise. Someone moved the emergency call by eleven minutes.",
+	"kite_signal":"We can hear you through the pipe. Both of us. Tell us when the crawler is ready.",
+	"kite_step":"Arun, take my hand here. Mind the last step.",
+	"kite_quiet":"Listen to that. I'd forgotten how quiet a room could be.",
+	"arun_ticket":"Four walked out. The other two left as cargo. Look at the scale ticket.",
+	"arun_lever":"Wren pulled the lever herself. She saved everyone on the lower shift.",
+	"arun_ready":"Two green lights. We're both in. You can seal the cabin.",
+	"arun_duty":"Leave the dressings by the door. I'll get the clinic open before the next shift comes in.",
 	"asha_enter":"Air services. All three of us are inside. Lev, give that locker a shove.",
 	"asha_latch":"Good. I was about to strip the latch.",
 	"asha_flow":"Second compressor's online. How's that sound your end?",
@@ -47,7 +56,7 @@ const LINES:={
 	"noor_dock":"Capture confirmed. Both propellant lines are green.",
 	"noor_farewell":"Safe travels. See you on Mars."
 }
-const TITLES:={"asha":"Asha    /    Air services","lev":"Lev    /    Air services","survey":"Survey    /    Orbital desk","inez":"Inez    /    Systems","sam":"Sam    /    Biosystems","noor":"Noor    /    Flight"}
+const TITLES:={"kite":"Kite Sable    /    Survey","arun":"Arun Morrow    /    Survey","asha":"Asha    /    Air services","lev":"Lev    /    Air services","survey":"Survey    /    Orbital desk","inez":"Inez    /    Systems","sam":"Sam    /    Biosystems","noor":"Noor    /    Flight"}
 const ARGUMENT:=["inez_parts","sam_basil","inez_keep"]
 const ARRIVAL:=["noor_welcome","sam_fresh"]
 const FLIGHT:=["noor_start","noor_dock","noor_farewell","sam_burn"]
@@ -72,6 +81,15 @@ func offer(id:String) -> bool:
 	if not LINES.has(id) or played.has(id) or current==id or pending.has(id):return false
 	pending.append(id)
 	return true
+
+
+func replay(id:String) -> void:
+	# Play a recovered tape after the current speaker. Preserve unanswered calls.
+	if not LINES.has(id) or current==id:return
+	played.erase(id)
+	pending.erase(id)
+	pending.push_front(id)
+	silence=0.
 
 
 func conversation(lines:Array) -> void:

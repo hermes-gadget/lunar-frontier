@@ -174,6 +174,16 @@ static func status(w:Node,layer:int)->Array:
 				row.design=samples[i]
 				row.hint=focus[i][2]
 				rows.append(row)
+			if w.get("expeditions") and w.expeditions.story.done(1,0):
+				for seam:Dictionary in w.geo.deposits:
+					if seam.kind!="seam" or seam.item not in ["nickel","zircon"]:continue
+					var spot:Vector3=w.geo.ground(Vector2(seam.pos.x,seam.pos.z))
+					var name:String=w.item(seam.item)+"   ·   %d%%"%seam.get("grade",100)
+					var depth:=maxf(0.,spot.y-seam.pos.y)
+					var row:=_row(spot,name,"%.0f m below   /   %s"%[depth,seam.name])
+					row.design="bore"
+					row.hint="Orrery   /   "+name+"   ·   %.0f m down"%depth
+					rows.append(row)
 	return rows
 
 static func galleries(w:Node)->Array:

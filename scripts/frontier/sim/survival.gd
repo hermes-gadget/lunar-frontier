@@ -374,7 +374,7 @@ func kitchen(kind:String,id:int)->String:
 		"treat":
 			if p.health>=100.:return "Already at full health"
 			var home:int=w.hab._source(w.hab.zone_at(w.actor.position))
-			var clinical:bool=home and w.get("districts") and w.districts.town.enabled(1,home)
+			var clinical:bool=home and ((w.get("districts") and w.districts.town.enabled(1,home)) or (w.get("expeditions") and w.expeditions.clinic_help(home)))
 			if not clinical and not p.consume("medical",1):return "Bring medical supplies"
 			p.health=100.
 			return "Treatment complete   ·   Full health"
@@ -382,7 +382,7 @@ func kitchen(kind:String,id:int)->String:
 
 func eat(key:String)->String:
 	if key not in w.pilot.FOOD:return "Select food"
-	if not w.hab.can_stow(w.actor.position) or w.freight.riding:return "Eat indoors in breathable air"
+	if w.freight.riding or not (w.hab.can_stow(w.actor.position) or w.get("expeditions") and w.expeditions.sealed()):return "Eat indoors in breathable air"
 	if w.pilot.health>=w.pilot.MAX_HEALTH:return "Already at full health"
 	if not w.pilot.consume(key,1):return "No food remaining"
 	w.pilot.health=w.pilot.health_after(key)

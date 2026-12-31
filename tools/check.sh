@@ -62,6 +62,7 @@ frontier=(
     frontier/shift_alerts frontier/rail_hold frontier/room_network settings/focus
     frontier/frost frontier/oxygen_orders frontier/oxygen_plant frontier/survival
     frontier/thermal_plant frontier/industry_automation frontier/production_meter frontier/shop_floor frontier/regional frontier/core_trip frontier/district_energy frontier/town_supply frontier/regional_works
+    frontier/wayfarer frontier/range_kit frontier/morrow frontier/sable
     frontier/section_service frontier/investigations
     frontier/plan_methods frontier/parts_staging frontier/telemetry frontier/district_watch frontier/neighbourhood frontier/civic_plans frontier/public_deck frontier/town_capacity frontier/relief_chain frontier/freight_policy
     frontier/air_controls

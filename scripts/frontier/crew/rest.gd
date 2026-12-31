@@ -18,6 +18,7 @@ const SURFACES:={"workbench":Vector2(.919,.516),"lab":Vector2(.915,.519),
 	"observatory":Vector2(.960,.620),"workshop":Vector2(1.007,.696),
 	"crew_wing":Vector2(.921,.501),"control":Vector2(.921,.501)}
 var _dining:=false
+var passenger:=false
 var _when:=0.
 var _time_left:=0.
 var _limbs:=[]
@@ -163,7 +164,11 @@ func _process_modification_with_delta(_dt:float)->void:
 	if _focus.is_finite():
 		var listen:=_window(fposmod(t+1.83*_slot,9.),.19,7.48,.67)
 		subject=subject.lerp(rig.to_local(_focus),listen)
-	if not _dining:subject=Vector3(.09,.74,-.72)
+	if not _dining:
+		subject=Vector3(.09,.74,-.72)
+		if passenger:
+			subject=Vector3(.17*sin(_when*.8),1.25,-1.3)
+			if _focus.is_finite():subject=subject.lerp(rig.to_local(_focus),.84)
 	var tilt:=.032*cos(t*.82)-.085*read+.061*lift
 	for i in 2:
 		var s:=1. if i else -1.

@@ -25,6 +25,7 @@ const ORDER:=[
 	"mill","foundry","machine_shop","reclaimer","pressure_shop","autoclave","cleanroom","coachworks","shipworks",
 	"concourse","skybridge","portico",
 	"substation","solar_tower","heliostat","reactor_hall","reactor_pod","beam_dish","rectenna","district_heat",
+	"wayfarer","survey_lamp","drop_anchor","strata_probe","field_tent","rock_jack","storm_lining","jump_seats","outrigger","field_rack",
 ]
 
 static func draw(canvas:Control,key:String,box:Rect2,tint:=Color.WHITE)->void:

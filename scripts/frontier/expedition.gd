@@ -51,6 +51,7 @@ var net:=preload("res://scripts/frontier/industry/network.gd").new()
 var net_view:=preload("res://scripts/frontier/industry/view.gd").new()
 var works:=preload("res://scripts/frontier/sim/works.gd").new()
 var work:=preload("res://scripts/frontier/play/projector.gd").new()
+var expeditions:=preload("res://scripts/frontier/range/fieldwork.gd").new()
 var freight:=preload("res://scripts/frontier/play/freight.gd").new()
 var crew:=preload("res://scripts/frontier/play/specialists.gd").new()
 var port:=preload("res://scripts/frontier/port/spaceport.gd").new()
@@ -187,6 +188,8 @@ func begin(input:Inputs,mix:Audio,level:int,entry:int,code:int,creative:bool,fre
 	lower.setup(actor,camera,quality)
 	add_child(channel)
 	channel.started.connect(_subtitle)
+	add_child(expeditions)
+	expeditions.setup(self)
 	add_child(freight)
 	freight.setup(self)
 	add_child(port)
@@ -304,7 +307,7 @@ func snapshot()->Dictionary:
 			"rail_step":actor.rail_step,"crouched":actor.crouched,"tucked":actor.tucked},
 		"next_id":next_id,"seconds":elapsed,"sandbox":sandbox,"unlimited":unlimited,
 		"geography":geo.snapshot(),"construction":works.snapshot(),"industry":net.snapshot(),
-		"hab":hab.save(),"freight":freight.snapshot(),"port":port.snapshot(),"career":career.snapshot(),
+		"hab":hab.save(),"range":expeditions.snapshot(),"freight":freight.snapshot(),"port":port.snapshot(),"career":career.snapshot(),
 		"crew":crew.staff,"caches":caches,"ops":ops.snapshot(),"channel":channel.snapshot(),
 		"flight_kj":commission.flight_kj,"thrust":thrust,"auto_land":thrust and flight_pack.automatic,
 		"descent":descent,"pending":_sim_dt,"seams":wheel.seam,
@@ -333,6 +336,7 @@ func restore(s:Dictionary)->void:
 	districts.restore(s,true)
 	freight.restore(s.freight)
 	port.restore(s.port)
+	expeditions.restore(s.get("range",{}))
 	caches=s.caches
 	for cache in caches.values():_render_case(cache)
 	if not s.has("survival"):_seed_stores()
@@ -357,7 +361,7 @@ func restore(s:Dictionary)->void:
 			if is_same(d.id,task.get("focus")) and int(d.get("amount",1))!=0:focus=d
 		if task.get("welcome") is float and is_finite(task.welcome):welcome_delay=clampf(task.welcome,0.,5.)
 	if descent>0.:actor.seat(true)
-	actor.comfortable=hab.can_stow(actor.position)
+	actor.comfortable=hab.can_stow(actor.position) or expeditions.sealed()
 	_last_inside=actor.comfortable
 	hands.room(_last_inside,true)
 	career.refresh(self,true)
@@ -522,6 +526,7 @@ func recover(reason:String)->void:
 	var died:=pilot.health<=0.
 	# Freeze commands and refund unfinished suit work before taking the
 	# incident inventory. Never refund an already finished batch twice.
+	expeditions.departure()
 	freight.leave(true)
 	book.close()
 	if map.visible:map.back()
@@ -839,6 +844,9 @@ func _survey()->void:
 	_resource={}
 	prompt=""
 	detail=""
+	if expeditions.focus(look):
+		if not expeditions.driving or expeditions.mobile.parked():prompt=controls.hint("use")+"   "+prompt
+		return
 	if freight.riding:
 		if freight.train:
 			var rail:=freight.instruments()
@@ -1017,6 +1025,9 @@ func inspect(id:int)->void:
 		var kind:String=works.sites[id].kind
 		var page:="station"
 		if kind=="oxy_station":page="life"
+		elif kind=="wayfarer":
+			book.open("expedition",{"car":true})
+			return
 		elif kind=="kestrel":page="vehicle"
 		elif kind in freight.cards:page="dispatch"
 		elif kind in port.cards:
@@ -1037,6 +1048,7 @@ func _interact(primary:bool)->void:
 	# physical panel, collect cargo or open a valve under its reticle.
 	if work.mast:return
 	_survey()
+	if primary and expeditions.interact():return
 	if primary and (survival.station or works.sites.get(_target,{}).get("kind")=="oxy_station"):
 		report(survival.connect_suit(_target))
 		_timer=0.
@@ -1156,6 +1168,7 @@ func input(event:InputEvent)->void:
 	if fast:
 		if controls.pressed(event,"use") or controls.pressed(event,"back"):fast=0
 		return
+	if expeditions.handle(event):return
 	if controls.pressed(event,"back") and visor.dismiss_receipt():return
 	if work.tool=="" and not freight.riding and (pulse>0. or not focus.is_empty()):
 		var shortcut:=controls.shortcut_key(event)
@@ -1226,7 +1239,7 @@ func advance(seconds:int,tracked:=false,guarded:=false,pad_id:=0,goal:="")->void
 	if zone in hab.pieces and hab.pieces[zone].kind=="shaft":
 		report("Shift clock","Step onto the landing before advancing time")
 		return
-	if freight.riding or port.in_flight() or not actor.is_on_floor():
+	if freight.riding or expeditions.driving or expeditions.tools.clip or port.in_flight() or not actor.is_on_floor():
 		report("Shift clock","Reach stable ground first")
 		return
 	_service_shift=pad_id>0 and _service_watch.begin(port,pad_id,goal)
@@ -1346,11 +1359,12 @@ func _simulate(dt:float,suit:=true)->void:
 	_age_remote_cuts()
 	commission.step(dt)
 	freight.step(dt)
+	expeditions.step(dt,suit)
 	crew.step(dt)
 	career.step(self,dt)
 	if not port.in_flight():port.step(dt)
 	if suit:
-		var safe:=hab.can_stow(actor.position) and not freight.riding
+		var safe:=(hab.can_stow(actor.position) or expeditions.sealed()) and not freight.riding
 		var was_urgent:=return_walk.urgent
 		return_walk.update(self)
 		if not was_urgent and return_walk.urgent and return_walk.safe and not freight.riding and not safe:
@@ -1364,9 +1378,9 @@ func _simulate(dt:float,suit:=true)->void:
 				thrust=false
 				flight_pack.reset()
 				if pilot.pin.get("name")=="Hearth · airlock":pilot.pin={}
-				report("Breathable",survival.stow_note())
+				report("Breathable","Field life support   ·   limited air" if expeditions.sealed() else survival.stow_note())
 			else:report("EVA","Suit sealed")
-		if safe:
+		if safe and not expeditions.sealed():
 			var rest:=dt*hab.recovery_rate(actor.position)
 			pilot.charge=minf(1.,pilot.charge+rest*.018)
 		survival.vitals(dt,safe)
@@ -1430,6 +1444,7 @@ func _tick_clock(dt:float)->void:
 func _pilot(dt:float,active:bool)->void:
 	pilot.sprinting=false
 	survival.vehicle_sample()
+	if expeditions.pilot(dt,active):return
 	if freight.riding:
 		freight.drive(dt,active)
 		return
@@ -1549,13 +1564,13 @@ func _physics_process(dt:float)->void:
 		var speed:=22. if _beam_target<lamp.light_energy else 5.
 		lamp.light_energy=lerpf(lamp.light_energy,_beam_target,1.-exp(-speed*dt)) if lamp.visible else _beam_target
 	lamp.visible=lit
-	var show:=not freight.riding and not work.mast
+	var show:=not freight.riding and not expeditions.driving and not work.mast
 	if show and show_hands and not actor.comfortable:_optics.light_hands(self,dt)
 	var gathering:bool=_held!="" and _resource.get("id")==_held and show and show_hands
 	hands.harvesting(gathering,mining_t,_resource.get("pos",Vector3.ZERO),_resource.get("kind")=="seam")
 	hands.sample(dt,actor,work.tool!="",show and show_hands,actor.view_motion)
 	var view:=Suit.View.OFF
-	if not freight.riding and not actor.comfortable:
+	if not freight.riding and not expeditions.driving and not actor.comfortable:
 		if work.mast:view=Suit.View.SURVEY
 		elif show_hands and lighting.sun.shadow_enabled:view=Suit.View.SHADOW
 	if view!=Suit.View.OFF and not silhouette:
@@ -1568,4 +1583,5 @@ func _physics_process(dt:float)->void:
 	channel.tick(dt,audible)
 	var speed:=freight.rover.speed_mps if freight.driving else 0.
 	if freight.train:speed=freight.instruments().speed
-	audio.surroundings(dt,actor.comfortable,not actor.comfortable and not freight.riding,freight.riding,speed,actor.velocity.length()/5.,.36 if works.nearest("press",actor.position,16.) else 0.,channel.current!="")
+	if expeditions.driving:speed=absf(expeditions.car.speed)
+	audio.surroundings(dt,actor.comfortable,not actor.comfortable and not freight.riding,freight.riding or expeditions.driving,speed,actor.velocity.length()/5.,.36 if works.nearest("press",actor.position,16.) else 0.,channel.current!="")

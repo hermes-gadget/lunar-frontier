@@ -21,6 +21,9 @@ const F:=preload("res://scripts/frontier/ui/folio.gd")
 
 static func draw(b,outer:Rect2,e:Dictionary)->void:
 	var r:=Bench.controls(b,outer,e)
+	if b.page=="expedition":
+		preload("res://scripts/frontier/ui/expedition_sheet.gd").draw(b,r,e)
+		return
 	if b.page=="industry_panel":
 		IndustryPanel.draw(b,r,e)
 		return

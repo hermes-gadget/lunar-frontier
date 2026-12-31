@@ -10,6 +10,8 @@ const Prints := preload("res://scripts/frontier/ui/prints.gd")
 const Civic:=preload("res://scripts/frontier/hab/atrium.gd")
 const Structure:=preload("res://scripts/frontier/hab/view.gd")
 const Habitat:=preload("res://scripts/frontier/hab/habitat.gd")
+const FieldTools:=preload("res://scripts/frontier/range/furniture.gd")
+const Crawler:=preload("res://scripts/frontier/range/cabin.gd")
 const UtilityArt:=preload("res://scripts/frontier/industry/utility_art.gd")
 const Workshop:=preload("res://scripts/frontier/industry/workshop_art.gd")
 const Storage:=preload("res://scripts/frontier/industry/hold_art.gd")
@@ -123,10 +125,18 @@ func _start() -> void:
 	view.far=120.
 	RenderingServer.viewport_set_update_mode(root.get_viewport_rid(),RenderingServer.VIEWPORT_UPDATE_DISABLED)
 	var net:=Factory.new()
-	for kind in Catalog.CARDS.keys()+["oxy_station","heat_exchanger"]+Storage.Holds.SLOTS.keys()+Workshop.Shops.LINES.keys()+Civic.ROOMS+UtilityArt.Utility.KINDS:
+	for kind in Catalog.CARDS.keys()+["oxy_station","heat_exchanger"]+Storage.Holds.SLOTS.keys()+Workshop.Shops.LINES.keys()+Civic.ROOMS+UtilityArt.Utility.KINDS+["wayfarer"]+FieldTools.Parts.KIT.keys():
 		if not selection.is_empty() and kind not in selection: continue
 		var assembly:Node3D
-		if kind in Civic.ROOMS:
+		if kind=="wayfarer":
+			assembly=Crawler.new()
+			assembly.assemble({},true)
+			assembly.rotation.y=PI
+		elif kind in FieldTools.Parts.KIT:
+			assembly=FieldTools.new()
+			assembly.plate(kind)
+			if kind in ["field_rack","storm_lining","survey_lamp","strata_probe","field_tent","outrigger"]:assembly.rotation.y=PI
+		elif kind in Civic.ROOMS:
 			var mock:=Structure.new()
 			mock.setup(Habitat.new())
 			assembly=mock._spawn({"kind":kind,"pos":Vector3.ZERO,"yaw":0,"color":0,"id":1},true)
@@ -178,7 +188,7 @@ func _start() -> void:
 		var extents:=Rect2()
 		var first:=true
 		var nodes:=assembly.find_children("*","MeshInstance3D",true,false)
-		if assembly is IceTap or assembly is Exchanger or assembly is Storage or assembly is Workshop or assembly is UtilityArt:nodes.append_array(assembly.find_children("*","MultiMeshInstance3D",true,false))
+		if assembly is IceTap or assembly is Exchanger or assembly is Storage or assembly is Workshop or assembly is UtilityArt or assembly is Crawler or assembly is FieldTools:nodes.append_array(assembly.find_children("*","MultiMeshInstance3D",true,false))
 		for n: GeometryInstance3D in nodes:
 			if not n.is_visible_in_tree(): continue
 			var basis:=view.global_transform.affine_inverse()*n.global_transform

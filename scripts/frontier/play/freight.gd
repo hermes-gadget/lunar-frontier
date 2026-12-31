@@ -77,6 +77,7 @@ func setup(owner:Node)->void:
 	transit.setup(w)
 	transit.road_obstacles=road_obstacles
 	cards.merge(transit.cards)
+	cards["wayfarer"]=preload("res://scripts/frontier/range/reliefs.gd").VEHICLE.duplicate(true)
 
 func road_obstacles()->Array:
 	if not rover:return []
@@ -87,6 +88,7 @@ func road_obstacles()->Array:
 	return bodies
 
 func check(p:Dictionary)->String:
+	if p.kind=="wayfarer":return w.expeditions.check(p)
 	if p.kind=="kestrel":
 		if vehicle:return "Kestrel is already in service"
 		if w.geo.up(p.pos.x,p.pos.z).y<.9:return "Use a flatter vehicle bay"
@@ -94,6 +96,9 @@ func check(p:Dictionary)->String:
 	return transit.check(p)
 
 func install(p:Dictionary)->void:
+	if p.kind=="wayfarer":
+		w.expeditions.install(p)
+		return
 	if p.kind!="kestrel":
 		transit.install(p)
 		return
@@ -143,6 +148,7 @@ func apply_vehicle_settings()->void:
 	for light in rover.art.lights:light.shadow_enabled=w.lamp.shadow_enabled
 
 func can_remove(id:int)->String:
+	if w.get("expeditions") and w.expeditions.car.get("id",-1)==id:return w.expeditions.can_remove()
 	if id!=vehicle:return transit.can_remove(id)
 	if swing.active:return "Finish the jack cycle first"
 	if driving:return "Leave the driver's seat first"
@@ -153,6 +159,7 @@ func can_remove(id:int)->String:
 	return ""
 
 func remove(id:int)->Dictionary:
+	if w.get("expeditions") and w.expeditions.car.get("id",-1)==id:return w.expeditions.remove()
 	if id!=vehicle:return transit.remove(id)
 	w.net.grid.dock(0,0.,false)
 	charging=false

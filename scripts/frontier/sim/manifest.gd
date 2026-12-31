@@ -22,6 +22,7 @@ static func valid(state:Dictionary)->bool:
 	for key in ["actor","pilot","geography","hab","industry","construction","freight","career","port"]:
 		if not state.get(key) is Dictionary:return false
 	if not Pilot.valid(state.pilot):return false
+	if not preload("res://scripts/frontier/range/record.gd").valid(state):return false
 	if state.has("survival"):
 		var life=state.survival
 		if not life is Dictionary or not Run.valid_id(life.get("run")):return false

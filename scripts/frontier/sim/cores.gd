@@ -17,6 +17,7 @@ static func site(w,key:String)->Dictionary:
 	return nearest
 
 static func assay_ready(w,key:String)->bool:
+	if w.get("expeditions") and w.expeditions.lab():return true
 	var benches:Array=w.ops.collection.benches(w)
 	if benches:return true
 	# The first industrial ice is due before a laboratory can be built.
@@ -55,6 +56,7 @@ static func teach(w,key:String)->String:
 	var hold:String=w.ops.collection.research_hold(w)
 	if hold:return hold
 	if w.pilot.take("core_"+key,1)!=1:return "Carry the core in your pack"
+	if w.get("expeditions") and w.expeditions.lab():w.expeditions.car.energy-=.25
 	w.net.learned[recipe]=true
 	w.career.counts["assayed_"+key]=1
 	w.ops.history.append("Assay   ·   "+record[0])

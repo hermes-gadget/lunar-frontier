@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="768" height="242" viewBox="0 0 768 242">
+<g id="survey_Kite" transform="translate(0 0)">
+<rect x="5" y="4" width="374" height="126" rx="11" fill="#17272d"/>
+<rect x="11" y="10" width="362" height="114" rx="8" stroke="#78d8dc" stroke-width="3" fill="none"/>
+<path d="M25 85L60 45 99 85H86L60 61 39 85Z" fill="#78d8dc"/>
+<path d="M60 26V99M26 57H95" stroke="#fff8da" stroke-width="6"/>
+<path d="M124 97 V34 M166 34 L124 77 M145 56 L168 97 M192 34 H230 M211 34 V97 M192 97 H230 M252 34 H300 M276 34 V97 M366 34 H326 V97 H366 M326 65 H360" fill="none" stroke="#fcf8e9" stroke-width="11" stroke-linejoin="bevel"/>
+<rect x="4" y="141" width="376" height="95" rx="8" fill="#78d8dc"/>
+<path d="M14 163H76V184H14ZM14 195H76V216H14ZM309 163H370V184H309ZM309 195H370V216H309Z" fill="#1d303d"/>
+<path stroke-width="12" fill="none" stroke="#16262c" d="M132 161H98V188H132V215H98M145 187H166M208 161H183V214H208ZM224 161H261V187H224V214H261M277 161V215"/>
+</g>
+<g id="survey_Arun" transform="translate(384 0)">
+<rect x="5" y="4" width="374" height="126" rx="11" fill="#17272d"/>
+<rect x="11" y="10" width="362" height="114" rx="8" stroke="#eda34e" stroke-width="3" fill="none"/>
+<path d="M25 85L60 45 99 85H86L60 61 39 85Z" fill="#eda34e"/>
+<path d="M60 26V99M26 57H95" stroke="#fff8da" stroke-width="6"/>
+<path d="M122 97 L141 34 H148 L167 97 M130 73 H159 M192 97 V34 H220 Q239 34 239 52 T220 71 H192 M216 71 L239 97 M265 34 V79 Q265 97 286 97 T307 79 V34 M331 97 V34 L366 97 V34" fill="none" stroke="#fcf8e9" stroke-width="11" stroke-linejoin="bevel"/>
+<rect x="4" y="141" width="376" height="95" rx="8" fill="#eda34e"/>
+<path d="M14 163H76V184H14ZM14 195H76V216H14ZM309 163H370V184H309ZM309 195H370V216H309Z" fill="#1d303d"/>
+<path stroke-width="12" fill="none" stroke="#16262c" d="M132 161H98V188H132V215H98M145 187H166M208 161H183V214H208ZM224 161H261V187H224V214H261M277 161V215 M292 161V215"/>
+</g>
+</svg>

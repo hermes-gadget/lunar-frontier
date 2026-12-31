@@ -130,7 +130,7 @@ static func finish(m:Dictionary,out:Dictionary,room:int)->void:
 	if m.has("batch_kj"):
 		if m.kind=="district_heat":
 			var thermal:=preload("res://scripts/frontier/industry/utilities.gd")
-			var stored:=minf(thermal.HEAT_CAP-m.get("hot_kj",0.),m.batch_kj*.82)
+			var stored:=minf(thermal.HEAT_CAP-m.get("hot_kj",0.),m.batch_kj*(.95 if m.get("reclaimed",false) else .82))
 			m.hot_kj=m.get("hot_kj",0.)+stored
 			m.batch_kj-=stored
 		m.rejected_kj=m.get("rejected_kj",0.)+m.batch_kj

@@ -1005,6 +1005,21 @@ func _draw_archive()->void:
 	for i in lines.size():
 		copy(Vector2(center.x,y+56.+i*29.),lines[i],px,PAPER,null,.5)
 
+func _rescue_watch()->void:
+	if not w.get("expeditions"):return
+	var party=w.expeditions
+	var state:String=party.story.rescue
+	if state not in ["window","escort"]:return
+	var panel:=_upper_slot(Vector2(285.,68.),25.,true)
+	if not panel.has_area():return
+	_windows.append(panel)
+	_plaque(panel)
+	var left:=ceili(party.story.left)
+	var tint:=warn if left<=90 else ok
+	var title:="Reach the refuge" if state=="window" else ("Both in reach" if party.together() else "Team   ·   %d m"%ceili(party.convoy.distance()))
+	copy(panel.position+Vector2(13,26),title,21,tint,strong)
+	copy(panel.position+Vector2(13,53),"Transfer   /   %02d : %02d"%[floori(left/60.),left%60],20,Color.WHITE,strong)
+
 func _draw_field()->void:
 	if w.book.visible or w.map.visible:
 		if w.descent<=0. and not w.port.in_flight():exposure.draw(self,true)
@@ -1057,6 +1072,7 @@ func _draw_field()->void:
 			_windows.append(_programme(w.career.name_for(),guidance,advice))
 			clock_shown=guidance>0 and w.career.showing_home_test
 		if not advancing:_compass({} if navigating else pin)
+		_rescue_watch()
 		exposure.draw(self)
 		var instruments:=Scope.face(self,survey) if survey.get("remote",false) else _vitals(exposure.showing_protection,clock_shown)
 		_windows.append(instruments)

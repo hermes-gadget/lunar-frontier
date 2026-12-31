@@ -257,8 +257,9 @@ static func _fixture(b,room:int,id:int,kind:String,info:Dictionary)->void:
 	if local and kind=="clinic" and w.pilot.health<100.:
 		var kits:int=w.pilot.cargo.get("medical",0)
 		var home:int=h._source(room)
-		if home and w.get("districts") and w.districts.town.enabled(1,home):
-			b.row("treat/"+str(id),"Treat injury","Clinical watch on duty",
+		var help:bool=home and w.get("expeditions") and w.expeditions.clinic_help(home)
+		if help or home and w.get("districts") and w.districts.town.enabled(1,home):
+			b.row("treat/"+str(id),"Treat injury","Arun   /   Medical duty" if help else "Clinical watch on duty",
 				"The treatment team can restore full health. Keep the medical supplies in your pack.",
 				"Treat","","",b.OKAY,_data(room,"treat",id,kind,"%d / 100"%ceili(w.pilot.health),"Health"))
 			return

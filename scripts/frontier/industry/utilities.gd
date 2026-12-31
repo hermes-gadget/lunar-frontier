@@ -6,6 +6,7 @@ const KINDS:=["substation","solar_tower","heliostat","reactor_hall","reactor_pod
 const FIELD:={"heliostat":["solar_tower",98.,16],"reactor_pod":["reactor_hall",36.,4]}
 const FEEDS:=["solar_tower","reactor_hall","rectenna"]
 const LIMITS:=[24,48,96,192]
+const ARMOUR:=[24,48,96,192,240]
 const DISH_LIMITS:=[12,24,48,96]
 const BUFFER:=144.0
 const MAX_SPAN:=6200.
@@ -77,7 +78,7 @@ static func pair(net,id:int,target:int)->String:
 static func set_limit(net,id:int,amount:int)->bool:
 	var m:Dictionary=net.machines.get(id,{})
 	if m.get("kind") not in ["beam_dish","substation"]:return false
-	if amount not in (DISH_LIMITS if m.kind=="beam_dish" else LIMITS):return false
+	if amount not in (DISH_LIMITS if m.kind=="beam_dish" else (ARMOUR if net.get("reinforced") else LIMITS)):return false
 	m.feeder=amount
 	for line:Dictionary in net.links.values():
 		if line.kind=="power" and (line.a==id or line.b==id):net._profile(line)
@@ -89,7 +90,7 @@ static func valid(m:Dictionary,all:Dictionary)->bool:
 		if not m.target is int or not all.get(m.target,{}) is Dictionary or all.get(m.target,{}).get("kind")!="rectenna":return false
 	if m.has("feeder"):
 		if m.kind not in ["beam_dish","substation"] or not m.feeder is int:return false
-		if m.feeder not in (DISH_LIMITS if m.kind=="beam_dish" else LIMITS):return false
+		if m.feeder not in (DISH_LIMITS if m.kind=="beam_dish" else ARMOUR):return false
 	if m.has("link_kj") and (m.kind!="rectenna" or not bounded(m.link_kj,BUFFER)):return false
 	if m.has("hot_kj") and (m.kind!="district_heat" or not bounded(m.hot_kj,HEAT_CAP)):return false
 	for k in ["sent_kj","received_kj","network_loss_kj","supplied_kj","heating_kj","heat_leak_kj"]:
@@ -112,7 +113,9 @@ func rebuild(net)->void:
 			"heliostat","reactor_pod":petals.append(m)
 			"beam_dish":beams.append(m)
 			"rectenna":receivers.append(m)
-			"district_heat":heaters.append(m)
+			"district_heat":
+				m.reclaimed=bool(net.get("reclaimed"))
+				heaters.append(m)
 
 func _survey(net)->void:
 	_next_check=net.clock+LINE_CHECK

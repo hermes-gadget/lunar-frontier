@@ -19,12 +19,14 @@ const Seam:=preload("res://scripts/frontier/ui/seam_sheet.gd")
 const Locator:=preload("res://scripts/frontier/ui/locator.gd")
 const Career:=preload("res://scripts/frontier/sim/career.gd")
 var haul:=preload("res://scripts/frontier/ui/haul.gd").new()
+const FieldLog:=preload("res://scripts/frontier/ui/expedition_sheet.gd")
 const DESK:={
 	# Keep the two columns in navigation order. A tracked list goes first.
 	"orders":["Programme","Orders and milestones","See the present bottleneck, outstanding programme stock and the next technologies. Earlier achievements count automatically."],
 	"inventory":["Pack","Inventory and equipment","Transfer, split and cache cargo. Check your suit, health, rations and flight pack."],
 	"craft":["Craft","Make parts by hand","The portable fabricator works while you walk. It draws from your pack and returns finished parts to you."],
 	"locator":["Stock finder","Find stored materials","Search stored cargo by material. Mark a machine, field case, depot or parked vehicle. Collect what you need on site."],
+	"expedition":["Expeditions","Survey archive and field equipment","Find the missing teams, prepare a traverse or inspect Wayfarer."],
 	"packing":["Packing list","Prepare an expedition","Combine buildings and supplies. Check the weight, plan shared ingredients, then load your pack or a parked rover."],
 	"atlas":["Polar atlas","Terrain and scanner results","View recent scanner returns and leave a pin on your visor."],
 	"research":["Research","Upgrades and discoveries","Use the field bench inside Hearth and fit a lab to your home to unlock alternate processing methods."],
@@ -795,10 +797,11 @@ func populate()->void:
 			if not w.pilot.checklist.is_empty():
 				row("pinned",w.works.target_name(w.pilot.checklist),"Tracked parts list","Recalculate from stock available here. Planning never spends materials.","Open list","Stop tracking","PINNED",OKAY)
 			for key in DESK:
-				var unlock:={"dispatch":2,"port":7,"sites":1,"grid":1,"blueprints":1,"research":1,"links":1}
+				var unlock:={"expedition":2,"dispatch":2,"port":7,"sites":1,"grid":1,"blueprints":1,"research":1,"links":1}
 				if not w.sandbox and int(unlock.get(key,0))>w.era():continue
 				var d:Array=DESK[key]
 				row(key,d[0],d[1],d[2],"Open","","›",OKAY)
+		"expedition":FieldLog.populate(self)
 		"reference":Manual.populate(self)
 		"orders":_orders()
 		"haul":haul.populate(self)
@@ -1041,6 +1044,7 @@ func invoke(id:String,aux:bool)->void:
 				close()
 				w.map.open()
 			else:child(id,{"id":0})
+		"expedition":FieldLog.invoke(self,id,aux)
 		"reference":Manual.invoke(self,id,aux)
 		"haul":haul.invoke(self,id,aux)
 		"seam":Seam.invoke(self,id,aux)

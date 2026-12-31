@@ -75,7 +75,8 @@ static func analyse(w:Node,lab,serial:String)->String:
 	var hold:String=lab.research_hold(w)
 	if hold:return hold
 	var benches:Array=lab.benches(w)
-	if benches.is_empty():return "Enter a powered, breathable lab"
+	var portable:bool=w.get("expeditions") and w.expeditions.lab()
+	if benches.is_empty() and not portable:return "Enter a powered, breathable lab"
 	if w.geo.survey.taken.get(serial,0)!=1:return "Recover the original probe"
 	var source:=0
 	for id in benches:
@@ -88,6 +89,7 @@ static func analyse(w:Node,lab,serial:String)->String:
 		if w.ops.fragments.get(serial)!=item or w.pilot.take(item,1)!=1:return "Bring the "+w.item(item)+" to this room"
 		w.ops.fragments.erase(serial)
 	lab.echoes[item]=true
+	if portable:w.expeditions.car.energy-=.25
 	lab.evidence[serial]=rule.recipe
 	w.net.learned[rule.recipe]=true
 	var name:String=w.net.recipes[rule.recipe].name

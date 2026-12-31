@@ -62,7 +62,7 @@ static func activate(b,id:int,k:String,aux:bool)->void:
 		b.tip("Move within reach of the switchgear")
 		return
 	if cmd=="limit":
-		var levels:Array=Plant.DISH_LIMITS if m.kind=="beam_dish" else Plant.LIMITS
+		var levels:Array=Plant.DISH_LIMITS if m.kind=="beam_dish" else (Plant.ARMOUR if w.net.reinforced else Plant.LIMITS)
 		var idx:=clampi(levels.find(Plant.rate(m))+(-1 if aux else 1),0,levels.size()-1)
 		if Plant.set_limit(w.net,id,levels[idx]):b.tip("Feeder limit    %d kW"%Plant.rate(m))
 	elif cmd.is_valid_int():

@@ -23,6 +23,10 @@ static func assemble(w:Node,piece:Dictionary)->Node3D:
 		rig.free()
 		return stop
 	match kind:
+		"wayfarer":
+			var base:=preload("res://scripts/frontier/range/cabin.gd").new()
+			base.assemble({},true)
+			return base
 		"kestrel":return Rover.instantiate()
 		"pad":return Launch.make("launch",false)
 		"telemetry":return Launch.make("gallery",false)

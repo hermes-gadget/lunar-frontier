@@ -187,6 +187,11 @@ func sources(pos:Vector3,remote:=0)->Array:
 		for vehicle in w.freight.parked(pos,Supply.RADIUS):
 			source_names[vehicle.id]="Kestrel"
 			out.append(vehicle)
+		if w.get("expeditions") and w.expeditions.car and not w.expeditions.driving:
+			var car:Dictionary=w.expeditions.car
+			if car.p.distance_to(pos)<=Supply.RADIUS:
+				source_names[car.id]="Wayfarer"
+				out.append({"id":car.id,"stock":car.stock})
 	for p in sites.values():
 		if p.kind=="depot" and pos.distance_to(p.pos)<=Supply.RADIUS and (not remote or Relay.supplies(w,remote,p)):
 			source_names[p.id]="Depot %03d"%p.id
@@ -841,6 +846,8 @@ func salvage_plan(ids:Array)->Dictionary:
 			var m:Dictionary=w.net.machines[id]
 			Supply.add(out.stock,m.stock)
 			Supply.add(out.stock,m.batch)
+		if w.get("expeditions") and w.expeditions.car.get("id",-1)==id:
+			Supply.add(out.stock,w.expeditions.contents())
 		if id==w.freight.vehicle:
 			Supply.add(out.stock,w.freight.cargo)
 			if w.freight.upgrade_paid:Supply.add(out.stock,{"traction":1})
