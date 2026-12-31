@@ -2,6 +2,7 @@ extends RefCounted
 ## The order book points to the same tools as the field desk. Choosing an
 ## objective can inspect a recipe or a route, never commit the next action.
 const Supply:=preload("res://scripts/frontier/sim/supply.gd")
+const Cores:=preload("res://scripts/frontier/sim/cores.gd")
 
 # Career assigns a topic independently of the displayed language.
 static func _open(verb:String,page:String,key:="",args:={})->Dictionary:
@@ -38,6 +39,19 @@ static func instructions(b,e:Dictionary)->String:
 	var drive:String="RT and LT" if b.inputs.pad else "%s and %s"%[b.inputs.hint("north"),b.inputs.hint("south")]
 	return brief.format({"use":b.inputs.hint("use"),"survey":b.inputs.hint("survey"),"drive":drive})
 
+static func mining_advice(w:Node,mineral:String,machine:String)->String:
+	if mineral not in Cores.Assays.ASSAYS:
+		return "Survey industrial seams for %s. Place the %s on an open seam and connect power. Only machine output counts."%[w.item(mineral).to_lower(),machine.to_lower()]
+	var method:Array=Cores.Assays.ASSAYS[mineral]
+	var plant:String=w.net.cards[method[1]].name
+	var text:String="Power a %s on a %s seam."%[machine,w.item(mineral)]
+	if mineral=="ice":text+=" Shallow ice supplies the oxygen station."
+	if w.net.learned.has("assay_"+mineral):
+		return text+"\nLocal option    /    Run %s at %s. Clear the tailings. Both methods count."%[method[0],plant]
+	var next:="At a seam, open Mining kits and cut a 3.5 kg core. "
+	if w.pilot.cargo.has("core_"+mineral):next="Core packed. "
+	return text+"\nLocal option    /    "+next+"At a %s choose Research → Finds. Run %s at %s. Allow extra feed, power and tailings space."%[Cores.bench(mineral),method[0],plant]
+
 static func row(b,goal:Dictionary)->void:
 	var w:Node=b.w
 	if goal.topic.begins_with("mine/"):
@@ -45,8 +59,7 @@ static func row(b,goal:Dictionary)->void:
 		var unit:Dictionary=w.net.extraction(mineral)
 		var scan:=_open("Seam survey","seam","pulse",{"item":mineral}) if unit.scan<=w.era() else _guide("Seam guide","scan",1)
 		var progress:String="First parcel" if mineral=="ore" else goal.note
-		var guidance:String="Survey industrial seams for %s. Place the %s on an open seam and connect power. Only machine output counts."%[w.item(mineral).to_lower(),unit.name.to_lower()]
-		if mineral=="ice":guidance="Scan for Water ice. Power a Surface miner on a free seam. An oxygen station on shallow ice can supply water to Hearth, but only the miner produces ice for this order."
+		var guidance:=mining_advice(w,mineral,unit.name)
 		_row(b,goal,"mine/"+mineral,"mine",mineral,progress+"   ·   "+unit.name,guidance,
 			_open("Mining kits","seam","",{"item":mineral}),scan)
 		return
@@ -60,6 +73,15 @@ static func row(b,goal:Dictionary)->void:
 		if key=="smelter":brief="Feed iron breccia into a powered vacuum furnace. Clear both iron and aluminium from the output to keep batches moving."
 		_row(b,goal,"make/"+key,"process",key,goal.note+"   ·   "+w.item(product),brief,
 			_open("View process","catalog",key,{"output":product}),_plan(recipe.maker,labels[recipe.maker]))
+		return
+	if goal.topic.begins_with("spaceway/"):
+		var action:String=goal.topic.get_slice("/",1)
+		var detail:String={
+			"core":"Build the launch complex. Make Oriole at a spacecraft hall, belt it to the pad and fit it. Then send the folded core. Budget 20 of each cryogen for the core and at least 18 more for freight and your first seat.",
+			"cargo":"In Route, select the outward parts and return order. Start regular service with real goods in the hold. This checks a full departure, delivery and return.",
+			"seat":"On foot, stand 6–38 m from your pad with up to 45 kg. Pick Travel to Cairn on a parked ship or Ride next departure on a regular service. A return capsule is always available in orbit."
+		}.get(action,goal.note)
+		_row(b,goal,goal.topic,"project","pad",goal.note,detail,_open("Shuttle service","orbit"),_open("Spacecraft hall","build","shipworks"))
 		return
 	if goal.topic.begins_with("flight/") or goal.topic=="orbital":
 		_flight(b,goal,goal.topic.trim_prefix("flight/"))

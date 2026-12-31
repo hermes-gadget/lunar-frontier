@@ -28,6 +28,10 @@ static func configure(d,line:Dictionary,a:int,b:int,outgoing:Dictionary={},retur
 			for site in [line.mixed.a,line.mixed.b]:d.w.net.machines[site].erase("clamped")
 		line.erase("mixed")
 		return ""
+	if d.w.get("orbit"):
+		for site in [a,b]:
+			if d.w.net.machines.get(site,{}).get("kind","")=="cradle" and d.w.orbit.routes.assigned(site):
+				return "Let the spacecraft return the freight box and stop service first"
 	if a==b or a not in candidates(d,line.a) or b not in candidates(d,line.b):return "Select distinct holds within 22 m of their platforms"
 	var net=d.w.net
 	if not Bill.valid_filter(net.items,outgoing) or not Bill.valid_filter(net.items,returns):return "Check the material and quantity"
@@ -161,7 +165,12 @@ static func dock(d,line:Dictionary,v:Dictionary,home:bool,rider:bool)->void:
 		var limits:Dictionary=service.outgoing if home else service.returns
 		var due:Dictionary=net.incoming(dest)
 		net.merge(due,net.freight_reserved(dest))
-		stock=Bill.cargo(net.items,origin,target,limits,service.returns if home else {},due,
+		var available:Dictionary=origin.duplicate()
+		available.stock={}
+		for item in origin.stock:
+			var amount:int=net.dispatchable(id,item)
+			if amount:available.stock[item]=amount
+		stock=Bill.cargo(net.items,available,target,limits,service.returns if home else {},due,
 			SLOTS,Profile.LIMIT_KG.station,Profile.CAPACITY.station)
 		minimum=Policy.required(line,Profile.CAPACITY.station)
 	var amount:int=Holds.used(net.items,stock) if service.box else net.total(stock)

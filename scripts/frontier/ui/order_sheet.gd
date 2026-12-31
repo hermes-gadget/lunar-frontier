@@ -99,14 +99,19 @@ static func _bill(b,r:Rect2,e:Dictionary)->void:
 		# The summary itself is actionable, including when the matching
 		# keyboard row is on another page of a long production order.
 		var name_end:float=p.x+list.size.x*columns[0]-14.
-		var scan:bool=lack>0 and k in w.net.book.RAW
-		if scan or k in e.details.pickups:
-			var id:=("bill_scan/" if scan else "bill_find/")+k
+		var source:Dictionary=e.details.offers.get(k,{})
+		var scan:bool=lack>0 and not source and b.Locator.can_scan(w,k)
+		var gate:int=b.Locator.survey_gate(w,k) if lack and not source else -1
+		if scan or gate>=0 or source or k in e.details.pickups:
+			var id:=("bill_era/" if gate>=0 else "bill_scan/" if scan else "bill_find/")+k
 			var button:=Rect2(name_end-82.,p.y+4.,82.,height-8.)
 			b.area(Rect2(p.x,p.y+2.,list.size.x,height-4.),id)
 			if b.hovered==id:b.draw_rect(Rect2(p.x,p.y+1.,list.size.x,height-2.),Color("cbded9"))
 			b.draw_rect(button,D.INK if b.hovered==id else D.GREEN)
-			D.fit(b,button.get_center(),"Scan" if scan else "Find",21,button.size.x-8.,D.LIGHT,b.strong,.5)
+			if source and button.size.y>=44.:
+				D.fit(b,button.get_center()-Vector2(0,10.),"Find",19,button.size.x-6.,D.LIGHT,b.strong,.5)
+				D.fit(b,button.get_center()+Vector2(0,10.),b.distance_text(source.distance),18,button.size.x-6.,D.LIGHT,b.strong,.5)
+			else:D.fit(b,button.get_center(),"Era %02d"%(gate+1) if gate>=0 else "Scan" if scan else "Find",21,button.size.x-8.,D.LIGHT,b.strong,.5)
 			name_end=button.position.x-10.
 		var icon:=minf(47.,height-7.)
 		Art.specimen(b,k,at+Vector2.RIGHT*icon*.5,icon)

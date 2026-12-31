@@ -6,6 +6,7 @@ const REQUIRED:=75.
 const CEILING:=240.
 const RADIUS:=160.
 const FACTORY_GAP:=22.
+const MINE_GAP:=48.
 const LOT:=4
 
 static func valid(state:Dictionary)->bool:
@@ -42,17 +43,35 @@ static func _home(w)->int:
 static func _near(d,home:Dictionary,id:int)->bool:
 	return d.stops.has(id) and home.pos.distance_to(d.stops[id].pos)<=RADIUS
 
-static func _campus(n,home:Dictionary,meters:Dictionary)->void:
+# Orders can ask the very same walk that qualifies a factory to report
+# its closest miss. Do not construct labels on simulation or HUD ticks.
+static func _hint(reading:Dictionary,degree:int,detail:String)->void:
+	if degree>reading.get("priority",0):
+		reading.priority=degree
+		reading.local=detail
+
+static func _campus(n,home:Dictionary,meters:Dictionary,reading:Dictionary={})->void:
 	# Trace only used, enabled cargo lanes. A loop on a single store,
 	# power lead, loose stack or cancelled projection is never a delivery.
 	var before:={}
 	var receivers:=[]
 	for edge:Dictionary in n.links.values():
-		if edge.kind=="power" or not edge.enabled or not edge.delivered:continue
-		before.get_or_add(edge.b,[]).append(edge.a)
+		if edge.kind=="power":continue
+		var used:bool=edge.enabled and edge.delivered>0
+		if used:before.get_or_add(edge.b,[]).append(edge.a)
+		elif not reading:continue
 		var sink:Dictionary=n.machines[edge.b]
 		if sink.kind not in ["depot","store","warehouse","tank","cargo_bay"] and sink.id!=home.id:continue
-		if sink.pos.distance_to(home.pos)<=RADIUS:receivers.append(edge)
+		var reach:float=sink.pos.distance_to(home.pos)
+		if reach<=RADIUS and used:
+			receivers.append(edge)
+		elif reading:
+			if reach>RADIUS:
+				_hint(reading,1,"Receiver %03d is %d m from home. Use one within %d m."%[sink.id,ceili(reach),int(RADIUS)])
+			elif not edge.enabled:
+				_hint(reading,2,"Delivery lane %03d to %03d is off. Enable it to count deliveries."%[edge.id,sink.id])
+			else:
+				_hint(reading,3,"No delivery yet on lane %03d. Check output, filter and space at %03d."%[edge.id,sink.id])
 	for edge:Dictionary in receivers:
 		var sink:Dictionary=n.machines[edge.b]
 		var pending:=[[edge.a,0]]
@@ -66,14 +85,34 @@ static func _campus(n,home:Dictionary,meters:Dictionary)->void:
 			seen[token]=true
 			var box:Dictionary=n.machines[id]
 			if box.kind in ["digger","bore"]:
-				if maker and box.pos.distance_to(n.machines[maker].pos)>=FACTORY_GAP and box.pos.distance_to(home.pos)>=48.:
+				if not maker:
+					if reading:_hint(reading,4,"Run ore through a working press before feeding %03d."%sink.id)
+					continue
+				var span:float=box.pos.distance_to(n.machines[maker].pos)
+				var offset:float=box.pos.distance_to(home.pos)
+				if span>=FACTORY_GAP and offset>=MINE_GAP:
 					meters["belt/"+str(edge.id)]=edge.delivered
+					if reading:_hint(reading,10,"Mine %03d → factory %03d → %03d. Leave room for new deliveries."%[id,maker,sink.id])
 					break
+				if reading:
+					if offset<MINE_GAP:
+						_hint(reading,9,"Mine %03d is only %d m from home. Use a mine at least %d m away."%[id,floori(offset),int(MINE_GAP)])
+					else:
+						_hint(reading,8,"Mine %03d to factory %03d is only %d m. Allow at least %d m."%[id,maker,floori(span),int(FACTORY_GAP)])
 				continue
-			if not maker and box.recipe!="" and not box.made.is_empty() and box.pos.distance_to(sink.pos)>=FACTORY_GAP:maker=id
+			if not maker and box.recipe!="":
+				var spacing:float=box.pos.distance_to(sink.pos)
+				if not box.made.is_empty() and spacing>=FACTORY_GAP:
+					maker=id
+					if reading:_hint(reading,7,"Feed factory %03d from a mine. Each lane must deliver at least once."%id)
+				elif reading:
+					if spacing<FACTORY_GAP:
+						_hint(reading,6,"Factory %03d to receiver %03d is only %d m. Allow at least %d m."%[id,sink.id,floori(spacing),int(FACTORY_GAP)])
+					else:
+						_hint(reading,5,"Start production at %03d. Finish a full cycle."%id)
 			for input in before.get(id,[]):pending.append([input,maker])
 
-static func report(w,home_id:=0)->Dictionary:
+static func report(w,home_id:=0,explain:=false)->Dictionary:
 	var id:int=home_id if home_id else _home(w)
 	var home:Dictionary=w.net.machines.get(id,{})
 	var d=w.freight.transit
@@ -82,7 +121,7 @@ static func report(w,home_id:=0)->Dictionary:
 	var route:Dictionary=w.net.grid.dispatch(id)
 	report.source=route.get("source",0)
 	var bins:Dictionary=report.meters
-	_campus(w.net,home,bins)
+	_campus(w.net,home,bins,report if explain else {})
 	for tag in bins:report.parcels+=bins[tag]
 	for line in d.lines.values():
 		if _near(d,home,line.b):bins["to/"+str(line.id)]=line.get("arrivals",0)

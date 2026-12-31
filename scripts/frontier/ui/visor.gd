@@ -1022,12 +1022,18 @@ func _rescue_watch()->void:
 
 func _draw_field()->void:
 	if w.book.visible or w.map.visible:
-		if w.descent<=0. and not w.port.in_flight():exposure.draw(self,true)
+		if w.descent<=0. and not w.port.in_flight() and not (w.get("orbit") and w.orbit.away()):exposure.draw(self,true)
 		return
 	# Protect the secondary type on sub-630-line windows. The player's
 	# scale and our ordinary narrow-window fit still apply independently.
 	var screen_height:=size.y*get_viewport().get_final_transform().y.length()
 	layout(Vector2(1152,648),clampf(720./maxf(1.,screen_height),1.,1.333))
+	if w.get("orbit") and w.orbit.broadcast.film:
+		w.orbit.broadcast.draw(self,w)
+		return
+	if w.get("orbit") and w.orbit.away():
+		w.orbit.draw(self)
+		return
 	if w.descent>0.:
 		_approach()
 		return

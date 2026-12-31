@@ -19,13 +19,13 @@ const PARTS:=Trials.PARTS
 const RANGE:=110.
 const AIRSIDE:={
 	"pad":{"name":"Harrier launch pad","category":"Spaceport","size":Vector3(26,15.46,26),
-		"cost":{"pad":4,"truss":3,"railstock":2,"motor":2,"breaker":1},"era":7,"kw":20.,
+		"cost":{"pad":4,"truss":3,"railstock":2,"motor":2,"breaker":1},"era":6,"kw":20.,
 		"description":"Permanent tower, service lift and apron. Grade a clear site under open sky. Supply 20 kW and radiator cooling on the same grid."},
 	"assembly_hall":{"name":"Flight integration hall","category":"Spaceport","size":Vector3(9,7.32,12),
-		"cost":{"frame":8,"truss":2,"controller":1,"motor":1},"era":7,"kw":4.4,
+		"cost":{"frame":8,"truss":2,"controller":1,"motor":1},"era":6,"kw":4.4,
 		"description":"Mate tanker stages and install flight systems within 110 m of a launch pad."},
 	"telemetry":{"name":"Mission control","category":"Spaceport","size":Vector3(13,4.32,13.8),
-		"cost":{"frame":5,"glass":4,"flight_rack":1,"cable":3},"era":7,"kw":2.4,
+		"cost":{"frame":5,"glass":4,"flight_rack":1,"cable":3},"era":6,"kw":2.4,
 		"description":"Clear flights from a powered tracking station within 110 m of the pad. Observe from Orders."}
 }
 var cards:=AIRSIDE.duplicate(true)
@@ -111,7 +111,13 @@ func _pose(id:int)->void:
 		rig.show_load(receipt,on,receipt.is_empty(),manifest.loading)
 
 
+func carrier(id:int)->bool:
+	return w.get("orbit")!=null and w.orbit.routes.fleet.get(id,{}).get("installed",false)
+
 func can_remove(_id:int)->String:
+	if w.get("orbit"):
+		var issue:String=w.orbit.routes.release_reason(_id)
+		if issue:return issue
 	return "Flight in progress" if in_flight() else ""
 
 
@@ -250,6 +256,7 @@ func loaded(id:int=0)->bool:
 
 
 func _fill(id:int)->void:
+	if carrier(id):return
 	var manifest:Dictionary=manifests[id]
 	if (not manifest.loading and not manifest.automatic) or loaded(id):return
 	if flights==1 and not manifest.automatic:return
@@ -292,6 +299,9 @@ func open_checklist(panel,id:=0)->void:
 	Checklist.first_hold(panel)
 
 func _clearance(id:int,issue:String)->String:
+	if carrier(id):return "Unberth Oriole in Shuttle service first"
+	if w.get("orbit") and w.orbit.routes.aloft():return "Shuttle using the range"
+	if w.get("orbit") and (w.orbit.away() or w.orbit.boarding()):return "Passenger crossing in progress"
 	if in_flight():return "Another flight is in progress"
 	if issue!="":return issue
 	var m:Dictionary=manifests[id]
@@ -361,6 +371,7 @@ func live_voyage()->bool:
 
 func launch(id:int,replay:=false,recording:=0)->String:
 	if in_flight():return "Flight already in progress"
+	if w.get("orbit") and (w.orbit.boarding() or w.orbit.away()):return "Finish passenger travel first"
 	var number:=flights+1
 	if replay:
 		number=recording if recording else flights
@@ -571,7 +582,7 @@ func populate(panel:Control)->void:
 		panel.row("facility",card.name+"   /   %03d"%site,"%.1f kW   ·   "%card.kw+load_point.status,
 			"Inspect this facility’s breaker, grid priority and network connections.","Power and service")
 	if id==0:
-		panel.row("info","Commission a launch pad","Gateway technology","Build the apron, integration hall and mission control. Supply two tanks and a depot within 110 m.","")
+		panel.row("info","Commission a launch pad","Independence technology","Build the apron, integration hall and mission control. Supply two tanks and a depot within 110 m.","")
 		return
 	panel.context["id"]=id
 	if site in stations:_selected_pad=id
@@ -585,6 +596,9 @@ func populate(panel:Control)->void:
 	if reason=="" and w.net.drive_estimate(pad).trip:state="Cooling needed  ·  %d °C"%ceili(pad.heat)
 	panel.row("select","Pad %03d   ·   %s"%[id,status.title],state,_service_note(id),
 		"Next pad" if manifests.size()>1 else "Flight checks","Mark pad","",panel.TEXT,{"online":reason=="","pad":id})
+	if w.get("orbit"):
+		var call:="Oriole at pad %03d"%id if carrier(id) else "Commission Cairn" if not w.orbit.online() else "Cargo and passengers"
+		panel.row("spaceway","Shuttle service",call,"Schedule cargo and seats between the Moon and Cairn. A separate flight can deploy the station core.","Schedule")
 	var purpose:="Optional tanker delivery. See Service trials for flight records." if w.sandbox else "Optional supply flight. Surface contracts continue separately in Orders."
 	match flights:
 		0:purpose="Dock the first tanker to qualify Harrier."
@@ -658,6 +672,9 @@ func invoke(panel:Control,id:String,_aux:bool)->void:
 	if panel.context.get("payload",false):
 		freight.invoke(self,panel,panel.subject(),id,_aux)
 		return
+	if id=="spaceway":
+		panel.child("orbit",{"id":_pad(panel.subject())})
+		return
 	if id=="freight":
 		panel.child("port",{"id":panel.subject(),"payload":true})
 		return
@@ -721,6 +738,9 @@ func invoke(panel:Control,id:String,_aux:bool)->void:
 		else:panel.close()
 		return
 	var m:Dictionary=manifests[uid]
+	if carrier(uid) and id in ["load","auto"]:
+		panel.tip("Unberth Oriole in Shuttle service first")
+		return
 	match id:
 		"turnaround":
 			panel.child("port",{"id":uid,"turnaround":true})

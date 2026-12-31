@@ -99,7 +99,7 @@ func walk_pin(pin:Dictionary,feet:Vector3)->Dictionary:
 	var site:Variant=pin.get("site",pin.get("id"))
 	if not site is int:return pin
 	var p:Dictionary=w.hab.pieces.get(site,{})
-	if p.get("kind")!="hearth" or w.hab.seal_stage(site)<4:return pin
+	if p.get("kind")!="hearth":return pin
 	var local:Vector3=w.hab.turn(feet-p.pos,-p.yaw)
 	if local.z>=-8.6:
 		if absf(local.x)<=3. and local.z<=5. and (w.hab.chamber_at(feet)==site or w.hab.zone_at(feet)==site):return {}
@@ -107,6 +107,14 @@ func walk_pin(pin:Dictionary,feet:Vector3)->Dictionary:
 	if absf(local.x)>1.05 or local.y>.8 or feet.y<pin.pos.y-.65:return pin
 	var foot:Vector3=w.hab.turn(pin.pos-p.pos,-p.yaw)
 	if local.z<foot.z-2.5:return pin
+	if w.hab.seal_stage(site)<4:
+		# A paid apron can begin several metres outside commissioning
+		# reach. Keep the landing on approach, then guide up the rails.
+		if local.z<foot.z+.5:return pin
+		var console:=Approach.threshold(p)
+		if local.z>=console.z-.4:return {}
+		return {"site":site,"name":site_name(site)+" · Ramp console",
+			"pos":p.pos+w.hab.turn(console+Vector3.UP*.2,p.yaw)}
 	var lock:Dictionary=w.hab.state[site]
 	if lock.get("entered_from_inside",false) and lock.outer>.001:return {}
 	return {"site":site,"hatch":true,"name":site_name(site)+" · Airlock","pos":w.hab.lock_center(site)}
@@ -781,6 +789,7 @@ func _erase(id:int)->Dictionary:
 	var goods:={}
 	var p:Dictionary=sites[id]
 	if w.get("districts"):w.districts.forget(id)
+	if w.get("orbit"):w.orbit.routes.forget(id)
 	if w.net.machines.has(id):goods=w.net.remove(id)
 	if p.kind=="hearth":Supply.add(goods,w.commission.reclaim(id))
 	if w.hab.pieces.has(id):w.hab.remove(id)
@@ -805,6 +814,7 @@ func can_remove_group(ids:Array)->String:
 		if not sites.has(id):return "Selection changed · select installed pieces again"
 		var p:Dictionary=sites[id]
 		var issue:String=w.ops.dismount(id)
+		if not issue and w.get("orbit"):issue=w.orbit.routes.release_reason(id)
 		if issue!="":return issue
 		if w.get("districts"):
 			issue=w.districts.can_remove(id)

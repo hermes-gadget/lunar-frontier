@@ -44,7 +44,7 @@ static func _stock(b,r:Rect2,e:Dictionary)->void:
 	var foot:=Vector2(cells.position.x,cells.end.y)
 	D.rule(b,foot,cells.size.x)
 	for i in 3:
-		var name:String=["Carried","In storage","Short" if queue else "Combined mass"][i]
+		var name:String=["Carried","Free to collect" if queue else "In storage","Short" if queue else "Combined mass"][i]
 		var value:String=[str(data.carried),str(data.stored),str(data.get("short",0)) if queue else "%.1f kg"%(qty*b.w.net.items[e.id].kg)][i]
 		var ink:=D.RED if i==2 and queue and data.short else D.INK
 		var p:=Vector2(cells.position.x+cells.size.x*(i+.5)/3.,top+26.)
@@ -95,6 +95,12 @@ static func _site(b,r:Rect2,e:Dictionary)->void:
 	var job:bool=data.has("job")
 	var stage:=r.grow_individual(0,-148.,0,0)
 	if not data.has("site"):
+		if data.has("alternative"):
+			D.heading(b,r,e.note,e.name)
+			var icon:=Rect2(stage.position,Vector2(stage.size.x,stage.size.y*.54))
+			Art.study(b,icon,key)
+			D.note(b,stage.grow_individual(0,-icon.size.y-32.,0,0),w.item(key)+"\n\n"+e.description,23,D.INK)
+			return
 		var pack:bool=data.has("carried")
 		D.heading(b,r,"Field pack" if pack else "Stock finder",w.item(key),e.readout if pack else "No stock",D.GREEN if pack else D.RED)
 		var h:=stage.size.y*.56
@@ -126,7 +132,18 @@ static func _site(b,r:Rect2,e:Dictionary)->void:
 	elif e.verb=="Open cargo":
 		var fit:int=w.pilot.room(key)
 		notes="Within reach" if fit>=data.qty else "Pack full" if fit==0 else "Pack fits %d of %d"%[fit,data.qty]
-	D.fit(b,caption+Vector2(0,h*.23),notes,22,width,F.S.lamps(b,e,true),b.strong)
+	var caution:=false
+	if not job:
+		var source:Dictionary=data.source
+		if source.secured:notes="Secured for flight"
+		elif source.counted:notes="Already counted"
+		elif source.held:notes="%d free   ·   %d committed"%[source.available,source.held]
+		elif data.need:
+			notes="%d needed   ·   %d here"%[data.need,data.qty]
+			if not data.fluid and w.pilot.room(key)==0:notes="Pack full   ·   Free space first"
+		if source.offline and not source.secured:notes="Offline   ·   "+notes
+		caution=source.offline or source.secured or source.held>0 or source.counted
+	D.fit(b,caption+Vector2(0,h*.23),notes,22,width,D.RED if caution else F.S.lamps(b,e,true),b.strong)
 	var y:=device.end.y+26.
 	var nav:=Rect2(stage.position.x,y,r.size.x,clampf(stage.size.y*.264,112.,177.))
 	D.rule(b,nav.position,nav.size.x)
@@ -137,7 +154,16 @@ static func _site(b,r:Rect2,e:Dictionary)->void:
 	var body:=stage.grow_individual(0,stage.position.y-nav.end.y,0,0)
 	D.rule(b,body.position,body.size.x)
 	var hint:String=e.description.substr(e.description.find("\n\n")+2)
-	if not job:hint="%.1f kg here    /    %d across listed locations\n"%[w.net.items[key].kg*data.qty,data.loose]+hint
+	if not job:
+		var summary:="%.1f kg here    /    %d across listed locations"%[w.net.items[key].kg*data.qty,data.loose]
+		if data.need:
+			var short:=maxi(0,data.need-data.free)
+			summary="%d needed   ·   %d free across listed locations"%[data.need,data.free]
+			if short:summary+="   ·   %d short"%short
+			if data.source.available and not data.fluid:
+				var fit:int=w.pilot.room(key)
+				if fit<mini(data.need,data.source.available):hint="Pack fits %d now. Free space or make another trip.\n"%fit+hint
+		hint=summary+"\n"+hint
 	D.note(b,body.grow_individual(0,-20.,0,0),hint,23,D.INK)
 
 static func _trace(b,r:Rect2,e:Dictionary)->void:

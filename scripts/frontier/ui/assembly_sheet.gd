@@ -65,6 +65,8 @@ static func _part_actions(b,r:Rect2,e:Dictionary)->void:
 	D.button(b,Rect2(r.end.x-aux,r.position.y,aux,r.size.y),"aux",e.aux,"X")
 
 static func part_action(b,key:String)->String:
+	var data:Dictionary=b.current().get("details",{})
+	if data.get("missing",{}).has(key) and data.get("offers",{}).has(key):return "Find"
 	return "Recipe" if b.w.Job.recipe(b.w,key)!="" else "Catalog"
 
 static func _bill_rows(b,r:Rect2,cost:Dictionary)->int:
@@ -100,7 +102,11 @@ static func bill(b,r:Rect2,cost:Dictionary,stock:Dictionary,unlimited:bool)->voi
 		if r.size.x<715.:note="← →   Part    A   Open" if b.inputs.pad else "Click a part   ·   ← →  Enter"
 		if b.context.has("assign_slot"):note="Click a part for details"
 		elif focus!="":
-			note=("A   " if b.inputs.pad else "Enter   ")+part_action(b,focus)+"   ·   "+b.w.item(focus)
+			var action:=part_action(b,focus)
+			note=("A   " if b.inputs.pad else "Enter   ")+action+"   ·   "+b.w.item(focus)
+			if action=="Find":
+				var offer:Dictionary=b.current().details.offers[focus]
+				note+="   ×%d   ·   %s"%[offer.available,b.distance_text(offer.distance)]
 		D.fit(b,p+Vector2(183,0),note,22,r.size.x-335.,D.NOTE,b.strong)
 	b.copy(Vector2(r.end.x,p.y),"Unlimited" if unlimited else "Have / Need",22,D.NOTE,null,1.)
 	var cells:=material_cells(b,r,cost)

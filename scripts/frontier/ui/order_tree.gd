@@ -15,12 +15,12 @@ static func pickup(w:Node,local:Dictionary,item:String,need:int)->int:
 	if item not in w.net.items or w.net.items[item].fluid or w.ops.is_rare(item):return 0
 	return maxi(0,need-int(local.immediate.get(item,0)))
 
-func rows(b,plan:Dictionary,local:Dictionary)->void:
+func rows(b,plan:Dictionary,local:Dictionary,offers:Dictionary={})->void:
 	var state:=_order_state(b)
 	expanded=state.expanded
 	var allocated:=allocations(plan,local)
 	var visible:={}
-	for node in plan.tree.values():_add(b,node,local,allocated,visible,"",0)
+	for node in plan.tree.values():_add(b,node,local,allocated,visible,"",0,offers)
 	var previous:Variant=state.visible.find_key(b.selected)
 	if previous is String:
 		# A refreshed quote can cover a branch and remove its ingredients.
@@ -81,7 +81,7 @@ static func _allocate_children(node:Dictionary,path:String,remaining:Dictionary,
 		result[slot]=_allocate(remaining,child.item,child.n-child.required)
 		_allocate_children(child,slot,remaining,result)
 
-func _add(b,node:Dictionary,local:Dictionary,allocated:Dictionary,visible:Dictionary,path:String,level:int)->void:
+func _add(b,node:Dictionary,local:Dictionary,allocated:Dictionary,visible:Dictionary,path:String,level:int,offers:Dictionary)->void:
 	var w:Node=b.w
 	var item:String=node.item
 	var slot:=path+"/"+item
@@ -109,19 +109,26 @@ func _add(b,node:Dictionary,local:Dictionary,allocated:Dictionary,visible:Dictio
 			other="Find stock"
 	elif node.required>0:
 		label="Need %d more"%node.required
-		action="Scan" if item in w.net.book.RAW else "Methods"
+		var gate:int=b.Locator.survey_gate(w,item)
+		if gate>=0:label="Survey in "+w.career.ERAS[gate]
+		action="See unlock" if gate>=0 else "Scan" if b.Locator.can_scan(w,item) else "Methods"
 		if component:other="Find stock"
 		elif action=="Methods":other="Sources"
 	elif later:label="Covered by forecast" if not share.planned else "Uses planned output"
 	elif take>0:
 		label="Collect %d nearby"%take
 		action="Find stock"
+	var source:Dictionary=offers.get(item,{}) if node.required>0 and not node.recipe else {}
+	if source:
+		label="%d needed   ·   %d at %s"%[node.required,source.available,b.distance_text(source.distance)]
+		other=action
+		action="Find stock"
 	var index:int=b.rows.size()
 	b.row(id,title,label,"",action,other,mark,b.OKAY if not node.required and not later and not take else b.TEXT,
-		{"node":node,"local":local,"level":level,"allocation":share,"pickup":take})
+		{"node":node,"local":local,"level":level,"allocation":share,"pickup":take,"offer":source})
 	if b.rows.size()>index:visible[slot]=index
 	if opened:
-		for child in node.children:_add(b,child,local,allocated,visible,slot,level+1)
+		for child in node.children:_add(b,child,local,allocated,visible,slot,level+1,offers)
 
 func invoke(b,id:String,aux:bool)->void:
 	var entry:Dictionary=b.current()
@@ -139,13 +146,10 @@ func invoke(b,id:String,aux:bool)->void:
 			b.rebuild()
 		elif w.net.recipes[n.recipe].maker=="field":w.open_recipe(n.recipe,true)
 		else:b.MethodReview.open(b,[n.item])
-	elif aux or n.required==0:b.child("sources",{"item":n.item,"exclude":0})
-	elif n.item in w.net.book.RAW:
-		b.close()
-		w.pilot.preferred=n.item
-		if w.focus.get("item")!=n.item:w.focus={}
-		w.wheel.seam=false
-		w.scan()
+	elif not aux and entry.details.offer:b.Locator.find(b,n.item,n.required,"plan")
+	elif (aux and not entry.details.offer) or n.required==0:b.child("sources",{"item":n.item,"exclude":0})
+	elif b.Locator.survey_gate(w,n.item)>=0:b.Seam.unlock(b,b.Locator.survey_gate(w,n.item))
+	elif b.Locator.can_scan(w,n.item):b.maker.scan_bill(b,n.item)
 	else:b.child("catalog",{"output":n.item,"unlocked_only":true})
 
 static func batch_output(runs:int,each:int)->String:
@@ -194,7 +198,7 @@ static func draw(b,r:Rect2,e:Dictionary)->void:
 	Art.study(b,image,item)
 	var at:=top+Vector2(side+26.,22.)
 	var width:=r.end.x-at.x
-	var raw:bool=item in w.net.book.RAW
+	var raw:bool=b.Locator.can_scan(w,item)
 	var take:int=e.details.get("pickup",0)
 	var status:="Collect %d"%take if take else "Covered"
 	if n.required:
@@ -217,7 +221,11 @@ static func draw(b,r:Rect2,e:Dictionary)->void:
 		var parts:=[]
 		for child in n.children:parts.append("%d %s"%[child.n,w.item(child.item)])
 		brief="Inputs    "+"    +    ".join(parts)
-	elif n.required:brief="Scan for "+w.item(item) if raw else "Check production methods or look for existing stock."
+	elif e.details.offer:
+		var source:Dictionary=e.details.offer
+		brief="%s   ·   %d free"%[b.Locator.where(w,source),source.available]
+		if source.offline:brief+="   ·   Offline"
+	elif n.required:brief=b.Locator.survey_hint(w,item) if item in w.net.book.RAW else "Check production methods or look for existing stock."
 	elif e.details.allocation.planned:brief="Other runs in this plan supply the planned output."
 	elif e.details.allocation.arriving or e.details.allocation.pending:
 		brief="Collect incoming and funded output once it is available."

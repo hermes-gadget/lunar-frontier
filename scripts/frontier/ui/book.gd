@@ -19,6 +19,7 @@ const Seam:=preload("res://scripts/frontier/ui/seam_sheet.gd")
 const Locator:=preload("res://scripts/frontier/ui/locator.gd")
 const Career:=preload("res://scripts/frontier/sim/career.gd")
 var haul:=preload("res://scripts/frontier/ui/haul.gd").new()
+const Spaceway:=preload("res://scripts/frontier/orbit/desk.gd")
 const FieldLog:=preload("res://scripts/frontier/ui/expedition_sheet.gd")
 const DESK:={
 	# Keep the two columns in navigation order. A tracked list goes first.
@@ -26,6 +27,7 @@ const DESK:={
 	"inventory":["Pack","Inventory and equipment","Transfer, split and cache cargo. Check your suit, health, rations and flight pack."],
 	"craft":["Craft","Make parts by hand","The portable fabricator works while you walk. It draws from your pack and returns finished parts to you."],
 	"locator":["Stock finder","Find stored materials","Search stored cargo by material. Mark a machine, field case, depot or parked vehicle. Collect what you need on site."],
+	"orbit":["Shuttle service","Moon to orbit","Manufacture Oriole and Cairn. Launch the core and supply it from powered lunar holds."],
 	"expedition":["Expeditions","Survey archive and field equipment","Find the missing teams, prepare a traverse or inspect Wayfarer."],
 	"packing":["Packing list","Prepare an expedition","Combine buildings and supplies. Check the weight, plan shared ingredients, then load your pack or a parked rover."],
 	"atlas":["Polar atlas","Terrain and scanner results","View recent scanner returns and leave a pin on your visor."],
@@ -107,12 +109,20 @@ func design_plan()->void:
 func accept(id:String="",point:=Vector2.ZERO)->void:
 	if page=="plan" and id.begins_with("bill_find/"):
 		var item:=id.trim_prefix("bill_find/")
-		if current().get("id")=="bill" and item in current().details.pickups:
-			child("sources",{"item":item,"exclude":0})
+		if current().get("id")=="bill":
+			var data:Dictionary=current().details
+			if item in data.offers:Locator.find(self,item,data.plan.missing[item],"plan")
+			elif item in data.pickups:child("sources",{"item":item,"exclude":0})
+		return
+	if page=="plan" and id.begins_with("bill_era/"):
+		var item:=id.trim_prefix("bill_era/")
+		var gate:=Locator.survey_gate(w,item)
+		if gate>=0 and current().get("id")=="bill" and current().details.plan.missing.get(item,0)>0 and item not in current().details.offers:
+			Seam.unlock(self,gate)
 		return
 	if page=="plan" and id.begins_with("bill_scan/"):
 		var item:=id.trim_prefix("bill_scan/")
-		if current().get("id")=="bill" and current().details.plan.missing.get(item,0)>0:
+		if current().get("id")=="bill" and current().details.plan.missing.get(item,0)>0 and not current().details.offers.has(item):
 			maker.scan_bill(self,item)
 		return
 	if page=="outlines" and id.begins_with("cell/"):
@@ -226,21 +236,12 @@ func accept(id:String="",point:=Vector2.ZERO)->void:
 		Manual.jump(self,id)
 		return
 	if page=="build" and id.begins_with("cost/"):
-		# A cost row is a way in to the part: it opens the field recipe that makes it.
-		var part:String=id.trim_prefix("cost/")
-		var key:String=""
-		for r in w.net.recipes.values():
-			if r.get("maker","")=="field" and part in r.get("outputs",{}):key=r.id
-		if key=="":
-			child("catalog",{"output":part})
-		else:
-			var design:String=current().get("id","")
-			if w.Job.opening(w) and design in w.Job.PROJECTS:
-				w.survival.select_project(design)
-			else:w.job_design=design
-			w.job_part=part
-			w.resume_recipe=""
-			w.open_recipe(key,true)
+		var part:=id.trim_prefix("cost/")
+		var data:Dictionary=current().get("details",{})
+		if not data.get("bill",{}).has(part):return
+		if data.get("missing",{}).has(part) and data.get("offers",{}).has(part):
+			Locator.find(self,part,data.missing[part],"build")
+		else:projects.open_part(self,part)
 		return
 	if page=="orders" and id.begins_with("figure/lock/"):
 		if tab==0 and current().get("id")=="goal/lock":
@@ -507,7 +508,7 @@ func change_tab(direction:int)->void:
 	if page=="hotbar":
 		Shortcuts.turn(self,direction)
 		return
-	if page=="reference":query=""
+	if page in ["reference","orbit"]:query=""
 	if page=="packing":
 		context.n=1
 		context.erase("clear_list")
@@ -797,10 +798,11 @@ func populate()->void:
 			if not w.pilot.checklist.is_empty():
 				row("pinned",w.works.target_name(w.pilot.checklist),"Tracked parts list","Recalculate from stock available here. Planning never spends materials.","Open list","Stop tracking","PINNED",OKAY)
 			for key in DESK:
-				var unlock:={"expedition":2,"dispatch":2,"port":7,"sites":1,"grid":1,"blueprints":1,"research":1,"links":1}
+				var unlock:={"expedition":2,"dispatch":2,"orbit":6,"port":6,"sites":1,"grid":1,"blueprints":1,"research":1,"links":1}
 				if not w.sandbox and int(unlock.get(key,0))>w.era():continue
 				var d:Array=DESK[key]
 				row(key,d[0],d[1],d[2],"Open","","›",OKAY)
+		"orbit":Spaceway.populate(self)
 		"expedition":FieldLog.populate(self)
 		"reference":Manual.populate(self)
 		"orders":_orders()
@@ -852,7 +854,7 @@ func _orders()->void:
 						continue
 					var advice:="Attach C02 behind Hearth or fit a reachable berth and galley in a living module. Inez needs one sealed life-support kit in Hearth’s rack. Plan it in Crew."
 					if goal.topic=="watch":advice="The watch starts when Inez arrives. Maintain power and breathing air at Hearth and in the crew rooms. An interruption resets the clock."
-					if w.career.era==4:advice="At Sam’s Hearth, connect Research wing W03 or fit a bench and crop rack. Include a berth and galley. Keep Inez’s district supplied."
+					if w.career.era==4:advice="At Sam’s Hearth, connect Research wing W03 or fit an Analysis bench and Cultivation rack in a Living module or Control room. Include a berth and galley. Keep Inez supplied."
 					if w.career.era==5:advice="Connect a Recovery cot, berth and galley to Noor’s Hearth. Power two survey masts at least 120 m apart."
 					if w.career.era>5:advice="Supply kits, air and power at each posting. Keep the lab, crops, clinic, berth and galley accessible. An interruption resets the clock."
 					var watch:bool=goal.topic=="watch"
@@ -1044,6 +1046,7 @@ func invoke(id:String,aux:bool)->void:
 				close()
 				w.map.open()
 			else:child(id,{"id":0})
+		"orbit":Spaceway.invoke(self,id,aux)
 		"expedition":FieldLog.invoke(self,id,aux)
 		"reference":Manual.invoke(self,id,aux)
 		"haul":haul.invoke(self,id,aux)
@@ -1115,6 +1118,7 @@ func invoke(id:String,aux:bool)->void:
 		_:maker.invoke(self,id,aux)
 
 func has_amount()->bool:
+	if page=="orbit":return current().get("details",{}).get("amount",false)
 	if page=="configure":return tab==1
 	if page=="transfer":
 		var entry:=current()

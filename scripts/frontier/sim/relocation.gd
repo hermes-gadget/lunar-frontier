@@ -24,6 +24,9 @@ static func issue(w:Node,id:int)->String:
 	if p.is_empty() or p.kind not in w.net.cards or id not in w.net.machines:
 		return "Select an installed industrial machine"
 	if p.kind in Lines.Holds.SLOTS:
+		if w.get("orbit"):
+			var reserved:String=w.orbit.routes.release_reason(id)
+			if reserved:return reserved
 		var bound:String=w.freight.can_remove(id)
 		if bound!="":return bound
 	if p.kind in ["digger","bore","roadheader","oxy_station"]:return "Excavators must remain at their seam or heading"

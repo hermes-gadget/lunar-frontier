@@ -13,7 +13,7 @@ const VEHICLE:={"name":"Wayfarer W8","era":5,"category":"Vehicles",
 const KIT:={
 	"survey_lamp":["Tripod lamp",2,"assembler",12.,{"plate":1,"wire":2,"silica":2},1.6,"Lamp","A freestanding floodlight. Aim before deploying. Runs for 30 minutes per charge."],
 	"drop_anchor":["Descent winch",2,"assembler",21.,{"motor":1,"gear":1,"rope":4},4.2,"Winch","Stand at the lip and aim into the drop. Clip in here or at the lower end. Hoist, brake or pay out up to 75 m."],
-	"strata_probe":["Seismic staff",3,"assembler",23.,{"sensor":1,"tube":2,"wire":1,"cell":1},3.1,"Staff","Locate archived transponders and check the roof at an investigation. Plant close to the source."],
+	"strata_probe":["Seismic staff",3,"assembler",23.,{"coil":1,"tube":2,"wire":1,"cell":1},3.1,"Staff","Locate archived transponders and check the roof at an investigation. Plant close to the source."],
 	"field_tent":["Folded refuge",3,"pressure_shop",27.,{"skin":2,"air_loop":1,"seal":2,"oxygen_pack":1},9.6,"Refuge","A portable shelter with a scrubber. Enter through the fabric lock. Bring oxygen packs to refill."],
 	"rock_jack":["Roof prop",3,"pressure_shop",19.,{"tube":2,"plate":2,"seal":1},6.4,"Prop","Shore an unstable passage within 20 m of an archived recorder. Deploy after a seismic survey."],
 	"storm_lining":["Storm liner",4,"autoclave",27.,{"shield":2,"skin":2,"filter":1},19.,"Shield","Cabin radiation protection, plus a cooler electronics bay."],
@@ -67,7 +67,7 @@ static func populate(c)->void:
 		var g:Array=KIT[key]
 		c.item(key,g[0],g[5],"electronics" if key in ["strata_probe","field_rack","survey_lamp"] else "cast")
 		c.process(key,g[2],g[1],g[3],g[4],{key:1})
-	for step in [["brine_return","purifier",26.,{"brine":3,"filter":1},{"water":2},"Closed brine return"],
+	for step in [["brine_return","purifier",26.,{"brine":10,"filter":1},{"water":2},"Closed brine return"],
 		["fines_return","reclaimer",23.,{"mineral_fines":6,"fibre":1},{"filter":3},"Filter recovery"]]:
 		c.process(step[0],step[1],4,step[2],step[3],step[4],step[5],true)
 		c.recipes[step[0]].expedition=true

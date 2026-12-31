@@ -259,9 +259,9 @@ static func populate(b)->void:
 				if target.is_empty():target=w.career.handover_target(w)
 				var verb:="Mark" if target.id and not target.near else "Review"
 				b.row("handover","Shipment",Plate.desk_label(w,target),"",verb,"","",b.TEXT,{"desk_advice":Plate.shipment_advice(w,target)})
-		for key in ["grid","dispatch","research","expedition","port"]:
+		for key in ["grid","dispatch","research","expedition","orbit","port"]:
 			if key=="port" and not w.sandbox and w.career.era in [7,8]:continue
-			if w.era()>=int({"grid":1,"dispatch":2,"research":2,"expedition":2,"port":7}[key]):
+			if w.era()>=int({"grid":1,"dispatch":2,"research":2,"expedition":2,"orbit":6,"port":6}[key]):
 				b.row(key,b.DESK[key][0],b.DESK[key][1],"","Open")
 		b.row("journal","Journal","Radio, logs and leads","","Read")
 	if not w.pilot.packing.is_empty():
@@ -441,6 +441,7 @@ static func invoke(b,id:String)->bool:
 		b.Objectives.focus_watch(b)
 	elif id=="plan_due":b.child("plan",{"shipment":w.career.era,"n":1})
 	elif id=="flight":w.port.open_checklist(b,b.current().details.pad)
+	elif id=="orbit":b.child("orbit")
 	elif id=="expedition":b.child("expedition")
 	elif id=="journal":
 		b.close()
@@ -498,7 +499,7 @@ static func part_brief(w:Node,part:String)->Array:
 	elif missing.is_empty():
 		step="Materials in pack. Open Recipe to craft." if w.ops.forge.is_empty() else "Materials in pack for the next run."
 	elif part=="frame" and stock.get(part,0)==0 and Job.pending(w,part)==0:
-		step="Open Recipe to scan for iron breccia."
+		step="Open Recipe to find iron breccia or scan for it."
 	elif missing.size()==1:
 		step="Next run needs %s. Open Recipe."%w.goods(missing)
 	var inputs:="%s → %d per run"%[w.goods(recipe.inputs),recipe.outputs[part]]
@@ -559,7 +560,7 @@ static func _intro(b,r:Rect2)->void:
 			advice="Scan for a frost patch and follow its bearing. Place the probe directly on the ice. No mining required."
 		elif key=="materials":
 			title="Trace the ingredients"
-			advice="Review the whole kit. Choose a missing mineral on the bill to scan for it."
+			advice="Choose Find to collect stored material or Scan to search for a deposit."
 	else:
 		title=w.career.objective(w)
 		advice=w.career.advice(w)

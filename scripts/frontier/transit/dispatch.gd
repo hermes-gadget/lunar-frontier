@@ -407,7 +407,10 @@ func _stores(id:int,kind:String,online:=true)->Array:
 func inventory(id:int)->Dictionary:
 	var goods:={}
 	for kind in ["depot","tank"]:
-		for site in _stores(id,kind):Supply.add(goods,w.net.machines[site].stock)
+		for site in _stores(id,kind):
+			for key in w.net.machines[site].stock:
+				var n:int=w.net.dispatchable(site,key)
+				if n:goods[key]=goods.get(key,0)+n
 	return goods
 
 
@@ -433,7 +436,7 @@ func stranded_cargo(id:int)->Dictionary:
 
 func stock(id:int,key:String)->int:
 	var n:=0
-	for site in stores(id,key):n+=int(w.net.machines[site].stock.get(key,0))
+	for site in stores(id,key):n+=w.net.dispatchable(site,key)
 	return n
 
 
@@ -519,7 +522,7 @@ func receiving_space(sites:Array,key:String)->Dictionary:
 func _reservations(assigned:Dictionary={},allocations:Dictionary={})->Dictionary:
 	# One claim per physical vehicle. Reconstruct from the remaining
 	# manifest so reload, recall and partial unload cannot leave ghosts.
-	var due:={}
+	var due:Dictionary=w.orbit.routes.claims() if w.get("orbit") else {}
 	for v:Dictionary in Policy.booked(fleet):
 		var line:Dictionary=lines[v.line]
 		if v.has("manifest"):
@@ -582,7 +585,7 @@ func _transfer(stop:int,item:String,n:int,unload:bool)->int:
 	var count:=0
 	for id in stores(stop,item):
 		if unload:count+=w.net.deposit(id,item,mini(n-count,_free(id,item,{})))
-		else:count+=w.net.withdraw(id,item,n-count)
+		else:count+=w.net.withdraw(id,item,mini(n-count,w.net.dispatchable(id,item)))
 		if n==count:break
 	return count
 

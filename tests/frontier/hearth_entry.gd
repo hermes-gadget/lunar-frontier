@@ -336,6 +336,12 @@ func _high_site()->void:
 	verify(w.works.site_pin(id).pos.distance_to(foot)<.25,"Follow the extended ramp to its actual landing")
 	var guide:Dictionary=w.works.site_pin(id)
 	verify(w.works.walk_pin(guide,foot)==guide,"Unfinished landing leads to commissioning")
+	var upper:Vector3=piece.pos+Approach.threshold(piece)
+	var ascent:Vector3=foot.lerp(upper,.3)
+	var marker:Dictionary=w.works.walk_pin(guide,ascent)
+	verify(marker.get("name","").ends_with("Ramp console") and marker.get("pos",foot).distance_to(upper)<.25,"An unfinished long apron guides uphill on the rails")
+	verify(w.works.walk_pin(guide,ascent+Vector3.RIGHT*2.)==guide,"Approach from outside the rails still leads to the landing")
+	verify(w.works.walk_pin(guide,upper).is_empty() and guide==w.works.site_pin(id),"Console interaction takes over without changing the saved ramp pin")
 	var start:Vector3=foot+Vector3.FORWARD*1.25
 	start.y=w.hab.floor_level(start)+.025
 	w.actor.warp(start,PI)

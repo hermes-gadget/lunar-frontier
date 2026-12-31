@@ -47,7 +47,7 @@ const FOCUS:=[
 	"Mine ice and keep Hearth supplied through shade. Set aside one extra sterile water for Inez’s life-support kit.",
 	"Deliver three loads or 12 parts from a linked industrial campus. Keep the town supplied on backup power.",
 	"Locate deep seams. Check Polar atlas → Caves for a nearby entrance or open Orders → Tools → Excavation to tunnel. Fit a gallery borer on the seam.",
-	"Balance heat, reliable power and cryogenic processing. Make flight hardware before committing to the port.",
+	"Make Oriole and the folded Cairn core. Deploy from the spaceport and run the first cargo service.",
 	"Connect a launch apron, fabrication, telemetry and storage. Qualify an uncrewed tanker.",
 	"Supply two follow-up flights without cutting power or air to the crew. Confirm Mars departure.",
 	"Keep building or take a supply contract."
@@ -392,6 +392,10 @@ func checks(w:Node)->Array:
 			_line("Hold 75 kW at a cryoplant",passed,"60 s qualified" if passed else industrial.get("note","Build a cryogenic plant"),"industrial")
 			_progress("Chill hydrogen",w.net.produced.get("hydrogen_liquid",0),8,"","make/hydrogen_liquid")
 			_progress("Chill oxygen",w.net.produced.get("oxygen_liquid",0),8,"","make/oxygen_liquid")
+			if w.get("orbit"):
+				_line("Deploy the Cairn core",w.orbit.online(),"Shuttle service   ·   Fit Oriole at your pad","spaceway/core")
+				_line("Complete a scheduled cargo run",w.orbit.runs>0,"Send and recover a load on Repeat","spaceway/cargo")
+				_line("Visit the station",w.orbit.trips>0,"Reserve a seat within 38 m of the pad","spaceway/seat")
 		7:
 			_line("Commission the spaceport",w.port.ready_site(),"Power services within %d m of pad"%int(w.port.RANGE),"flight/field")
 			_line("Load a flight set",w.port.loaded() or w.port.flights>0,"Deliver a tanker and both cryogens","flight/load")
@@ -450,7 +454,7 @@ func review(w:Node)->void:
 			w.visor.duration=0.
 		else:
 			var reply:String=SHIPMENT_CALLS.get(era-1,"")
-			if reply!="":w.channel.offer(reply)
+			if reply!="" and not (reply=="survey_port" and w.get("orbit") and w.orbit.online()):w.channel.offer(reply)
 			w.report(name_for(),FOCUS[era])
 		w.milestone.emit("era_"+str(era))
 

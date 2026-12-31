@@ -45,7 +45,9 @@ static func valid(state:Dictionary)->bool:
 				if not key is String or not box.stock[key] is int or box.stock[key]<=0:return false
 	if not Districts.valid(state):return false
 	if not Carrier.valid(state.freight):return false
-	if not StorageRecord.valid(state.industry,state.freight.get("transit",{})):return false
+	var orbital_boxes:=[]
+	if not preload("res://scripts/frontier/orbit/archive.gd").valid(state,orbital_boxes):return false
+	if not StorageRecord.valid(state.industry,state.freight.get("transit",{}),orbital_boxes):return false
 	if not Trials.valid_log(state.port,state.seconds):return false
 	if not preload("res://scripts/frontier/port/payload.gd").valid(state.industry,state.port):return false
 	if not state.actor.get("crouched",false) is bool:return false

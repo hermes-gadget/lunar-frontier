@@ -7,8 +7,31 @@ const F:=preload("res://scripts/frontier/ui/folio.gd")
 const Residents:=preload("res://scripts/frontier/ui/residents_panel.gd")
 const COPPER:=Color("ffc487")
 const ASSIGN:="Use this home’s watch to run the selected equipment. Only that district’s work stops when its kits run out. Water, power and inbound freight stay available."
-const RELIEF:="Run one life-support assembler and its connected ingredient machines. Deliver the kits to the rack. The rest of this district stays in refuge until you restart."
+const RELIEF:="Set a local Precision cell to Life-support kit. Here at Hearth, select Relief and enable its line. Deliver kits to the rack, then restart the watch."
 const RACK:="One kit supports one specialist for 30 minutes. Belt kits into Hearth or use Transfer. Return spent cases to a purifier. A full recovery drawer discards excess cases."
+
+# A machine held by its district ignores automatic load settings. Keep
+# the actual duty address with the note, including manual assignments.
+static func site_pause(w:Node,site:int)->Dictionary:
+	if site not in w.net.held or not w.get("districts"):return {}
+	var d=w.districts
+	var home:int=d.owner(site)
+	if not d.hearth(home):return {}
+	var text:String=d.name(home)+"   /   "
+	if d.refuge(home):
+		text+="Crew in shelter. "
+		if w.net.machines[site].kind=="assembler":
+			text+="Choose Life-support kit under Recipes and orders → Repeat. Confirming Repeat replaces queued orders. Return to Hearth → Relief to enable this line."
+		else:text+="Use Relief at Hearth to run a kit line. Deliver one kit per resident and restart the watch."
+	elif d.air_stop(home):text+="Oxygen empty. Restore water and power at Hearth. The watch resumes when oxygen recovers."
+	else:return {}
+	return {"home":home,"text":text}
+
+static func visit_pause(b,site:int,home:int)->void:
+	if site_pause(b.w,site).get("home",0)!=home:
+		b.tip("Crew assignment changed. Review the site.")
+		return
+	b.child("district",{"id":home})
 
 static func watch_status(d,id:int,stock:Dictionary={})->String:
 	if not d.refuge(id) or d.members(id).is_empty():return d.note(id)
@@ -124,6 +147,30 @@ static func _wait_row(b,id:int)->void:
 	var detail:="Return to normal time when a kit finishes or reaches the rack. Power loss, shade and solar alerts can stop the shift early. The crew stays in shelter until you restart the watch."
 	b.row("wait_kit","Wait for next kit",name,detail,"Start shift","","",b.TEXT,quote)
 
+static func _candidate(w:Node,home:int,m:Dictionary)->bool:
+	if m.get("kind")!="assembler" or m.recipe=="life_kit":return false
+	if not w.districts.refuge(home) or w.districts.owner(m.id)!=home:return false
+	return "life_kit" in w.net.options(m.id,w.era(),w.sandbox)
+
+static func _standby(b,home:int)->void:
+	var w:Node=b.w
+	var choices:=[]
+	for m in w.net.machines.values():
+		if not _candidate(w,home,m):continue
+		choices.append({"site":m.id,"jobs":m.jobs.size(),"distance":w.actor.position.distance_to(m.pos)})
+	choices.sort_custom(func(a,c):
+		if a.jobs!=c.jobs:return a.jobs<c.jobs
+		if a.distance!=c.distance:return a.distance<c.distance
+		return a.site<c.site)
+	for option:Dictionary in choices:
+		var note:String="Precision cell   ·   "+Sounding.distance(option.distance)
+		if option.jobs:note+="   ·   %d queued"%option.jobs
+		var help:="Visit this cell. Choose Recipes and orders → Repeat → Life-support kit. Return to Hearth → Relief and enable the line."
+		if option.jobs:help="Repeat replaces queued orders if confirmed. Prefer a free cell.\n"+help
+		b.row("retask/"+str(option.site),w.works.site_name(option.site),note,help,"Mark site","Kit plan","%03d"%option.site,b.WARN if option.jobs else b.TEXT)
+	var title:="Build a separate cell" if choices else "No local Precision cell"
+	b.row("relief_build",title,"Life-support kit","Build a Precision cell in this district and choose Life-support kit. You can also carry sealed kits from a depot or receive a freight delivery.","Plan cell")
+
 static func populate(b)->void:
 	var w:Node=b.w
 	var d=w.districts
@@ -170,8 +217,7 @@ static func populate(b)->void:
 			b.row("relief/"+str(m.id),w.works.site_name(m.id),line.note,line.detail,
 				"Mark site" if active else "Enable line","Isolate" if active else "Mark site","%03d"%m.id,b.OKAY if active else b.TEXT,{"old":live})
 		if live:_wait_row(b,id)
-		if not b.rows:
-			b.row("relief_build","No kit assembler","Build one or carry supplies","Choose the life-support kit recipe on a local assembler. Existing stock can be carried from a depot or delivered by an inbound freight service.","Plan assembler")
+		if not b.rows:_standby(b,id)
 		return
 	var n:int=d.members(id).size()
 	var local:bool=d.console(id)
@@ -348,6 +394,10 @@ static func invoke(b,key:String,aux:bool)->void:
 		"move":
 			if aux:_mark(b,n)
 			elif d.owner(n)==id:b.child("jurisdiction",{"id":n})
+		"retask":
+			if not _candidate(w,id,w.net.machines.get(n,{})):b.tip("Cell changed. Check Relief again.")
+			elif aux:b.child("plan",{"item":"life_kit","n":maxi(1,d.members(id).size()-d.sealed(id))})
+			else:_mark(b,n)
 		"relief_build":b.child("plan",{"design":"assembler","n":1})
 		"relief":
 			if not n:_select_relief(b,id)

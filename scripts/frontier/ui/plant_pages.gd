@@ -217,8 +217,11 @@ func _control(b,id:int)->void:
 				var light:String=w.daylight.explain(w,id)
 				trial+="\n"+light.trim_prefix("Ridge shadow   ")
 			summary=trial+"\n\n"+summary
-		var held:bool=m.get("hold_reason","")!=""
-		if held:
+		var pause:Dictionary=b.DistrictPanel.site_pause(w,id)
+		var held:bool=m.get("hold_reason","")!="" and pause.is_empty()
+		if pause:
+			summary=pause.text+"\n\n"+summary
+		elif held:
 			summary="Automatic pause    /    Service → Automatic loads\n"+summary
 		elif m.recipe!="" and m.enabled and not m.powered and not m.tripped:
 			summary+="\n\nSee Network → Power outlook. Reduce demand under Service → Drive speed."
@@ -232,7 +235,8 @@ func _control(b,id:int)->void:
 		if p.kind in w.net.Grid.SOURCES or p.kind in w.net.Grid.STORAGE or p.kind=="fuel_cell":
 			b.power.station(b,m)
 		else:
-			b.row("config",recipe,m.status,summary,"Recipes and orders" if active else "Inspect power","","ON" if m.powered else "HELD" if held else "OFF",b.OKAY if m.powered else b.TEXT if held else b.WARN)
+			var drive_badge:="HELD" if pause or held else "ON" if m.powered else "OFF"
+			b.row("config",recipe,m.status,summary,"Recipes and orders" if active else "Inspect power","Crew watch" if pause else "",drive_badge,b.WARN if pause else b.OKAY if m.powered else b.TEXT if held else b.WARN,pause)
 		if held:b.row("rules","Automatic loads",ControlPanel.label(m),"The drive resumes automatically when conditions allow. Use Normal supply to permit backup power or turn off the heat guard to stop automatic cooling pauses.","Set rules")
 		if m.kind=="oxy_station":
 			# This is a fluid-only outlet. The dry-goods exchange has no
@@ -393,6 +397,9 @@ func populate(b)->void:
 			var goals:Dictionary=w.works.target_items(b.context)
 			var portable:bool=b.context.get("portable",false)
 			var plan:Dictionary=chain.Methods.plan(w,local,b.context,goals)
+			var offers:={}
+			if b.tab in [0,1] and plan.missing:
+				offers=b.Locator.offers(w,b.Locator.inventory(w,plan.missing,"plan"))
 			if b.tab==0:
 				var need:int=w.net.total(goals)
 				var make:int=w.net.total(plan.required)
@@ -404,15 +411,27 @@ func populate(b)->void:
 				for item in goals:
 					var take:=OrderTree.pickup(w,local,item,goals[item])
 					if take:pickups[item]=take
-				b.row("bill","Field recipes first" if portable else "Production plan",summary,info,action,"Auto select" if portable else "Use field recipes","",b.TEXT,{"goals":goals,"local":local,"plan":plan,"pickups":pickups})
+				b.row("bill","Field recipes first" if portable else "Production plan",summary,info,action,"Auto select" if portable else "Use field recipes","",b.TEXT,{"goals":goals,"local":local,"plan":plan,"pickups":pickups,"offers":offers})
 				var first_home:bool=Job.opening(w) and b.context.get("design") in Job.PROJECTS
-				if not first_home:chain.rows(b,plan,local)
+				if not first_home:chain.rows(b,plan,local,offers)
 				for k in plan.missing:
-					var raw:bool=k in w.net.book.RAW
-					var note:="Find a mineral deposit to supply this part." if raw else "Unavailable locally. Check the method index for ingredients or a later unlock."
-					var scan_name:String="Scan   /   "+w.item(k) if first_home and raw else w.item(k)
-					b.row("scan/"+k,scan_name,"×"+str(plan.missing[k]),note,"Scan" if raw else "Index","Find stock")
-				if first_home:chain.rows(b,plan,local)
+					var raw:bool=b.Locator.can_scan(w,k)
+					var gate:int=b.Locator.survey_gate(w,k)
+					var method_action:="See unlock" if gate>=0 else "Scan" if raw else "Index"
+					var summary_line:="×"+str(plan.missing[k])
+					if gate>=0:summary_line+="   ·   Survey in "+w.career.ERAS[gate]
+					var note:String=b.Locator.survey_hint(w,k) if raw or gate>=0 else "Check the method index for ingredients or a later unlock."
+					if k=="ice":note+=" For an oxygen station, scan for shallow ice instead."
+					var source:Dictionary=offers.get(k,{})
+					if source:
+						summary_line="%d needed   ·   %d at %s"%[plan.missing[k],source.available,b.distance_text(source.distance)]
+						note=b.Locator.where(w,source)+"\n"+summary_line
+						if source.offline:note+="\nOffline. Stock can be collected by hand."
+						note+="\n\nFind stock to inspect this location. Mark it or collect in person."
+					var scan_name:String=w.item(k)
+					if first_home and raw:scan_name=("Find" if source else "Scan")+"   /   "+scan_name
+					b.row("scan/"+k,scan_name,summary_line,note,"Find stock" if source else method_action,method_action if source else "Find stock","",b.TEXT,{"offer":source,"need":plan.missing[k]})
+				if first_home:chain.rows(b,plan,local,offers)
 				if b.context.has("packing"):
 					b.row("packing","Edit packing list","Buildings and supplies","Review quantities or load your equipment here.","Open list")
 				elif b.context.has("design") or b.context.has("item"):
@@ -426,7 +445,7 @@ func populate(b)->void:
 				# Once the forecast covers it, retain the allocation and pickup
 				# panel. Incoming parcels cannot be used until they arrive.
 				if b.context.has("item") and b.context.item in plan.required and b.context.item in plan.tree:
-					chain.rows(b,plan,local)
+					chain.rows(b,plan,local,offers)
 					return
 				for k in goals:
 					var ready:bool=not plan.required.has(k)
@@ -561,7 +580,8 @@ func invoke(b,k:String,aux:bool)->void:
 				return
 			match k:
 				"config":
-					if not w.net.options(id,w.era(),w.sandbox).is_empty():b.child("configure",{"id":id})
+					if aux and details.has("home"):b.DistrictPanel.visit_pause(b,id,details.home)
+					elif not w.net.options(id,w.era(),w.sandbox).is_empty():b.child("configure",{"id":id})
 					else:ControlPanel.forecast(b,id)
 				"work_order":b.child("desk")
 				"services":b.SitePlans.Service.begin(b,[id],"services")
@@ -690,6 +710,12 @@ func invoke(b,k:String,aux:bool)->void:
 					b.tip("List pinned · reopen from Orders")
 				return
 			var key:=k.substr(5)
+			if k.begins_with("scan/") and b.current().details.get("offer",{}):
+				if not aux:b.Locator.find(b,key,b.current().details.need,"plan")
+				elif b.Locator.survey_gate(w,key)>=0:b.Seam.unlock(b,b.Locator.survey_gate(w,key))
+				elif b.Locator.can_scan(w,key):scan_bill(b,key)
+				else:b.child("catalog",{"output":key,"unlocked_only":true})
+				return
 			if aux or (k.begins_with("part/") and b.context.get("item","")==key):
 				b.child("sources",{"item":key,"exclude":0})
 				return
@@ -701,7 +727,8 @@ func invoke(b,k:String,aux:bool)->void:
 				b.child("plan",part)
 				b.change_tab(1-b.tab)
 				return
-			if key in w.net.book.RAW:
+			if b.Locator.survey_gate(w,key)>=0:b.Seam.unlock(b,b.Locator.survey_gate(w,key))
+			elif b.Locator.can_scan(w,key):
 				scan_bill(b,key)
 			else:b.child("catalog",{"output":key,"unlocked_only":true})
 		"grid":
@@ -723,7 +750,7 @@ func invoke(b,k:String,aux:bool)->void:
 
 func scan_bill(b,key:String)->void:
 	var w:Node=b.w
-	if key not in w.net.book.RAW:return
+	if not b.Locator.can_scan(w,key):return
 	if Job.opening(w) and b.context.get("design") in Job.PROJECTS:
 		var design:String=b.context.design
 		if design!=Job.project(w):w.survival.select_project(design)

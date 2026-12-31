@@ -62,6 +62,22 @@ func _action(b,key:String)->void:
 func _summary(plan:Dictionary)->String:
 	return "%d piece%s   ·   %d internal link%s"%[plan.parts.size(),"" if plan.parts.size()==1 else "s",plan.links.size(),"" if plan.links.size()==1 else "s"]
 
+# Stock lookup leaves the active design and recipe alone. Only a deliberate
+# recipe request changes the part selected in the field fabricator.
+func open_part(b,part:String)->void:
+	var w:Node=b.w
+	if not b.current().get("details",{}).get("bill",{}).has(part):return
+	var key:String=w.Job.recipe(w,part)
+	if key=="":
+		b.child("catalog",{"output":part})
+		return
+	var design:String=b.current().id
+	if w.Job.opening(w) and design in w.Job.PROJECTS:w.survival.select_project(design)
+	else:w.job_design=design
+	w.job_part=part
+	w.resume_recipe=""
+	w.open_recipe(key,true)
+
 func populate(b)->void:
 	var w:Node=b.w
 	var kit=w.work
@@ -87,6 +103,7 @@ func populate(b)->void:
 					_action(b,op)
 				return
 			var stock:Dictionary=w.works.available(w.actor.position)
+			var offers:Dictionary={} if w.unlimited else b.Locator.offers(w,b.Locator.inventory(w,{},"build"))
 			var keys:Array=w.works.cards.keys()
 			if group=="Available" and w.Job.opening(w):
 				# Keep both opening designs together, with the selected one first.
@@ -125,7 +142,7 @@ func populate(b)->void:
 				if card.get("kw",0.)>0.:note+="    /    %.2f kW"%card.kw
 				if not allowed:note="Unlocks in "+w.career.ERAS[card.era]
 				var verb:="Assign" if b.context.get("return_to_bar",false) else "Assign & equip" if assign else "Place" if fit else "Preview"
-				b.row(k,("★   " if k in w.pilot.favourites else "")+card.name,note,card.description,verb if allowed else "View era","Unstar" if k in w.pilot.favourites else "Favourite",tag,b.OKAY if allowed and fit else b.WARN,{"stock":stock,"bill":bill,"missing":{} if w.unlimited else missing})
+				b.row(k,("★   " if k in w.pilot.favourites else "")+card.name,note,card.description,verb if allowed else "View era","Unstar" if k in w.pilot.favourites else "Favourite",tag,b.OKAY if allowed and fit else b.WARN,{"stock":stock,"bill":bill,"missing":{} if w.unlimited else missing,"offers":offers if allowed else {}})
 		"links":
 			b.heading("Connect","Power and transport",[],false)
 			var source:int=b.context.get("source",0)

@@ -28,6 +28,7 @@ var refuge_recipes:={}
 # Loaded freight owns receiving space alongside physical line parcels.
 # The dispatch node derives these claims from its manifests on demand.
 var freight_claims:=Callable()
+var shuttle_hold:=Callable()
 var _freight_due:={}
 var revision := 0
 var clock := 0.
@@ -297,12 +298,18 @@ func _queue_hold(m:Dictionary,key:String,bills:Dictionary)->int:
 	return mini(int(m.capacity/3.),required)
 
 
+func dispatchable(id:int,key:String)->int:
+	var m:Dictionary=machines[id]
+	var count:int=m.stock.get(key,0)
+	if count and shuttle_hold.is_valid() and Holds.owns(m):count=maxi(0,count-int(shuttle_hold.call(id,key)))
+	return count
+
 func outbound_stock(m:Dictionary,key:String,filter:="")->int:
 	# Trace an existing connection without making a reservation. Present
 	# the same free quantity the dispatch loop could transfer right now.
 	var bills:={}
 	if not _offers(m,key,filter,bills):return 0
-	var units:int=m.stock.get(key,0)
+	var units:=dispatchable(m.id,key)
 	if bills.has(m.id):
 		units=maxi(0,units-_queue_hold(m,key,bills))
 		if key not in recipes[m.recipe].outputs:units=mini(units,m.dispatch.get(key,0))
@@ -313,7 +320,7 @@ func _offers(m:Dictionary,key:String,filter:="",bills:Dictionary={})->bool:
 	if key==Heat.WATER and m.has("jacket"):return true
 	# Finished tray output already receives a dispatch tag. A purifier
 	# also takes fines as feed, including when the tray is switched off.
-	if Holds.owns(m):return Holds.valid_solid(items,key)
+	if Holds.owns(m):return Holds.valid_solid(items,key) and (not m.stock.has(key) or dispatchable(m.id,key)>0)
 	if m.kind in THROUGH:return true
 	if m.kind=="oxy_station":return key=="water"
 	if m.get("site_kind","")=="hearth":return key=="spent_kit"
@@ -919,6 +926,9 @@ func _idle_status(line:Dictionary,bills:Dictionary={})->String:
 	for key:String in source.stock:
 		# A press can be carrying ore between frame batches. Only eligible
 		# outbound products are evidence of a blocked output.
+		if Holds.owns(source) and source.stock[key]>0 and not dispatchable(source.id,key):
+			blocked="Reserved for shuttle"
+			continue
 		if not _offers(source,key,line.filter,bills) or items[key].fluid!=(line.kind=="pipe"):continue
 		if line.filter!="" and line.filter!=key:
 			if blocked=="":blocked="Waiting for "+str(items[line.filter].name)

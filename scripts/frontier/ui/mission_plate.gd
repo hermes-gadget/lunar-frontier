@@ -7,8 +7,8 @@ const Art:=preload("res://scripts/frontier/ui/studies.gd")
 const FLOW:={
 	2:["smelter","assembler","Furnace to precision cell","Smelt iron blooms with basalt for steel. Feed steel and dry bearings to a precision cell to make gears."],
 	3:["purifier","electrolyser","Water and oxygen","Purify ice, then feed the water to an electrolyser. Leave room for both gases."],
-	4:["terminal","lab","Link two settlements","Send a Tern between depots and staff an analysis bench at home."],
-	5:["roadheader","bore","Mine below the surface","Cut a passage or enter a cave. Put a gallery borer on a deep seam."],
+	4:["terminal","lab","Link two settlements","Staff a lab. Supply town by cargo runs or local industry and prove backup power."],
+	5:["roadheader","bore","Mine below the surface","Bring a Gallery borer to a deep seam, or bring a core home for local processing."],
 	6:["receiver","cold","Prepare flight propellant","Keep 75 kW available on the cryogenic plant’s grid for one continuous minute."],
 	7:["assembly_hall","pad","Commission the spaceport","Connect the assembly hall, telemetry and launch apron. Check the tanker and both propellants."],
 	8:["tank","pad","Repeat tanker service","Set up automatic turnaround and supply two more flights. Launch approval stays with you."],
@@ -136,10 +136,14 @@ static func _task(b,topic:String,note:String)->Dictionary:
 			var mineral:=topic.get_slice("/",1)
 			kind=w.net.extractor_for(mineral)
 			category="EXTRACTION"
-			if mineral=="ice":
-				advice="Power a Surface miner on Water ice. Shallow ice feeds the oxygen station. Only mined ice counts."
+			if w.net.learned.has("assay_"+mineral):
+				var method:Dictionary=w.net.recipes["assay_"+mineral]
+				kind=method.maker
+				advice="Mine the seam or run %s at home. Leave room for tailings."%method.name
+			elif mineral=="ice":
+				advice="Use a Surface miner or take a core to a Work bench. Shallow ice feeds the oxygen station."
 			else:
-				advice="Take a Gallery borer and power to a %s seam. Mining kits lists the parts for each setup."%w.item(mineral).to_lower()
+				advice="Power a Gallery borer on a %s seam or take a core to an Analysis bench."%w.item(mineral).to_lower()
 		"crew":
 			kind={3:"crew_wing",4:"lab",5:"clinic"}.get(w.career.era,"hearth")
 			category="CREW ARRIVAL"
@@ -155,7 +159,11 @@ static func _task(b,topic:String,note:String)->Dictionary:
 		"freight":
 			kind=b.FreightGoal.report(w).kind
 			category="FREIGHT"
-			advice="Set up a cargo service. A run counts when the load arrives and is unloaded."
+			advice="Complete 3 cargo runs or belt 12 units into town. Orders shows the required distances."
+		"continuity":
+			kind="battery"
+			category="TOWN CONTINUITY"
+			advice="Review the test in Orders. Keep Hearth powered for 75 s and deliver fresh cargo within 4 min."
 		"industrial":
 			kind="cold"
 			category="GRID QUALIFICATION"

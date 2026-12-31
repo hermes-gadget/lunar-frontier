@@ -76,7 +76,10 @@ static func _assign(source:int,limit:int,routes:Dictionary,need:Dictionary,paid:
 static func _allow(group:Dictionary,id:int,units:int)->void:
 	if units>0:group[id]=int(group.get(id,0))+units
 
-static func _allocate(net,key:String,orders:Dictionary,freight:Dictionary,near:Dictionary,debits:Dictionary={},scheduled:=false)->Dictionary:
+static func _allocate(net,key:String,orders:Dictionary,freight:Dictionary,near:Dictionary,debits:Dictionary={},scheduled:=false,claims:Variant=null)->Dictionary:
+	# A stock query needs to know which physical stack is spoken for.
+	# Preserve the same allocation and priority as the aggregate quote.
+	var future:={}
 	var routes:=_routes(net,key,orders)
 	var groups:={"other":{},"pending":{},"arriving":{},"held":{},"free":{}}
 	for id:int in routes:
@@ -84,12 +87,14 @@ static func _allocate(net,key:String,orders:Dictionary,freight:Dictionary,near:D
 		if m.kind in ["depot","junction"]:
 			var arriving:int=net.incoming(id).get(key,0)+freight.get(id,{}).get(key,0)
 			_allow(groups.arriving if id in near else groups.other,id,arriving)
+			if claims!=null and id not in near:future[id]=arriving
 			var stock:int=m.stock.get(key,0)
 			var requested:int=stock if id in near else mini(stock,debits.get(id,0))
 			_allow(groups.free if m.kind=="depot" else groups.held,id,requested)
 			_allow(groups.other,id,stock-requested)
 		else:
 			var output:=_output(net,m,key,scheduled)
+			if claims!=null and id not in near:future[id]=output.pending
 			for kind in output:_allow(groups[kind] if id in near else groups.other,id,output[kind])
 	# Consume other reachable supply before the local quote. Leave as
 	# much physical depot stock as possible free for immediate use.
@@ -106,6 +111,12 @@ static func _allocate(net,key:String,orders:Dictionary,freight:Dictionary,near:D
 				if not units:break
 				left-=units
 				reserved[kind]=int(reserved.get(kind,0))+units
+			if claims!=null and kind in ["other","held","free"]:
+				var held:int=groups[kind][id]-left
+				# Outside the forecast radius, the allocator groups physical
+				# goods with incoming parcels and funded work. Use those first.
+				if kind=="other":held-=int(future.get(id,0))
+				if held>0:_allow(claims.get_or_add(key,{}),id,held)
 	for buyer:int in need:
 		exposed[buyer]-=need[buyer]
 		if not exposed[buyer]:exposed.erase(buyer)
@@ -120,6 +131,18 @@ static func _requests(net,items:Dictionary)->Dictionary:
 		for key in missing:
 			if key in items and not net.items[key].fluid:requests.get_or_add(key,{})[m.id]=missing[key]
 	return requests
+
+# Navigation is a fresh read, never a reservation. A queue looking for
+# its own input may use the feed assigned to itself, not another buyer's.
+static func source_claims(net,items:Dictionary,near:Dictionary,buyer:=0)->Dictionary:
+	var requests:=_requests(net,items)
+	var claims:={}
+	if not requests:return claims
+	var freight:Dictionary=net.freight_bookings()
+	for key in requests:
+		requests[key].erase(buyer)
+		if requests[key]:_allocate(net,key,requests[key],freight,near,{},false,claims)
+	return claims
 
 static func reserve(net,near:Dictionary,freight:Dictionary,q:Dictionary)->void:
 	var items:={}

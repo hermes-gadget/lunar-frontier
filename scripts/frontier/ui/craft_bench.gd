@@ -151,7 +151,8 @@ static func _ingredient(b,box:Rect2,k:String,name:String,stock:String,ink:Color,
 		var tag:=Rect2(box.end.x-122.,box.position.y+10.,110.,box.size.y-20.)
 		b.draw_rect(tag,DEEP if on else LIFTED)
 		b.draw_rect(tag,SELECTED if on else TEXT if hot else Color("637d85"),false,2.)
-		b.copy(tag.get_center(),_input_verb(k),24,TEXT,b.strong,.5)
+		var found:bool=b.current().details.get("offers",{}).has(k)
+		b.copy(tag.get_center(),"Find" if found else _input_verb(k),24,TEXT,b.strong,.5)
 		name_width-=128.
 	D.fit(b,Vector2(box.position.x+88.,centre_y-15.),name,26,name_width,TEXT,b.strong)
 	D.fit(b,Vector2(box.position.x+88.,centre_y+17.),stock,24,name_width,ink,b.strong)
@@ -259,6 +260,7 @@ static func _bench(b,w:Node,area:Rect2)->void:
 	var command_width:=minf(396.,area.size.x*.30)
 	var command:=Rect2(x1-command_width,area.end.y-CONTROL_HEIGHT,command_width,CONTROL_HEIGHT)
 
+	var locations:Dictionary=e.details.get("offers",{})
 	var collect:Dictionary=e.details.get("collect",{})
 	var offers:bool=e.details.get("craft_op")=="collect" and not busy and not review
 	var scanning:bool=e.details.get("craft_op")=="scan" and not missing.is_empty()
@@ -282,6 +284,7 @@ static func _bench(b,w:Node,area:Rect2)->void:
 			ink=RUN
 		elif not review and k in missing and (not busy or scanning):
 			id="ingredient/"+e.id+"/"+k
+			if locations.has(k):stock+=" · "+b.distance_text(locations[k].distance)
 		_ingredient(b,slot,k,w.item(k),stock,ink,id,not id.is_empty() and selected==options.find(k)+first)
 
 	var progress:float=0.
@@ -340,7 +343,7 @@ static func _bench(b,w:Node,area:Rect2)->void:
 		_glyph(b,Vector2(x0+13.,line_y),"wait",CAUTION)
 		D.fit(b,Vector2(x0+34.,line_y),w.net.recipes[forge.key].name+" in production",28,readout_width-34.,CAUTION,b.strong)
 		if scanning:
-			_input_actions(b,command,_input_label(w,options[selected]),options.size())
+			_input_actions(b,command,_input_label(w,options[selected],locations),options.size())
 		else:
 			_action(b,command,"tab/3","View batch",true)
 		return
@@ -369,7 +372,14 @@ static func _bench(b,w:Node,area:Rect2)->void:
 			D.fit(b,Vector2(x0,sy+34.),quote,23,area.size.x*.86,SECOND,b.strong)
 		elif collect.get("limited",false):
 			D.fit(b,Vector2(x0,sy+34.),"Pack full · Free space to collect nearby stock",23,readout_width,CAUTION,b.strong)
-		var label:String="Collect missing" if offers and selected==0 else _input_label(w,options[selected-first])
+		elif locations.has(options[selected]):
+			var source:Dictionary=locations[options[selected]]
+			var note:="%d available   ·   %s"%[source.available,b.Locator.where(w,source)]
+			if source.offline:note+="   ·   Offline"
+			D.fit(b,Vector2(x0,sy+34.),note,23,readout_width,SECOND,b.strong)
+		elif collect.get("committed",false):
+			D.fit(b,Vector2(x0,sy+34.),"A queued order needs this stock. Check the hold first.",23,readout_width,CAUTION,b.strong)
+		var label:String="Collect missing" if offers and selected==0 else _input_label(w,options[selected-first],locations)
 		_input_actions(b,command,label,options.size()+first)
 
 static func _input_actions(b,button:Rect2,label:String,count:int)->void:
@@ -387,7 +397,8 @@ static func _input_actions(b,button:Rect2,label:String,count:int)->void:
 static func _input_verb(k:String)->String:
 	return "Scan" if k in ["ore","basalt","silica"] else "Make"
 
-static func _input_label(w:Node,k:String)->String:
+static func _input_label(w:Node,k:String,locations:Dictionary)->String:
+	if locations.has(k):return "Find "+w.item(k).to_lower()
 	return ("Scan for " if _input_verb(k)=="Scan" else "Make ")+w.item(k).to_lower()
 
 static func _glyph(b,centre:Vector2,kind:String,ink:Color)->void:

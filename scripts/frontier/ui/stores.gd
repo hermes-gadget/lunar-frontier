@@ -4,6 +4,8 @@ const Job:=preload("res://scripts/frontier/sim/field_job.gd")
 const Supply:=preload("res://scripts/frontier/sim/supply.gd")
 const Gauge:=preload("res://scripts/vehicles/load_gauge.gd")
 const Readouts:=preload("res://scripts/frontier/ui/readouts.gd")
+const Forecast:=preload("res://scripts/frontier/industry/parts_forecast.gd")
+const Locator:=preload("res://scripts/frontier/ui/locator.gd")
 
 func _drop_stamp(b,key:String,count:int)->Dictionary:
 	return {"item":key,"n":b.quantity(),"at":b.selected,"stock":count,
@@ -240,17 +242,65 @@ func _stock(b,source:int,destination:int)->void:
 		b.row("stack/"+key,w.item(key),summary,desc,action+"  ×%d"%amount if action!="" else "Plan parts","Plan parts" if action!="" else "","× %d"%stock[key])
 		if not room.is_empty() and not b.rows.is_empty() and b.rows.back().id=="stack/"+key:b.rows.back().room=room
 
+# The ordinary walk-up quote can include a depot supplying a live order.
+# Never present a bulk action for a held share. Explicit manual transfer
+# remains possible in the hold, with the source and warning in view.
+static func _claimed(w:Node,quote:Dictionary,stock:Dictionary)->bool:
+	for line in quote.get("lines",[]):
+		if line.id not in w.net.machines:continue
+		for key:String in line.parts:
+			var sources:Array=stock.get(key,{}).get("sources",[])
+			var at:=sources.find_custom(func(source):return source.id==line.id)
+			if at<0 or sources[at].available<line.parts[key]:return true
+	return false
+
+static func _collect(w:Node,quote:Dictionary)->String:
+	if quote.get("parts",{}) and _claimed(w,quote,Locator.inventory(w,quote.parts,"pack")):
+		return "Stock changed or committed. Check the hold."
+	return w.ops.collect_tracked(quote)
+
+# Prefer the finished articles. If none can be taken, use the same bill as
+# the planner, including raw materials credited to a reachable loose case.
+# This is navigation only. Never rewrite the tracked list or its receipt.
+static func _ingredients(w:Node,order:Dictionary,stock:Dictionary,due:Dictionary)->Dictionary:
+	var offers:=Locator.offers(w,stock)
+	if not offers:return {}
+	var wanted:={}
+	for key:String in due:
+		if key in offers:wanted[key]=due[key]
+	var finished:=not wanted.is_empty()
+	if not finished:
+		var local:Dictionary=w.works.workshop_stock(w.actor.position)
+		var plan:=Forecast.plan(w,local,order,w.works.target_items(order))
+		for key:String in offers:
+			var n:int=plan.missing.get(key,0)+plan.used.get(key,0)-w.pilot.cargo.get(key,0)
+			n-=local.arriving.get(key,0)+local.pending.get(key,0)
+			if n>0:wanted[key]=n
+	if not wanted:return {}
+	var keys:=wanted.keys()
+	keys.sort_custom(func(a,c):
+		var x:Dictionary=offers[a]
+		var y:Dictionary=offers[c]
+		if x.distance!=y.distance:return x.distance<y.distance
+		return a<c)
+	var sorted:={}
+	for key in keys:sorted[key]=wanted[key]
+	return {"wanted":sorted,"finished":finished,"first":offers[keys.front()],"key":keys.front()}
+
 func collect_row(b,deck:=false,packing:=false)->void:
 	var w:Node=b.w
 	var order:Dictionary={"packing":true} if packing else w.pilot.checklist
 	if order.is_empty() or w.works.target_items(order).is_empty():return
 	var quote:Dictionary=w.ops.tracked_load(deck,packing)
 	if quote.is_empty():return
-	var count:int=w.net.total(quote.parts)
+	var stock:=Locator.inventory(w,{},"pack")
+	var claimed:=_claimed(w,quote,stock)
+	var count:int=0 if claimed else w.net.total(quote.parts)
 	var title:String=w.works.target_name(order)
 	var target:="cargo deck" if deck else "pack"
 	var note:="Already on the cargo deck" if deck else "Already in pack"
-	if not quote.missing.is_empty():note="No matching parts nearby"
+	if not quote.missing.is_empty():note="No matching parts in reach"
+	if claimed:note="Supply committed to another order"
 	var details:=title+"\n"
 	if count>0:
 		note="%d %s   ·   %.2f kg   ·   %d nearby %s"%[count,"part" if count==1 else "parts",quote.kg,quote.lines.size(),"hold" if quote.lines.size()==1 else "holds"]
@@ -263,13 +313,28 @@ func collect_row(b,deck:=false,packing:=false)->void:
 		if not count:note=target.capitalize()+" full"
 		details+="\n\nFree "+target+" space for the rest."
 	if not quote.missing.is_empty():details+="\n\nStill needed    /    "+w.goods(quote.missing)
-	details+="\n\nTakes only listed quantities from "+("your pack" if deck else "the parked rover")+", depots and cases in reach. Machine buffers stay untouched."
+	if claimed:details+="\n\nBulk collection would divert a queued order. Check the hold before taking parts."
+	else:details+="\n\nTakes only listed quantities from "+("your pack" if deck else "the parked rover")+", depots and cases in reach. Machine buffers stay untouched."
 	var id:="stow" if deck else "collect"
 	var label:="Load Kestrel" if deck else "Pack the list" if packing else "Collect tracked parts"
 	if order.has("trip"):label="Load trip kit" if deck else "Pack for trip"
 	var tag:="CARGO" if deck else "EVA" if packing else title.to_upper() if title.length()<=18 else "TRACKED"
 	var action:=("Load " if deck else "Pack ")+"%.2f kg"%quote.kg
-	b.row(id,label,note,details,action if count else "","Find stock",tag,b.OKAY if count else b.SUB)
+	var suggestion:={}
+	if not deck and not count and not quote.limited and b.page in ["inventory","packing"]:
+		var due:Dictionary=Supply.shortfall(w.works.target_items(order),w.pilot.cargo) if claimed else quote.missing
+		if due:suggestion=_ingredients(w,order,stock,due)
+	if suggestion:
+		var key:String=suggestion.key
+		var first:Dictionary=suggestion.first
+		note="%d × %s   ·   %s"%[first.available,w.item(key),b.distance_text(first.distance)]
+		var heading:="Finished parts" if suggestion.finished else "Ingredients for this order"
+		var route:="%s\n%d × %s   ·   %s"%[heading,first.available,w.item(key),Locator.where(w,first)]
+		if first.offline:route+="   ·   Offline"
+		if suggestion.wanted.size()>1:route+="\n%d materials available to collect."%suggestion.wanted.size()
+		details=route+"\n\n"+details
+		action="Find parts" if suggestion.finished else "Find inputs"
+	b.row(id,label,note,details,action if count or suggestion else "","Find stock",tag,b.OKAY if count or suggestion else b.SUB,suggestion)
 	if not b.rows.is_empty() and b.rows.back().id==id:b.rows.back().quote=quote
 
 func _near(b,id:int,label:String,where:Vector3,case:bool)->void:
@@ -547,6 +612,8 @@ func populate(b)->void:
 					# deliberate secondary action bound to its own drawn button.
 					b.row("batch",recipe.name,"%d remaining"%f.remaining,"Unused inputs\n"+w.goods(f.escrow),"Return to recipes","Cancel batch","CANCEL",b.OKAY,{"craft_op":"cancel"})
 				return
+			var stock:=Locator.inventory(w,{},"craft")
+			var offers:=Locator.offers(w,stock)
 			var busy:bool=not w.ops.forge.is_empty()
 			var rate:float=w.ops.craft_rate()
 			var next_runs:int=1 if not busy and not w.ops.receipt.is_empty() else b.quantity()
@@ -589,9 +656,11 @@ func populate(b)->void:
 				var collect:Dictionary={}
 				if not busy and not missing.is_empty() and w.ops.receipt.is_empty():
 					collect=w.ops.tracked_load(false,false,cost)
-					if not collect.parts.is_empty():op="collect"
-				var details:={"craft_op":op,"n":bound_n,"short":not missing.is_empty(),"missing":missing,"collect":collect,"needed":needed,"available":available_now.get(part,0)}
+					if _claimed(w,collect,stock):collect={"committed":true}
+					elif not collect.parts.is_empty():op="collect"
+				var details:={"craft_op":op,"n":bound_n,"short":not missing.is_empty(),"missing":missing,"collect":collect,"offers":offers,"needed":needed,"available":available_now.get(part,0)}
 				var verb:="Scan" if op=="scan" else "Current batch" if busy else "Collect missing" if op=="collect" else "Fabricate"
+				if op in ["scan","make"] and missing and missing.keys().front() in offers:verb="Find stock"
 				var choose_input:bool=op!="batch" and (missing.size()>1 or op=="collect")
 				b.row(r.id,r.name,note,desc,verb,"Choose input" if choose_input else "",tag,colour,details)
 
@@ -599,7 +668,7 @@ static func _can_scan(part:String)->bool:
 	return part in ["ore","basalt","silica"]
 
 # Recipe navigation never starts production or changes the player's pinned plan.
-func ingredient(b,id:String)->void:
+func ingredient(b,id:String,explicit_method:=false)->void:
 	var k:=id.get_slice("/",1)
 	var part:=id.get_slice("/",2)
 	if id.begins_with("ingredient/strip/"):
@@ -616,7 +685,9 @@ func ingredient(b,id:String)->void:
 		b.rebuild()
 		b.tip("Ingredients changed. Review the recipe.")
 		return
-	if _can_scan(part):
+	if not explicit_method and e.details.offers.has(part):
+		Locator.find(b,part,short[part],"craft",k)
+	elif _can_scan(part):
 		b.w.scan_for_recipe(part,k)
 	else:
 		var method:=Job.recipe(b.w,part)
@@ -735,7 +806,7 @@ func invoke(b,k:String,aux:bool)->void:
 				if int(bound.n)!=b.quantity() or not w.ops.forge.is_empty():
 					b.tip("Batch changed. Review the ingredients.")
 				else:
-					b.tip(w.ops.collect_tracked(bound.collect))
+					b.tip(_collect(w,bound.collect))
 			else:
 				pick-=1 if op=="collect" else 0
 				if pick>=0 and pick<options.size():ingredient(b,"ingredient/"+k+"/"+str(options[pick]))
@@ -821,8 +892,12 @@ func invoke(b,k:String,aux:bool)->void:
 	match k:
 		"collect","stow":
 			if aux:b.child("locator")
+			elif b.current().details.has("wanted"):
+				var suggestion:Dictionary=b.current().details
+				if suggestion.wanted.size()==1:Locator.find(b,suggestion.key,suggestion.wanted[suggestion.key],"pack")
+				else:b.child("locator",{"wanted":suggestion.wanted})
 			else:
-				var message:String=w.ops.collect_tracked(b.current().get("quote",{}))
+				var message:String=_collect(w,b.current().get("quote",{}))
 				if b.page=="transfer" and b.subject() not in w.caches and b.subject() not in w.works.sites:b.back()
 				b.tip(message)
 		"make_room":b.tip(w.ops.relieve(b.current().get("quote",{})))

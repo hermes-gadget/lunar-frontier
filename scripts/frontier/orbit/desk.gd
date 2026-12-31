@@ -1,0 +1,319 @@
+extends RefCounted
+## A timetable has one home pad. Switching rows, searching the catalogue or
+## opening an order does not spend parts or begin a launch.
+const S:=preload("res://scripts/frontier/orbit/services.gd")
+const M:=S.M
+const H:=M.Holds
+const Rules:=preload("res://scripts/frontier/orbit/itinerary.gd")
+const Card:=preload("res://scripts/frontier/orbit/flight_card.gd")
+const MODES:=["Departures","Route","Cargo","Flight log"]
+const BAY:="Build a launch pad, assembly hall, mission control, two reservoirs and a depot within 110 m. Power all six. Connect a belt to the blue inlet on the pad or deliver by hand."
+const FLIGHT:="A carrier takes only the cargo already in the selected hold. Belts release only unreserved surplus while waiting. Only one ship can launch in a window."
+const SEAT:="One seat with a 45 kg pack. The ship carries a separate pressure suit and life support. The station and lunar factories keep running during the crossing."
+const BLUE:=Color("91d9df")
+const NEW:=Color("ffac71")
+
+static func _craft(b,r:Dictionary)->void:
+	var w=b.w
+	var hold:Dictionary=w.net.machines[r.pad].stock if r else {}
+	var given:Dictionary=w.net.machines[r.stand].stock if r else {}
+	var title:="Manufacture Oriole" if not hold.get(M.SHIP,0) else "Fit Oriole"
+	var text:="Queue the ribs, then Oriole. Filter the spacecraft hall’s output belt to Oriole so the ribs stay in the machine. Fit the 1,320 kg hull from the pad before loading Cairn."
+	if not r or not r.installed:
+		b.row("install",title,"Ready in pad hold" if M.SHIP in hold else "Spacecraft hall",text,
+			"Fit" if M.SHIP in hold else "Recipe","Hold" if r else "","01",NEW,{"part":M.SHIP})
+	if not w.orbit.online():
+		var launch:bool=not r.is_empty() and r.installed and M.CORE in given
+		var hint:="Load at pad" if not r else "Load at Hold %03d"%r.stand
+		if M.CORE in given:hint="Core stowed   /   995 kg"
+		b.row("core","Launch Cairn" if launch else "Manufacture Cairn",hint,
+			"Set the hall’s output filter to Cairn. Allow 995 kg for the core. Deployment costs 20 of each cryogen. Keep the tanks filling for later flights.",
+			"Review" if launch else "Recipe","Hold" if r else "","02",NEW,{"part":M.CORE})
+
+static func _title(o,r:Dictionary)->String:
+	var s=o.routes
+	if r.phase!="stand":return S.NAMES[S.PHASES.find(r.phase)]
+	if r.mode=="off":return "Parked" if r.installed else "Pad available"
+	return s.alerts.get(r.pad,"Awaiting clearance")
+
+static func _summary(b,r:Dictionary)->void:
+	var w=b.w
+	var o=w.orbit
+	var s=o.routes
+	var surface:bool=o.where=="moon"
+	var live:bool=s.active(r.pad)
+	var away:bool=r.phase!="stand"
+	var note:=_title(o,r)
+	var id:int=r.pad
+	var text:="Dock %02d   /   " % (r.dock+1)
+	text+="Normal window every %ds."%int(s.clock_period()) if s.clock_period()>90. else "Relay restored. Window every 90s."
+	text+="\n%d complete trips. %d windows missed. "%[r.returned,r.skipped]
+	var blocked:String=w.port._block(id)
+	if blocked!="":text+="\n"+blocked+". "+BAY
+	if not r.installed:text+="\n"+BAY
+	b.row("select","Lunar pad   %03d"%id,note,text,"Next pad" if w.port.manifests.size()>1 else "Inspect","Mark pad" if surface else "", "LIVE" if live else "",BLUE)
+	if surface and o.online():
+		b.row("downlink","Watch Cairn unfold","Core deployment   ·   12 s","Replay the moment your folded cabin separated from Oriole and came under pressure. You can return at any time.","Play")
+	if live:
+		var state:String=s.alerts.get(id,note)
+		var cargo:Dictionary=M.solids(r.load)
+		M.add(cargo,r.load.bulk)
+		var detail:String="On board   /   "+(w.goods(cargo) if cargo else "Empty")
+		if r.request:detail+="\nSeat reserved to "+("Cairn" if r.request=="up" else "the Moon")
+		if s.alerts.get(id,"")!="":detail+="\n"+state
+		detail+="\nAdvance until the next shuttle event or a safety interruption. You may stop early."
+		b.row("wait_for","Stand by",state,detail,"Wait", "","%d"%M.count(r.load),NEW)
+		if r.mode=="repeat" and r.phase=="stand":
+			if not r.request:
+				b.row("seat","Ride next departure","%.1f / 45 kg luggage"%o.fare(),SEAT+" Keep the regular service. Your seat can release a part load.","Review","Stow pack")
+			else:b.row("cancel_seat","Release seat","Keep regular service","Cancel only your seat. The ship resumes waiting for its scheduled cargo.","Release")
+		if not surface and r.phase=="berth" and not r.request:
+			b.row("berth","Return now","Oriole at Dock %02d"%(r.dock+1),SEAT+" Board at the collar to leave on the current flight.","Board")
+		if r.mode!="off" and not (away and r.request):
+			b.row("stop","Stop after trip" if away else "Cancel departure","Repeating" if r.mode=="repeat" else "Single trip",
+				"In transit, finish this trip and park. A stopped ship at the collar returns without taking more cargo. A launch on the ground is cancelled immediately.","Stop")
+		if r.phase in ["climb","approach","berth"] and not r.request and not r.core and not r.recall:
+			b.row("recall","Recall shuttle","Keep its cargo aboard","Turn around before unloading. Goods already unloaded stay at the station.","Recall")
+	else:
+		if surface:_craft(b,r)
+		if r.installed and o.online():
+			var destination:="Cairn" if surface else "the Moon"
+			b.row("seat","Travel to "+destination,"%.1f / 45 kg luggage"%o.fare(),SEAT+("\nApproach within 38 m of the pad. Stand clear of the engines." if surface else "\nWait at the boarding collar in the core. A ship from this pad will collect you."),"Review","Stow pack","",BLUE)
+			b.row("once","Send freight","One round trip",FLIGHT,"Review")
+			b.row("repeat","Start regular service","Repeat at every window",FLIGHT+" Confirm a maximum wait and return cargo in Route.","Review","Route")
+		if r.installed and surface:
+			b.row("detach","Unberth Oriole","Free this pad for Harrier","Park the vehicle in the pad hold. Allow at least one slot and 1,320 kg.","Unberth")
+	if surface:
+		b.row("hold","Open hold   %03d"%r.stand,"%d / 32 slots"%H.used(w.net.items,w.net.machines[r.stand].stock),
+			"Close by, open the freight terminal to transfer goods by hand. Set limits and belt outlets independently for this hold.","Open","Mark")
+		if w.sandbox and w.unlimited and not live:b.row("sandbox","Supply flight kit","Unlimited sandbox","Stock the pad with missing components for Oriole and a new core. Refill both cryogens to 48 in powered tanks.","Stage kit")
+	b.row("course","Route and manifest",Rules.timing(r.up),FLIGHT,"Route")
+	var supplies:Dictionary=s.stocks(id)
+	var need:=20 if not o.online() else 16
+	var total:="%d oxygen   /   %d hydrogen"%[supplies.get(S.FUEL[0],0),supplies.get(S.FUEL[1],0)]
+	b.row("tanks","Cryogenic stores",total,"Reserve up to %d units of each cryogen in powered tanks within 110 m. A light flight takes less. The entire return journey is paid for at liftoff."%need,"Oxygen" if surface else "","Hydrogen" if surface else "")
+	if not surface:_home(b)
+
+static func _home(b)->void:
+	b.row("station","Cairn   /   operations","Station controls","Check the hull and utilities, inventory and surface operations.","Open")
+	b.row("escape","Emergency capsule","Return to landing bench","A one-person capsule takes you to the Moon. All luggage stays in a personal locker aboard Cairn. No commercial cargo.","Review")
+
+static func _log(b)->void:
+	var history:Array=b.w.orbit.routes.logbook
+	if not history:b.row("empty","No flights logged","Receipts appear on landing","Each signed receipt records the actual cargo flown on both legs. No cargo is moved by reading a receipt.","")
+	for i in history.size():
+		var q:Dictionary=history[i]
+		var outward:Dictionary=q.up.duplicate()
+		M.add(outward,q.bulk)
+		var received:Dictionary=q.returned.duplicate()
+		M.add(received,q.pumped)
+		var title:="Core deployment" if q.core else "Recalled" if q.recall else "Shuttle"
+		var msg:="Dock %02d   /   %d of each cryogen paid\n"%[q.dock+1,q.fuel]
+		if q.box:msg+="Container %04d\n"%q.box
+		msg+="Out   "+(b.w.goods(outward) if outward else "Empty")+"\nBack   "+(b.w.goods(received) if received else "Empty")
+		if q.passenger:msg+="\nPassenger    "+("ascent" if q.passenger=="up" else "descent")
+		b.row("receipt/"+str(q.id),"%03d    %s"%[q.id,title],"Pad %03d    ·    %.0f s"%[q.pad,q.finish-q.start],msg,"","","",BLUE,{"ticket":q})
+
+static func _stock(b)->void:
+	var o=b.w.orbit
+	var rack:Dictionary=o.dry()
+	var local:bool=o.where=="orbit" and o.room.safe()
+	var status:="%d / %d slots    ·    %.0f / %d kg"%[H.used(b.w.net.items,rack),o.cells(),H.mass(b.w.net.items,rack),o.limit()]
+	b.row("racks","Cairn stores",status,"Only delivered cargo is available to build with. From the Moon, request returns in Route. Contents of a personal locker are separate.","Stow pack" if local else "")
+	for list in [o.locker,rack,o.bulk]:
+		var scope:="locker" if is_same(list,o.locker) else "bulk" if is_same(list,o.bulk) else "pickup"
+		if scope=="locker" and not local:continue
+		for k:String in list:
+			var label:String={"locker":"Personal locker","bulk":"Reservoir","pickup":"Cargo rack"}[scope]
+			var msg:="Carry the selected quantity in your pack." if local else "Select this part on a return order, then dispatch an Oriole."
+			if scope=="bulk":msg="Use a return tank cell in Route. Raw fluids cannot travel in your backpack."
+			var take:=local and scope!="bulk"
+			b.row(scope+"/"+k,b.w.item(k),label,msg,"Collect" if take else "","",str(list[k]),BLUE,{"amount":take,"part":k})
+
+static func _review(b,r:Dictionary,mode:String)->void:
+	var o=b.w.orbit
+	var join:bool=mode=="seat" and r.phase=="stand" and r.mode=="repeat" and not r.request
+	if not r.installed or (o.routes.active(r.pad) and not join) or mode=="core" and o.online():
+		b.row("cancel","Flight changed","Return to departures","The ship, its schedule or its destination has changed. Review the new flight.","Back")
+		return
+	var request:="up" if o.where=="moon" else "back"
+	var intent:Dictionary=r.duplicate(true)
+	intent.request=request if mode=="seat" else ""
+	intent.core=mode=="core"
+	var q:Dictionary=o.routes.quote(intent)
+	var load:Dictionary=q.load
+	var freight:Dictionary=M.solids(load)
+	M.add(freight,load.bulk)
+	var kg:float=M.kg(b.w.net.items,load)+o.routes.cargo_capacity(intent)
+	var title:String={"core":"Deploy Cairn","seat":"Reserve one seat","once":"Send once","repeat":"Repeat service"}[mode]
+	if join:title="Ride next departure"
+	var when:String="Open now" if not o.routes.window() else "Window in %d s"%ceili(o.routes.window())
+	var issues:String=q.issue if q.issue else when
+	var text:="Maximum %d stacks   /   %.1f kg including fixtures and seat\n"%[M.SLOTS,kg]
+	text+="Forecast   "+(b.w.goods(freight) if freight else "Empty cabin")
+	if not intent.core:text+="\nReturn   "+Rules.timing(r.back)
+	text+="\nOnly actual loads at liftoff are charged. "
+	if q.issue:text+="Queue now and the ship waits for clearance."
+	b.row("commit",title,issues,text,"Schedule","Back","%d / 32"%M.slots(b.w.net.items,load),BLUE if q.ready else NEW,{"intent":mode,"forecast":q})
+	b.row("fuel","Propellant needed","%d of each liquid"%q.fuel,"Verify the powered oxygen and hydrogen reservoirs. Fuel includes the return leg. Cargo and seat mass affect the quote.","")
+	if intent.request:b.row("stow","Personal pack","%.1f / 45 kg"%o.fare(),SEAT,"Stow pack")
+
+static func populate(b)->void:
+	var w=b.w
+	var o=w.orbit
+	var mode:String=b.context.get("mode","port")
+	var pad:int=b.context.get("id",0)
+	if pad not in w.port.manifests:pad=w.port._pad()
+	var r:Dictionary=o.routes.order(pad) if pad else {}
+	if pad:b.context.id=pad
+	if mode=="escape":
+		b.heading("Return capsule","Cairn   /   Rescue",[],false)
+		b.row("evacuate","Leave in the capsule","All luggage stays in orbit",
+			"Leave your pack in a personal locker, then land beside the original pad. The core remains livable. To collect these items, return by shuttle.","Launch capsule","Back")
+		return
+	if mode=="stock":
+		b.heading("Station stores","Cairn    /    Personal locker and racks",[])
+		_stock(b)
+		return
+	if mode=="station":
+		b.heading("Cairn orbital station","Core   /   Dock 01",[],false)
+		b.row("stock","Open the racks","Air, power and emergency boat online",
+			"Move with your normal movement keys. Use jump and Precision to move vertically. The orange collar is your departure gate. The red cabinet contains a return capsule.","Stores")
+		b.row("escape","Emergency capsule","One emergency seat","Your pack stays on the station.","Review")
+		return
+	if mode in ["up","back"] and r:
+		Rules.filter_menu(b,r,mode=="up")
+		return
+	if mode in ["core","seat","once","repeat"] and r:
+		b.heading("Check departure","Pad %03d    /    Dock %02d"%[r.pad,r.dock+1],[],false)
+		_review(b,r,mode)
+		return
+	b.heading("Shuttle service",o.position_name()+"    /    Oriole",MODES,b.tab>1)
+	if b.tab==3:_log(b)
+	elif b.tab==2:_stock(b)
+	elif not r:
+		if o.away():_home(b)
+		else:
+			for kind:String in ["pad","assembly_hall","telemetry","tank","depot","shipworks"]:
+				b.row("build/"+kind,w.works.cards[kind].name,"Build at your launch site",BAY,"Inspect")
+			_craft(b,{})
+	elif b.tab==1:Rules.show(b,r)
+	else:_summary(b,r)
+
+static func _hold(b,id:int,mark:bool)->void:
+	var w=b.w
+	if w.orbit.away() or id not in w.net.machines:return
+	if mark:
+		if id in w.works.sites:w.port.mark_site(b,id)
+	elif not w.ops.within_reach(id):
+		w.port.mark_site(b,id)
+		b.tip("Move within 12 m of Hold %03d"%id)
+	else:b.child("station",{"id":id})
+
+static func invoke(b,id:String,aux:bool)->void:
+	var w=b.w
+	var o=w.orbit
+	var s=o.routes
+	var uid:int=b.subject()
+	var r:Dictionary=s.fleet.get(uid,{})
+	var mode:String=b.context.get("mode","port")
+	var key:=id.get_slice("/",1)
+	var leaf:=id.get_slice("/",0)
+	var err:=""
+	match leaf:
+		"downlink":
+			var reason:String=o.broadcast.begin(o)
+			if reason:b.tip(reason)
+			return
+		"escape","station","stock":
+			b.child("orbit",{"mode":leaf,"id":uid})
+			return
+		"evacuate":
+			if aux:b.back()
+			elif mode=="escape":
+				var result:String=o.evacuate()
+				if result:b.tip(result)
+			return
+		"racks":
+			if o.away():b.tip(o.room.stow())
+			return
+		"pickup","locker":
+			b.tip(o.pickup(key,leaf=="locker",b.quantity()))
+			b.rebuild()
+			return
+		"build":
+			if not o.away():b.child("build",{"design":key})
+			return
+		"install","core":
+			if o.away():return
+			var material:String=M.SHIP if leaf=="install" else M.CORE
+			if aux and r:
+				_hold(b,uid if leaf=="install" else r.stand,false)
+				return
+			if not r or b.current().verb=="Recipe":
+				b.child("catalog",{"output":material})
+				return
+			if leaf=="install":err=s.attach(r,true)
+			else:
+				b.child("orbit",{"mode":"core","id":uid})
+				return
+			b.rebuild()
+			b.tip(err if err else "Oriole fitted")
+			return
+		"cancel":
+			b.back()
+			return
+	if not r or uid not in w.port.manifests:
+		b.tip("Select a lunar pad first")
+		return
+	match leaf:
+		"select":
+			if aux and not o.away():w.port.mark_site(b,uid)
+			elif w.port.manifests.size()>1:
+				var choices:Array=w.port.manifests.keys()
+				b.context.id=choices[(choices.find(uid)+1)%choices.size()]
+			elif not o.away():b.child("port",{"id":uid})
+			else:b.change_tab(1)
+		"once","repeat","seat":
+			if aux and leaf=="repeat":b.change_tab(1)
+			elif aux and leaf=="seat":b.tip(o.stow(uid))
+			else:b.child("orbit",{"id":uid,"mode":leaf})
+			return
+		"commit":
+			if aux:
+				b.back()
+				return
+			if mode not in ["core","seat","once","repeat"] or b.current().details.get("intent")!=mode:return
+			var board:="up" if o.where=="moon" else "back"
+			if mode=="seat" and r.mode=="repeat":err=s.board_next(r,board)
+			else:err=s.queue(r,"repeat" if mode=="repeat" else "once",mode=="core",board if mode=="seat" else "")
+			if not err:
+				b.back()
+				b.tip("Departure scheduled   /   Stand by to advance")
+				return
+		"cancel_seat":err=s.board_next(r,"")
+		"stow":err=o.stow(uid)
+		"stop":err=s.queue(r,"off")
+		"berth":err=o.berth(r)
+		"recall":err=s.recall(r)
+		"detach":err=s.attach(r,false)
+		"sandbox":err=o.prime(r.pad)
+		"course":b.change_tab(1-b.tab)
+		"hold":
+			_hold(b,r.stand,aux)
+			return
+		"wait_for":
+			err=o.wait_for(uid)
+			if not err:return
+		"tanks":
+			if not o.away():b.child("catalog",{"output":S.FUEL[1 if aux else 0]})
+			return
+		_:
+			if b.tab==1 or mode in ["up","back"]:Rules.invoke(b,r,id,aux)
+			return
+	if b.visible:
+		b.rebuild()
+		if err:b.tip(err)
+
+static func draw(b,r:Rect2,e:Dictionary)->void:
+	Card.draw(b,r,e)

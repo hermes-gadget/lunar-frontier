@@ -54,6 +54,7 @@ var work:=preload("res://scripts/frontier/play/projector.gd").new()
 var expeditions:=preload("res://scripts/frontier/range/fieldwork.gd").new()
 var freight:=preload("res://scripts/frontier/play/freight.gd").new()
 var crew:=preload("res://scripts/frontier/play/specialists.gd").new()
+var orbit:=preload("res://scripts/frontier/orbit/control.gd").new()
 var port:=preload("res://scripts/frontier/port/spaceport.gd").new()
 var visor:=preload("res://scripts/frontier/ui/visor.gd").new()
 var book:=preload("res://scripts/frontier/ui/book.gd").new()
@@ -194,6 +195,8 @@ func begin(input:Inputs,mix:Audio,level:int,entry:int,code:int,creative:bool,fre
 	freight.setup(self)
 	add_child(port)
 	port.setup(self)
+	add_child(orbit)
+	orbit.setup(self)
 	port.cargo_loaded.connect(pilot.credit)
 	port.delivered.connect(career.review.bind(self))
 	add_child(crew)
@@ -307,7 +310,7 @@ func snapshot()->Dictionary:
 			"rail_step":actor.rail_step,"crouched":actor.crouched,"tucked":actor.tucked},
 		"next_id":next_id,"seconds":elapsed,"sandbox":sandbox,"unlimited":unlimited,
 		"geography":geo.snapshot(),"construction":works.snapshot(),"industry":net.snapshot(),
-		"hab":hab.save(),"range":expeditions.snapshot(),"freight":freight.snapshot(),"port":port.snapshot(),"career":career.snapshot(),
+		"hab":hab.save(),"range":expeditions.snapshot(),"freight":freight.snapshot(),"port":port.snapshot(),"orbit":orbit.snapshot(),"career":career.snapshot(),
 		"crew":crew.staff,"caches":caches,"ops":ops.snapshot(),"channel":channel.snapshot(),
 		"flight_kj":commission.flight_kj,"thrust":thrust,"auto_land":thrust and flight_pack.automatic,
 		"descent":descent,"pending":_sim_dt,"seams":wheel.seam,
@@ -364,9 +367,11 @@ func restore(s:Dictionary)->void:
 	actor.comfortable=hab.can_stow(actor.position) or expeditions.sealed()
 	_last_inside=actor.comfortable
 	hands.room(_last_inside,true)
+	orbit.restore(s.get("orbit",{}))
 	career.refresh(self,true)
 
 func sector()->String:
+	if orbit.away():return "Cairn" if orbit.where=="orbit" else "Shuttle crossing"
 	var which:=district
 	var distance:=INF
 	for i in geo.survey.landings.size():
@@ -390,7 +395,7 @@ func goods(stock:Dictionary)->String:
 	return "   ·   ".join(labels) if labels.size() else "None"
 
 func era()->int:return 8 if sandbox else mini(career.era,8)
-func occupants()->Array:return [actor.position]+crew.positions()
+func occupants()->Array:return ([] if orbit.away() else [actor.position])+crew.positions()
 func report(label:String,note:="")->void:visor.notify(label,note)
 func _subtitle(key:String)->void:
 	# The flight deck captions its own channel, including restored calls.
@@ -1137,7 +1142,11 @@ func open_screen(key:String)->bool:
 	return true
 
 func cancel_tool()->bool:
-	if book.visible:book.back()
+	if orbit.broadcast.film:orbit.broadcast.finish(self)
+	elif book.visible:book.back()
+	elif orbit.away():
+		if orbit._advance<=0.:return false
+		orbit.advance_stop()
 	elif map.visible:map.back()
 	elif wheel.pressed_at>=0:wheel.dismiss()
 	elif fast:fast=0
@@ -1147,6 +1156,7 @@ func cancel_tool()->bool:
 
 func input(event:InputEvent)->void:
 	if not live:return
+	if orbit.handle(event):return
 	if port.in_flight():
 		if controls.pressed(event,"use"):port.skip()
 		elif controls.pressed(event,"camera"):port.cycle_view()
@@ -1363,6 +1373,8 @@ func _simulate(dt:float,suit:=true)->void:
 	crew.step(dt)
 	career.step(self,dt)
 	if not port.in_flight():port.step(dt)
+	orbit.step(dt)
+	if orbit.away():return
 	if suit:
 		var safe:=(hab.can_stow(actor.position) or expeditions.sealed()) and not freight.riding
 		var was_urgent:=return_walk.urgent
@@ -1482,6 +1494,13 @@ func _refresh_yard()->void:
 
 func _physics_process(dt:float)->void:
 	if not live:return
+	if orbit.broadcast.film:
+		orbit.broadcast.step(self,dt)
+		return
+	if orbit.away():
+		orbit.travel(dt)
+		return
+	orbit.animate(dt)
 	_optics.tick(self,dt)
 	_deck_contacts.tick(self,dt)
 	_exterior.tick(self,dt)
@@ -1543,6 +1562,7 @@ func _physics_process(dt:float)->void:
 			if minf(cave.pos.distance_to(actor.position),cave.exit.distance_to(actor.position))<150.:pilot.visited[cave.name]=true
 	_mining(dt)
 	_tick_clock(dt)
+	if orbit.away():return
 	if pilot.health<=0.:
 		recover(survival.last_harm)
 		return

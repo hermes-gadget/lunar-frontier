@@ -2,6 +2,10 @@ extends AudioStreamPlayer
 ## Short exchanges on the engineering channel. Field panels also receive
 ## signals while open, but the reply waits until it can be seen and heard.
 const LINES:={
+	"ellis_core":"I've got both panels out. Cairn's holding pressure. We can send someone up.",
+	"tess_first":"Welcome aboard. Try letting go of the rail for a second.",
+	"tess_load":"Got your shipment. There's still moon dust in the hinges.",
+	"tess_cargo":"Your box is back on the pad, exactly where you left it.",
 	"kite_return":"The return is frozen solid. Both gauges show the same pressure, down to the last digit.",
 	"kite_clock":"Check the clock against Earthrise. Someone moved the emergency call by eleven minutes.",
 	"kite_signal":"We can hear you through the pipe. Both of us. Tell us when the crawler is ready.",
@@ -56,7 +60,7 @@ const LINES:={
 	"noor_dock":"Capture confirmed. Both propellant lines are green.",
 	"noor_farewell":"Safe travels. See you on Mars."
 }
-const TITLES:={"kite":"Kite Sable    /    Survey","arun":"Arun Morrow    /    Survey","asha":"Asha    /    Air services","lev":"Lev    /    Air services","survey":"Survey    /    Orbital desk","inez":"Inez    /    Systems","sam":"Sam    /    Biosystems","noor":"Noor    /    Flight"}
+const TITLES:={"ellis":"Ellis    /    Range","tess":"Tess    /    Cairn","kite":"Kite Sable    /    Survey","arun":"Arun Morrow    /    Survey","asha":"Asha    /    Air services","lev":"Lev    /    Air services","survey":"Survey    /    Orbital desk","inez":"Inez    /    Systems","sam":"Sam    /    Biosystems","noor":"Noor    /    Flight"}
 const ARGUMENT:=["inez_parts","sam_basil","inez_keep"]
 const ARRIVAL:=["noor_welcome","sam_fresh"]
 const FLIGHT:=["noor_start","noor_dock","noor_farewell","sam_burn"]

@@ -1140,6 +1140,12 @@ const INDEX:={
         f.write("""}
 
 static func draw(canvas:Control,key:String,box:Rect2)->void:
+	if key in preload("res://scripts/frontier/orbit/freight_prints.gd").KEYS:
+		preload("res://scripts/frontier/orbit/freight_prints.gd").draw(canvas,key,box)
+		return
+	if key in preload("res://scripts/frontier/range/reliefs.gd").KIT:
+		preload("res://scripts/frontier/ui/prints.gd").draw(canvas,key,box)
+		return
 	if key in Minerals.INDEX:
 		Minerals.draw(canvas,key,box)
 		return

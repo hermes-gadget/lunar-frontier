@@ -44,7 +44,13 @@ func _init()->void:
 			if key not in seen or order.cargo[key]<1:bad("Invalid surface order for "+key)
 			used[key]=true
 	var finds:=["crystal","inclusion","instrument","log","ration","produce","meal","frost","morrow_probe","sable_probe"]
-	var equipment:=["tank_mk2","tank_mk3","life_kit"]
+	var equipment:=["tank_mk2","tank_mk3","life_kit","station_core","oriole"]
+	for key in preload("res://scripts/frontier/industry/concentrates.gd").ASSAYS:finds.append("core_"+key)
+	equipment.append_array(preload("res://scripts/frontier/range/reliefs.gd").KIT.keys())
+	# Both hulls need freight, yet fit the unmodified 32-slot pad together.
+	for item in ["station_core","oriole"]:
+		if book.recipes.get(item,{}).get("maker")!="shipworks" or book.items[item].kg<=195.:bad("No industrial freight stage for "+item)
+	if not preload("res://scripts/frontier/industry/holds.gd").valid_stock(book.items,"cargo_bay",{"station_core":1,"oriole":1}):bad("Commissioning pair exceeds pad mass")
 	for key:String in book.items:
 		if key not in seen and key not in finds:bad("No recipe "+key)
 		if book.items[key].kg<=0.001:bad("Invalid mass "+key)
