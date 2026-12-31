@@ -253,6 +253,7 @@ func station_note(w:Node,m:Dictionary)->String:
 		elif m.generation>0.:notice="Pass ends in "+w.daylight.time_text(148.-phase)
 		else:notice="Next pass in "+w.daylight.time_text(420.-phase)
 	elif m.kind=="fission":notice="Keep a radiator online to prevent thermal trips."
+	elif m.kind in w.net.Grid.Plant.KINDS:notice=w.net.cards[m.kind].description
 	elif m.kind in w.net.Grid.STORAGE:
 		var limits:Array=w.net.Grid.STORAGE[m.kind]
 		notice="Accepts up to %.1f kW    /    %.0f%% charge efficiency"%[limits[1],limits[3]*100.]

@@ -3,7 +3,7 @@
 In **Field desk → Freight**, pick a stop and choose **New service**. Both ends need electricity. Position a powered construction depot within 22 m for solid cargo. Use fluid reservoirs instead for a Switchback tank manifest. The on-site stores supply and receive cargo automatically. Keep stops at least 48 m apart. The origin also supplies the parts for vehicles and track.
 
 1. **Tern exchange** — Record a Kestrel drive starting and finishing within 40 m of the exchanges. Either direction works. Terns return along the same route, recharge on the origin grid and wait for the next scheduled load. Recall the fleet before replacing the recording.
-2. **Switchback station** — Place rail signals along the intended route. Choose cargo or passenger service. On the destination page, use the Signals tab to append waypoints in order, then return to Stops and pick a destination. Review the track and materials. The alignment supports short bridges, 14% maximum grades, and excavated bores. Leave the approach free of buildings. Tracks can cross one another. An opposing service or conflicting crossing waits for the occupied corridor to clear.
+2. **Switchback station** — Place rail signals along the intended route. Choose cargo or passenger service. On the destination page, use the Signals & calls tab to append waypoints in order, then return to Stops and pick a destination. Review the track and materials. The alignment supports short bridges, 14% maximum grades, and excavated bores. Leave the approach free of buildings. Tracks can cross one another. An opposing service or conflicting crossing waits for the occupied corridor to clear.
 3. **Rail signal** — A block signal splits a line into occupancy sections. A path signal protects an onward section up to the next block signal. Red indicates an occupied reservation. Long routes without signals have automatic blocks. Add vehicles to a line to run a convoy.
 4. **Passengers** — Board a Switchback at either platform. If the train is at the other end, choose **Call train**. A train with a passenger waits at the next stop until you dismount or choose **Ride back**. A freight train can carry a passenger too.
 5. **Skipjack pad** — Power both pads and keep a depot within 22 m of each. Supply two powered reservoirs within 22 m of the origin, one each of liquid hydrogen and liquid oxygen. Keep the sky above both pads clear of structures and cables. Flights carry up to eight parcels or 96 kg, whichever comes first.
@@ -13,6 +13,12 @@ Use **Schedule** to pause, change the headway or set a minimum shipment. **Recal
 For Terns and freight trains, set the outward and return minimums and wait limits independently. A powered vehicle starts its wait when the timetable permits loading. At the limit it can take a partial load. Without a limit the vehicle waits for the outward minimum, then skips a short return pickup to get home. **Dispatch priority** breaks ties for unbooked cargo and receiving space.
 
 Choose **Receiving storage** or **Home storage** to reserve space at one depot or tank. Schedule edits apply to new pickups. Use **Redirect booked loads** to let vehicles already carrying cargo unload at any compatible powered store in the receiving yard. During a shelter order, deliveries can still arrive and vehicles can return empty. **Freight meter** counts unloaded goods for throughput and actual departures for load percentage.
+
+## Through service
+
+Append stations and signal posts in running order. Choose a passing track at a signal on an 81 m clear approach. The service builds the divergent track on commission and rejoins the protected alignment. A second physical station within 40 m can take a different service independently.
+
+Each through platform has a dwell time and outbound and return unloading limits. A zero limit keeps it open for passengers. Press **Board** when the doors open. Disembark before departure. If there is no space or power, the remaining cargo stays on the train. A sealed container travels intact to the terminal.
 
 ## Flying urgent cargo
 

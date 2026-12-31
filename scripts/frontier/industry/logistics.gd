@@ -476,7 +476,8 @@ static func material_cost(kind:String,length:float,tier:int=1,hose:=false)->Dict
 
 func span_limit(kind:String,a:int,b:int)->float:
 	if kind!="power":return 240.
-	return 1401. if machines[a].kind=="pylon" and machines[b].kind=="pylon" else 185.
+	if machines[a].kind=="substation" and machines[b].kind=="substation":return 2401.
+	return 1401. if machines[a].kind in ["pylon","substation"] and machines[b].kind in ["pylon","substation"] else 185.
 
 func can_wire(kind:String,a:int,b:int,filter:String="",tier:int=1,via:Array=[],replace:int=0)->String:
 	if a==b:return "Choose two different installations"
@@ -544,8 +545,11 @@ func _profile(line:Dictionary)->void:
 	for point:Vector3 in line.path:rise=maxf(rise,point.y-line.path[0].y)
 	line.head=(84. if machines[line.a].kind=="pump" else 12.)-rise
 	if line.kind=="power":
-		var trunk:bool=machines[line.a].kind=="pylon" and machines[line.b].kind=="pylon"
-		line.limit=360 if trunk else 64
+		var trunk:bool=machines[line.a].kind in ["pylon","substation"] and machines[line.b].kind in ["pylon","substation"]
+		var header:bool=machines[line.a].kind in ["solar_tower","reactor_hall"] or machines[line.b].kind in ["solar_tower","reactor_hall"]
+		line.limit=360 if trunk else 192 if header else 64
+		for id in [line.a,line.b]:
+			if machines[id].kind=="substation":line.limit=mini(line.limit,machines[id].get("feeder",192))
 		line.loss=minf(.25,line.length*(.000028 if trunk else .00019))
 
 

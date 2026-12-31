@@ -3,6 +3,7 @@ extends RefCounted
 ## in the field. Opening it never moves stock or awards a discovery.
 const D:=preload("res://scripts/frontier/ui/draft.gd")
 const F:=preload("res://scripts/frontier/ui/folio.gd")
+const Cores:=preload("res://scripts/frontier/sim/cores.gd")
 const Kit:=preload("res://scripts/frontier/sim/mining_kit.gd")
 
 static func method(w:Node,key:String,compact:=false)->String:
@@ -35,12 +36,13 @@ static func populate(b)->void:
 			"Build","View bill","",b.TEXT,{"frost":true})
 		b.row("pulse","Scan free patches","Shallow ice","Use the nearest free patch for a new station. Full-scale mining requires a separate industrial water ice seam.","Scan ice")
 		return
-	var unit:Dictionary=w.net.extraction(key)
+	var nearby:=Cores.site(w,key)
+	var unit:Dictionary=w.net.extraction(key,100,nearby.get("grade",100))
 	if not unit:return
-	b.heading(w.item(key),"Mining kit   /   Permanent seam",[],false)
+	b.heading(w.item(key),"Mining kit   /   "+(Cores.Grade.phrase(nearby.get("grade",100)) if nearby else "Permanent seam"),[],false)
 	var supply:Dictionary=w.works.available(w.actor.position)
 	for kit in Kit.options(w.net,key):
-		var price:=Kit.estimate(w,key,kit,supply)
+		var price:=Kit.estimate(w,key,kit,supply,nearby.get("grade",100))
 		var needed:int=w.net.total(price.gap)
 		var flag:="LISTED" if price.listed else "%d SHORT"%needed if needed else "READY"
 		var action:="Open list" if price.listed else "Add to list"
@@ -50,6 +52,7 @@ static func populate(b)->void:
 		var source:String={"mine":"Solar and storage","portable":"Cell and bank","gallery":"Two banks at 75% drive","grid":"Power lead"}[kit]
 		b.row("kit/"+kit,Kit.NAMES[kit],"%s    /    %.1f kg"%[source,price.kg],"",action,"Price kit",flag,
 			b.OKAY if price.ready and not needed else b.WARN,{"quote":price})
+	Cores.add_row(b,key,nearby)
 	var accessible:bool=unit.era<=w.era()
 	b.row("install",unit.name,"%.2f kW    /    %.2f per min"%[unit.kw,unit.rate],"",
 		"Equip" if accessible else "See unlock","Plan machine","" if accessible else "ERA %02d"%(unit.era+1),
@@ -61,6 +64,9 @@ static func populate(b)->void:
 static func invoke(b,id:String,aux:bool)->void:
 	var w:Node=b.w
 	var key:String=b.context.item
+	if id.begins_with("cores/"):
+		Cores.action(b,key)
+		return
 	if id=="intake":
 		if aux:b.child("plan",{"design":"oxy_station"})
 		elif w.freight.riding:b.tip("Dismount before building")

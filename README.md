@@ -14,6 +14,8 @@ Lunar Frontier is an original offline, single-player game for Linux and Windows.
 
 Store hand samples in a field crate. Run a belt directly from a miner to a launch pad, configure a train for mixed cargo or exchange whole containers. See [storage and loading](docs/FRONTIER.md#store-and-ship-cargo).
 
+Compare **Map → Regions** to choose where to expand. Bring a sample back for local refining, or lay tracks to richer seams, schedule multi-stop freight and keep the town supplied during a planned outage. See [the regional engineering guide](docs/FRONTIER.md#keep-the-town-supplied).
+
 Choose between a field oxygen station and a first home at touchdown. Prove a water and electricity supply before you count on Hearth for recovery. As the colony grows, manage district supplies, measure real factory output, commission plant upgrades and investigate two missing survey teams. See [the new controls](docs/FRONTIER.md) and [current verification](docs/QA.md). The [previous release report](docs/RELEASE_QA.md) covers 2.0.
 
 Use the [offline process book](tools/line_book/README.md) to work out a line's ingredients, machines, power and transport. The [flight log](tools/flight_log/README.md) follows a recorded colony through the ending. It includes the unmodified saves and a Linux helper to try a checkpoint in a fresh temporary profile.

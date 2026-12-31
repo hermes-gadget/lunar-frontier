@@ -41,6 +41,7 @@ static func draw(b,outer:Rect2,e:Dictionary)->void:
 	if Seam.draw(b,r,e):return
 	if LoadControl.draw(b,r,e):return
 	if Bench.draw(b,r,e):return
+	if b.page=="dispatch" and RailSurvey.junction(b,r,e):return
 	if b.page=="dispatch" and b.context.has("survey") and e.id in ["confirm","obstacle"]:
 		RailSurvey.draw(b,r,e,D.note)
 		return

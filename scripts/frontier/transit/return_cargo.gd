@@ -47,6 +47,7 @@ static func valid(record:Dictionary)->bool:
 	if not lines is Dictionary or not fleet is Dictionary:return false
 	for line in lines.values():
 		if not line is Dictionary or not Policy.valid_line(line):return false
+		if not preload("res://scripts/frontier/transit/calls.gd").valid(record,line):return false
 		if not line.get("recent",[]) is Array:return false
 		for entry in line.get("recent",[]):
 			if not entry is Array or entry.size() not in [2,4]:return false
@@ -70,6 +71,7 @@ static func valid(record:Dictionary)->bool:
 		if line.has("return_runs") and (not line.return_runs is int or line.return_runs<0):return false
 	for v in fleet.values():
 		if not v is Dictionary or not Policy.valid_vehicle(v):return false
+		if not preload("res://scripts/frontier/transit/calls.gd").valid_train(lines.get(v.get("line"),{}),v):return false
 		if v.has("secured_at") or v.has("dropoff"):
 			if _items.is_empty():_items=Catalog.new().items
 			var booked:Dictionary=lines.get(v.get("line"),{})

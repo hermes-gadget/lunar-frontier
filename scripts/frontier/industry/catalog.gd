@@ -133,6 +133,8 @@ func _init() -> void:
 		process(case_id,"chemical",era,9.,{key:1,"drum":1},{case_id:1},"Bottle "+items[key].name.to_lower())
 		process("open_"+key,"chemical",era,8.,{case_id:1},{key:1,"drum":1},"Unpack "+items[key].name.to_lower())
 	preload("res://scripts/frontier/industry/specialists.gd").populate(self)
+	preload("res://scripts/frontier/industry/concentrates.gd").populate(self)
+	preload("res://scripts/frontier/industry/utilities.gd").populate(self)
 	# Derive the upper bound for the packed load after instrument methods and
 	# co-products have been added. No process can regenerate its raw feedstock.
 	for pass_id in 40:

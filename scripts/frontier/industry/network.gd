@@ -15,6 +15,7 @@ const INDUSTRIAL_KW:=75.
 const INDUSTRIAL_HOLD:=60.
 const BOIL_INTERVAL:=90.
 const INSULATED_RATE:=.02
+var terrain_blocked:=Callable()
 var roadheader:=Callable()
 var grid:=Grid.new()
 var life:=Life.new()
@@ -39,12 +40,12 @@ func extraction_era(key:String)->int:
 	if kind=="" or key not in recipes:return 99
 	return maxi(cards[kind].era,recipes[key].era)
 
-func extraction(key:String,pace:=100)->Dictionary:
+func extraction(key:String,pace:=100,grade:=100)->Dictionary:
 	# The survey and the installed machine use the same cycle ticks, drive
 	# overhead and recipe gate. An early return is not a production unlock.
 	var machine:=extractor_for(key)
 	if machine=="" or key not in recipes:return {}
-	var setup:={"boost":0,"recovery":0,"recipe":key,"pace":pace}
+	var setup:={"boost":0,"recovery":0,"recipe":key,"pace":pace,"grade":grade}
 	var seconds:=cycle_seconds(setup)
 	var batch:int=recipes[key].outputs[key]
 	return {"key":key,"machine":machine,"name":cards[machine].name,"hand":hand_mineable(key),
@@ -161,6 +162,9 @@ func remove(id:int)->Dictionary:
 	merge(stock,machines[id].batch)
 	faults.forget(id)
 	life.forget(id)
+	if machines[id].kind=="rectenna":
+		for other:Dictionary in machines.values():
+			if other.kind=="beam_dish" and other.get("target",0)==id:other.erase("target")
 	machines.erase(id)
 	revision+=1
 	return stock
@@ -444,7 +448,7 @@ static func advance_heat(m:Dictionary,group:Dictionary,dt:=TICK)->void:
 	# interval. Preserve the half-second response for a constant heat load.
 	var power:float=m.kw if m.powered else 0.
 	if m.has("jacket") and m.powered:power=maxf(0.,power-m.jacket.flow)
-	if m.kind=="fission":power=m.generation*.4
+	if m.kind in ["fission","reactor_hall"]:power=m.generation*.4
 	var heat_load:=maxf(0.,power-4.)
 	var shared:=clampf(group.cooling/maxf(.001,group.dissipation),0.,1.)
 	if m.cooling>0.:m.cooling=maxf(0.,m.cooling-dt)
@@ -485,13 +489,17 @@ func _operate(m:Dictionary)->void:
 	if m.powered and m.kind=="consumer" and m.get("charger_kw",0.)>0.:
 		m.charger_kj=float(m.get("charger_kj",0.))+minf(m.kw,m.charger_kw)*TICK
 	_thermal(m)
-	if not m.enabled:m.status="Isolated"
+	if m.id==grid.withheld:m.status="Town continuity test"
+	elif not m.enabled:m.status="Isolated"
 	elif not m.commissioned:m.status="Awaiting commissioning"
 	elif m.tripped:m.status="Thermal trip • automatic reset below 45 °C"
 	elif m.get("hold_reason","")!="":m.status=Rules.status(m)
 	elif Holds.owns(m) and (m.powered or m.kind=="field_crate"):
 		m.status=Holds.status(items,m)
 		m.running=m.powered and Holds.has_box(m)
+	elif m.kind in Grid.Plant.KINDS and m.kind!="district_heat":
+		m.status=Grid.Plant.status(m)
+		m.running=m.powered
 	elif not m.powered:
 		if m.kind in ["solar","tracking","iris"]:m.status="In terrain shadow"
 		elif m.kind=="receiver":m.status="Awaiting orbital pass"
@@ -605,7 +613,8 @@ func nominal_kw(m:Dictionary,percent:=0,recipe:="")->float:
 
 static func _interval(m:Dictionary,r:Dictionary,percent:=0)->float:
 	var pace:int=m.get("pace",100) if percent==0 else percent
-	return r.seconds/[1.,1.25,1.5,2.][clampi(m.boost,0,3)]*(100./pace)
+	var seconds:float=r.seconds/[1.,1.25,1.5,2.][clampi(m.boost,0,3)]*(100./pace)
+	return seconds*100./m.grade if m.has("grade") else seconds
 
 
 func cycle_seconds(m:Dictionary,recipe:="",percent:=0)->float:
@@ -845,6 +854,8 @@ func restore(data:Dictionary,sites:Dictionary={})->bool:
 				if boxes.has(m.box_id):return false
 				boxes[m.box_id]=true
 		if m.kind!="consumer" and m.kind not in cards:return false
+		if not Grid.Plant.valid(m,data.machines):return false
+		if m.has("grade") and (m.kind not in ["digger","bore"] or not m.grade is int or m.grade<75 or m.grade>165):return false
 		if not m.get("pace",100) is int or m.get("pace",100) not in SPEEDS:return false
 		if m.kind=="roadheader" and not Course.valid_job(m):return false
 		if not valid_recovery(m):return false

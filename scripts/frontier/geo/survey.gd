@@ -1,6 +1,8 @@
 extends RefCounted
 ## Fixed industrial geology and per-expedition field discoveries. Stable IDs
 ## survive a changed point of entry or a different order of streamed chunks.
+const Provinces:=preload("res://scripts/frontier/geo/provinces.gd")
+var regional:=true
 const Bed=preload("res://scripts/frontier/geo/bedrock.gd")
 const Probes:=preload("res://scripts/frontier/geo/expedition_find.gd")
 const SPAWNS=["Landing Bench","Meridian Ridge","Frost Basin","Tycho Scar","Hollow Highlands"]
@@ -57,6 +59,7 @@ func _seam(label:String,index:int,p:Vector2,tier:int)->void:
 	var item:String=ITEMS[index]
 	_mark("vein_%d_%d"%[int(p.x),int(p.y)],"seam",item,_surface(p),-1,tier,
 			label+" · "+TITLES[item])
+	if regional:deposits.back().grade=Provinces.GRADE[SPAWNS.find(label)][index]
 
 
 func _district(i:int,record:Array)->void:
@@ -211,7 +214,8 @@ func _survey_finds()->void:
 			_mark("%s_%03d"%[item,j],"rare",item,point,1,grade,title)
 
 
-func generate(bed:Bed,world_seed:int,removed:Dictionary)->void:
+func generate(bed:Bed,world_seed:int,removed:Dictionary,graded:=true)->void:
+	regional=graded
 	field=bed
 	taken=removed.duplicate()
 	rng.seed=world_seed
@@ -220,8 +224,17 @@ func generate(bed:Bed,world_seed:int,removed:Dictionary)->void:
 	for c:Array in data.caves:_gallery(c[0],Vector2(c[1],c[2]),c[3],c[4],c[5],c[6],c[7],true)
 	for j in range(14,20):
 		var c:=caves[j]
-		# Both deep metals occur at the poles of the region. Routes are a
-		# delivery decision rather than a random search for a required vein.
+		if regional:
+			var row:Array=Provinces.DEEP[j-14]
+			var commodity:String=row[0]
+			var place:Vector3=c.center
+			place.y=field.below(place+Vector3.UP*.65)
+			_mark("lode_%d"%j,"seam",commodity,place,-1,3,c.name+" · "+TITLES[commodity])
+			deposits.back().grade=row[1]
+			deposits.back().formation=row[2]
+			continue
+		# Preserve the paired anchors of existing colonies, including
+		# their saved machinery, cut masks and map references.
 		for m in 2:
 			var direction:Vector2=c.axis*(-4. if m==0 else 4.)
 			var pt:Vector3=c.center+Vector3(direction.x,.65,direction.y)

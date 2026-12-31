@@ -13,12 +13,13 @@ const MAX_SPAN_HEIGHT:=29.
 const Flight=preload("res://scripts/frontier/transit/ballistic.gd")
 
 
-static func build(w,a:Dictionary,b:Dictionary,via:Array,trail:Array,platforms:Dictionary={},traffic:Dictionary={})->Dictionary:
+static func build(w,a:Dictionary,b:Dictionary,via:Array,trail:Array,platforms:Dictionary={},traffic:Dictionary={},siding:Dictionary={})->Dictionary:
 	var p:Vector3=a.pos
 	var q:Vector3=b.pos
 	if p.distance_to(q)<MIN_DISTANCE:return {"error":"Keep stops at least 48 m apart"}
 	var route:=[]
 	var signals:=[]
+	var intermediate:={}
 	var profile:Dictionary
 	match a.kind:
 		"terminal":
@@ -37,13 +38,53 @@ static func build(w,a:Dictionary,b:Dictionary,via:Array,trail:Array,platforms:Di
 			route.append(p)
 			for uid in via:
 				var m:Dictionary=w.works.sites.get(uid,{})
-				if m.get("kind")!="signal" or uid in signals:return {"error":"Invalid or repeated signal"}
+				if m.get("kind") not in ["signal","station"] or uid in signals or uid in [a.id,b.id]:return {"error":"Invalid or repeated stop or signal"}
+				if m.kind=="station":
+					if intermediate.size()>=preload("res://scripts/frontier/transit/calls.gd").LIMIT:return {"error":"Use up to eight intermediate stations"}
+					intermediate[uid]=true
 				route.append(m.pos)
 				signals.append(uid)
 			route.append(q)
 			# A later service at an existing station must use the track
 			# through its gantry. Ease out to a switch beyond the platform.
 			var skip_origin:=false
+			# Insert straight throats on either side of a station. The marked
+			# centre stays exactly on the platform after the bends are eased.
+			var select:=[]
+			if intermediate or siding:
+				var original:=route.duplicate()
+				route=[p]
+				for idx in signals.size():
+					var uid:int=signals[idx]
+					var point:Vector3=original[idx+1]
+					if uid in siding:
+						# A diverging service gets its own length of rail. Keep the
+						# adjacent main track open between the two protected frogs.
+						var lead:Vector3=(point-original[idx]).slide(Vector3.UP)
+						var exit:Vector3=(original[idx+2]-point).slide(Vector3.UP)
+						if minf(lead.length(),exit.length())<81. or lead.normalized().dot(exit.normalized())<.96:
+							return {"error":"Signal %03d needs a straight 81 m approach on both sides for a siding. Move the post or use the main track."%uid}
+						var offset:Vector3=(lead.normalized()+exit.normalized()).normalized().cross(Vector3.UP)*float(siding[uid])*7.4
+						for i:int in [-1,0,1]:
+							if i==0:select.append(route.size()-1)
+							route.append(point+offset+(lead if i<0 else exit).normalized()*float(i)*28.)
+						continue
+					if not intermediate.has(uid):
+						select.append(route.size()-1)
+						route.append(point)
+						continue
+					var inbound:Vector3=(point-original[idx]).slide(Vector3.UP)
+					var outbound:Vector3=(original[idx+2]-point).slide(Vector3.UP)
+					if minf(inbound.length(),outbound.length())<41.:return {"error":"Leave 41 m clear on both sides of "+str(uid)}
+					var axis:Vector3=platforms.get(uid,(inbound.normalized()+outbound.normalized()).normalized())
+					if axis.dot(inbound)<0.:axis=-axis
+					if axis.dot(inbound.normalized())<.4 or axis.dot(outbound.normalized())<.4:
+						return {"error":"Add a signal to straighten the approach to platform %d"%uid}
+					route.append(point-axis*16.)
+					select.append(route.size()-1)
+					route.append(point)
+					route.append(point+axis*16.)
+				route.append(q)
 			var first:Vector3=route[1]
 			var last:Vector3=route[-2]
 			for start in [true,false]:
@@ -60,6 +101,10 @@ static func build(w,a:Dictionary,b:Dictionary,via:Array,trail:Array,platforms:Di
 				if start:skip_origin=true
 			profile=_rail(w,route)
 			if not profile.has("error") and skip_origin:profile.markers.pop_front()
+			if not profile.has("error") and (intermediate or siding):
+				var original:Array=profile.markers
+				profile.markers=[]
+				for idx in select:profile.markers.append(original[idx])
 		"hopper":
 			profile=Flight.plan(w,a,b,traffic)
 		_:return {"error":"Choose an origin terminal"}
@@ -82,6 +127,14 @@ static func build(w,a:Dictionary,b:Dictionary,via:Array,trail:Array,platforms:Di
 	var result:={"error":"","path":path,"length":length,"offsets":offsets,"blocks":boundaries,
 		"duration":seconds,"signals":limits,"via":signals,"kind":a.kind,"a":a.id,"b":b.id}
 	if a.kind=="station":result.bed=profile.bed
+	if intermediate:
+		result.calls=[]
+		for uid in intermediate:
+			var point:Vector3=sample(result,limits[uid])
+			if absf(point.y-w.works.sites[uid].pos.y-BED_HEIGHT)>1.05:
+				return {"error":"Track would miss platform %03d. Level the approach or move the stop."%uid}
+			result.calls.append(preload("res://scripts/frontier/transit/calls.gd").ticket(uid,limits[uid]))
+	if siding:result.siding=siding.duplicate()
 	if a.kind=="hopper":result.ballistic=profile.ballistic
 	return result
 

@@ -146,7 +146,7 @@ func _align(s:Dictionary)->void:
 		if line.a==s.id or line.b==s.id:
 			var at:float=0. if line.a==s.id else line.length
 			heading=Profile.sample(line,at+3.5)-Profile.sample(line,at-3.5)
-		elif s.kind=="signal" and line.get("signals",{}).has(s.id):
+		elif s.kind in ["signal","station"] and line.get("signals",{}).has(s.id):
 			var at:float=line.signals[s.id]
 			var center:=Profile.sample(line,at)
 			body.position=center-Vector3.UP*.44
@@ -310,6 +310,7 @@ func refresh(eye:Vector3)->void:
 		if v.mode in ["home","away"]:
 			if v.id==rider:berths[line.a if v.mode=="home" else line.b]=true
 			continue
+		if v.has("doors"):berths[v.doors]=true
 		if v.s<9.:berths[line.a]=true
 		if line.length-v.s<9.:berths[line.b]=true
 	for v:Dictionary in d.fleet.values():

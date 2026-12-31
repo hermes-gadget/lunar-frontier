@@ -3,14 +3,15 @@ extends RefCounted
 ## rover and freight continue to move. Keep pins independent of these rows.
 const Cavern:=preload("res://scripts/frontier/geo/cavern.gd")
 const Sounding:=preload("res://scripts/frontier/geo/sounding.gd")
-const HEADINGS:=["SURVEY","CAVE SURVEY","POWER GRIDS","DELIVERIES","ATMOSPHERES","INSTALLATIONS"]
+const HEADINGS:=["SURVEY","CAVE SURVEY","POWER GRIDS","DELIVERIES","ATMOSPHERES","INSTALLATIONS","INDUSTRIAL SURVEY"]
 const EMPTY:=[
 	"Pulse the material scanner to bring three nearby readings onto the map.",
 	"Approach a cave entrance to chart it. The slice control reveals terrain at the selected height.",
 	"Build a generator and connect the first machine to see grid loads and available power.",
 	"Connect machines or start a freight service to see deliveries over the last minute.",
 	"Build a room or seal a factory hall to see its air supply.",
-	"Place your first structure to add it to the site register."
+	"Place your first structure to add it to the site register.",
+	"No regional survey available."
 ]
 
 static func _row(p:Vector3,name:String,detail:String,alarm:=false)->Dictionary:
@@ -163,6 +164,16 @@ static func status(w:Node,layer:int)->Array:
 				var right:float=w.actor.position.distance_squared_to(b.pos)
 				return left<right if left!=right else a.pin.id>b.pin.id)
 			rows.append_array(cases)
+		6:
+			var focus:=preload("res://scripts/frontier/geo/provinces.gd").FOCUS
+			var rates:=["Level manufacturing sites","135% silica   /   High sun","165% ice   /   Deep shade","140% iron   /   165% ilmenite","150% sulphur   /   Caves"]
+			var samples:=["press","solar_tower","oxy_station","furnace","bore"]
+			for i in w.geo.survey.landings.size():
+				var p:Vector3=w.geo.survey.landings[i]
+				var row:=_row(p,focus[i][0],rates[i] if w.geo.survey.regional else focus[i][1])
+				row.design=samples[i]
+				row.hint=focus[i][2]
+				rows.append(row)
 	return rows
 
 static func galleries(w:Node)->Array:

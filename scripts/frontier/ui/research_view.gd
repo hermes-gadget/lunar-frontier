@@ -23,6 +23,7 @@ static func _specimen(b,e:Dictionary)->String:
 	match e.id.get_slice("/",0):
 		"tech":return TOPICS[key][0]
 		"probe","evidence":return e.details.item
+		"cores":return key
 		"method":return b.w.net.recipes[key].outputs.keys()[0]
 		"search","blank","terminal":return "instrument" if e.id=="search" else "log" if e.id=="blank" else "transceiver"
 	for k in ["crystal","inclusion","instrument","log"]:

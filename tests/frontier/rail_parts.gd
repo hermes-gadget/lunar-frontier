@@ -34,4 +34,9 @@ func deliver()->bool:
 
 func exercise()->void:
 	if not await join_campaign():finish();return
+	# This is a late chapter in tools/frontier.py. A fresh settlement
+	# cannot supply the railway. Fail explicitly before looking up sites.
+	if not verify(w.works.count("digger")>0 and w.works.count("depot")>0,"Resume grid_return before rail_parts"):
+		finish()
+		return
 	await close_leg(await deliver() if "--deliver" in OS.get_cmdline_user_args() else await change_shift())

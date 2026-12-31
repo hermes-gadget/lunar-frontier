@@ -64,6 +64,8 @@ static func draw(b,r:Rect2,e:Dictionary,notes:Callable)->void:
 	var fault:=D.RED if failed else D.GREEN
 	var receipt:Dictionary=e.details.get("receipt",{})
 	var title:="Track clearance" if failed else "Service survey"
+	if not failed and (line.has("siding") or line.has("calls")):
+		label+="   /   Stops %d   ·   Sidings %d"%[line.get("calls",[]).size(),line.get("siding",{}).size()]
 	D.heading(b,r,label,title,Sounding.distance(q.length),fault)
 	var plot:=Rect2(r.position+Vector2.DOWN*137.,Vector2(r.size.x,clampf(r.size.y*.262,148.,227.)))
 	_plot(b,plot,line,q)
@@ -113,3 +115,77 @@ static func draw(b,r:Rect2,e:Dictionary,notes:Callable)->void:
 	info.append(q.draw)
 	info.append("Set traction limits in Schedule. Slower trains draw less power.")
 	notes.call(b,Rect2(r.position.x,y,r.size.x,r.end.y-y),"\n".join(info))
+
+# A diagram of the chosen running order. It is intentionally topological.
+# The confirmation page supplies the actual distance and elevation plot.
+static func junction(b,r:Rect2,e:Dictionary)->bool:
+	var action:String=e.id.get_slice("/",0)
+	if action not in ["via","siding","berth","dwell","drop","collect","platform"]:return false
+	var id:=int(e.id.get_slice("/",1))
+	var d=b.w.freight.transit
+	var c:Dictionary=b.context
+	var pt:Dictionary=d.stops.get(id,{})
+	if pt.is_empty():return false
+	var line:Dictionary=d.lines.get(c.get("line",0),{})
+	var start:int=line.get("a",c.get("id",0))
+	if start not in d.stops:return false
+	var order:Array=[start]+line.get("via",c.get("via",[]))
+	var branch:Dictionary=line.get("siding",c.get("siding",{}))
+	var added:bool=id in order
+	if not added:order.append(id)
+	if line:order.append(line.b)
+	var where:int=order.find(id)
+	var n:=mini(order.size(),6)
+	var first:=clampi(where-n/2,0,order.size()-n)
+	var station:bool=pt.kind=="station"
+	D.heading(b,r,d.label(id) if action!="via" else ("Station" if station else "Signal"),e.name,e.note,D.GREEN)
+	var board:=Rect2(r.position+Vector2(0,135),Vector2(r.size.x,clampf(r.size.y*.371,174.,295.)))
+	b.draw_rect(board,D.DARK)
+	var led:=S.READY
+	var x0:=board.position.x+69.
+	var stride:=(board.size.x-138.)/maxi(1,n-1)
+	var mid:=board.get_center().y
+	var lane:=Vector2(x0,mid)
+	var end:=lane+Vector2(stride*(n-1),0)
+	var stamp:="SERVICE %03d"%line.id if line else ("PROPOSED CALL" if not added and station else "PROPOSED ROUTE")
+	b.copy(board.position+Vector2(21,26),stamp,18,D.SILVER,b.strong)
+	b.copy(Vector2(board.end.x-21,board.position.y+26),"OUTBOUND   →",18,led,b.strong,1.)
+	if first>0:b.draw_dashed_line(lane-Vector2.RIGHT*58,lane,D.SILVER,3.,8.)
+	if first+n<order.size():b.draw_dashed_line(end,end+Vector2.RIGHT*58,D.SILVER,3.,8.)
+	b.draw_line(lane,end,led,5.,true)
+	for j in n:
+		var stop:int=order[first+j]
+		var loc:Dictionary=d.stops.get(stop,{})
+		if loc.is_empty():continue
+		var current:=stop==id
+		var side:int=branch.get(stop,0)
+		var ink:=D.ORANGE if current else led
+		var mark:=lane+Vector2.RIGHT*(j*stride)
+		var node:=mark
+		if side!=0:
+			var reach:=minf(stride*.44,64.)
+			node.y+=side*30.
+			b.draw_polyline(PackedVector2Array([mark-Vector2.RIGHT*reach,node-Vector2.RIGHT*reach*.5,node+Vector2.RIGHT*reach*.5,mark+Vector2.RIGHT*reach]),ink,5.,true)
+		if loc.kind=="station":
+			b.draw_circle(node,15.,D.DARK)
+			b.draw_arc(node,14.,0.,TAU,24,ink,5.,true)
+			if current:b.draw_circle(node,6.,ink)
+		else:
+			b.draw_rect(Rect2(node-Vector2(6,10),Vector2(12,20)),ink)
+		var name:="Platform" if loc.kind=="station" else ("Siding" if side else "Signal")
+		S.fit(b,Vector2(mark.x,board.end.y-36),name,17,minf(116.,stride-8.),D.SILVER,b.strong,.5,14)
+		b.copy(Vector2(mark.x,board.end.y-15),"%03d"%stop,19,ink,b.strong,.5)
+	var place:String=d.label(start)
+	var y:=board.end.y+22.
+	var dist:float=pt.pos.distance_to(d.stops[start].pos)
+	var distance:="%.0f m straight from %s"%[dist,place]
+	if line and line.signals.has(id):distance="%.0f m by rail from %s"%[line.signals[id],place]
+	var heading:="%s   /   %s"%[distance,"Stop both ways" if station else ("Passing track" if branch.has(id) else "Main track")]
+	S.fit(b,Vector2(r.position.x,y),heading,23,r.size.x,D.INK,b.strong)
+	D.rule(b,Vector2(r.position.x,y+25.),r.size.x)
+	var body:=Rect2(r.position.x,y+41.,r.size.x,r.end.y-y-41.)
+	var text:String=e.description
+	if not line and action=="via" and not station:
+		text+="\n\n"+("Choose Passing track below the signal to add a siding." if added else "Append the signal to choose a passing track.")
+	D.note(b,body,text)
+	return true

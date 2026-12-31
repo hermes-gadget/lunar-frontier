@@ -88,7 +88,10 @@ func _find_crossings()->void:
 		# several metres apart. The routes still share that switch.
 		for signal_id:int in line.signals:
 			var at:float=line.signals[signal_id]
-			var users:Array=markers.get_or_add(signal_id,[])
+			# The same switch post can serve the parallel tracks. Their
+			# approaches still conflict where the physical rails converge.
+			var lane:int=line.get("siding",{}).get(signal_id,0)
+			var users:Array=markers.get_or_add(Vector2i(signal_id,lane),[])
 			for peer:int in users:
 				var peer_at:float=d.lines[peer].signals[signal_id]
 				var covered:=false
@@ -113,6 +116,9 @@ func _compile(line:Dictionary,back:bool)->Array:
 		# getting on or off retains the platform until the apron is safe.
 		junctions.append({"enter":0.,"clear":5.+GUARD,"code":"P%d"%origin,"name":"Platform %d"%origin})
 		junctions.append({"enter":line.length-5.-GUARD,"clear":line.length+GUARD,"code":"P%d"%terminus,"name":"Platform %d"%terminus})
+		for mid in line.get("calls",[]):
+			var center:float=line.length-mid.at if back else mid.at
+			junctions.append({"enter":center-5.-GUARD,"clear":center+5.+GUARD,"code":"P%d"%mid.id,"name":"Platform %d"%mid.id})
 		var count:int=line.blocks.size()-1
 		var start:=0.
 		for i in count:

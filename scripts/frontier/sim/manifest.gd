@@ -4,7 +4,7 @@ const Pilot:=preload("res://scripts/frontier/sim/pilot_record.gd")
 const Collection:=preload("res://scripts/frontier/sim/specimens.gd")
 const Drawers:=preload("res://scripts/frontier/hab/drawers.gd")
 const DISTRICTS:=["Landing Bench","Meridian Ridge","Frost Basin","Tycho Scar","Hollow Highlands"]
-const BRIEF:=["Level shelves · balanced deposits · long sightlines", "Long daylight · steep freight approaches", "Nearby ice · long periods of shade", "Metal-rich cliffs · scarce volatiles", "Early cave access · broken ground"]
+const BRIEF:=["Level factory sites · balanced starter seams", "Long daylight · 135% silica · steep approaches", "165% ice · long periods of shade", "140% iron · 165% ilmenite · scarce volatiles", "150% sulphur · cave access · broken ground"]
 const Carrier:=preload("res://scripts/frontier/sim/carrier_record.gd")
 const Trials:=preload("res://scripts/frontier/port/service_trials.gd")
 const Career:=preload("res://scripts/frontier/sim/career.gd")
@@ -51,6 +51,8 @@ static func valid(state:Dictionary)->bool:
 	if not state.actor.get("tucked",false) is bool:return false
 	if state.actor.get("tucked",false) and not state.actor.get("crouched",false):return false
 	if not Collection.valid(state):return false
+	if not Career.Proof.valid(state):return false
+	if not preload("res://scripts/frontier/industry/concentrates.gd").valid(state):return false
 	if not Drawers.valid(state):return false
 	if not Staged.valid(state):return false
 	for k in ["p","v"]:

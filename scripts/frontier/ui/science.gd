@@ -2,6 +2,7 @@ extends RefCounted
 ## Operating data, sample provenance and physical storage share one desk.
 ## Quotes identify each source by ID. Actions check current stock and location.
 const Editions:=preload("res://scripts/frontier/hab/editions.gd")
+const Cores:=preload("res://scripts/frontier/sim/cores.gd")
 const Investigations:=preload("res://scripts/frontier/sim/investigations.gd")
 const USES:={
 	"crystal":"Fit on a working machine under Service → Resonant calibration. Each step increases throughput, power and heat.",
@@ -203,6 +204,7 @@ func finds(b)->void:
 			for serial in w.ops._part_ids[id][key]:
 				var details:=_origin(w,serial)+"\n\n"+str(USES[key])+"\n\nReturn to this machine and select Recover under Service."
 				b.row("fitted/%d/%s"%[id,serial],w.item(key),w.works.site_name(id)+"   /   %03d"%id,details,"Mark on visor","","FITTED")
+	for mineral in Cores.Assays.ASSAYS:Cores.add_row(b,mineral,{},true)
 	if not instrument:
 		var lead:="Install Geology at a Work bench. "
 		if w.career.has("geology"):lead="Geology is installed. "
@@ -223,6 +225,7 @@ func select_find(b,id:String)->void:
 	var parts:=id.split("/")
 	var verb:String=_shown.verb if _shown.get("id")==id else b.current().get("verb","")
 	match parts[0]:
+		"cores":Cores.action(b,parts[1])
 		"search":_visit(b,0,"tech/geology")
 		"probe":
 			if verb=="Analyse probe":b.tip(lab.analyse_probe(w,parts[1]))

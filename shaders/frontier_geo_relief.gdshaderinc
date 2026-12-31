@@ -78,6 +78,22 @@ float sun_blocked(vec3 p, vec3 observer) {
 
 // These are authored linear reflectances. Compatibility shades in the
 // display colour space, including the products of procedural textures.
+// Regional rock chemistry in survey metres. Broad overlapping ejection
+// blankets leave Landing Bench in the unweathered central saddle. The
+// same field colours the scree. It has no dependency on the active start.
+vec4 lunar_provinces(vec2 p) {
+	vec4 a = p.x - vec4(-4020.,3892.,3932.,-4212.);
+	vec4 b = p.y - vec4(-3380.,-3300.,3680.,3812.);
+	return vec4(1.) - smoothstep(vec4(0.68),vec4(1.), (a*a+b*b) / 13104400.);
+}
+
+vec3 parent_rock(vec4 field) {
+	return vec3(1.)+vec3(.175,.143,.11)*field.x
+		+vec3(-.091,.002,.077)*field.y
+		+vec3(-.062,-.156,-.223)*field.z
+		+vec3(-.227,-.211,-.145)*field.w;
+}
+
 vec3 albedo_for_target(vec3 linear) {
 	if (!OUTPUT_IS_SRGB) return linear;
 	linear=max(linear,vec3(0.));

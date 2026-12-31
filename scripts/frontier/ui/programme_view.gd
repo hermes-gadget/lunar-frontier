@@ -326,7 +326,8 @@ static func _objective(b,r:Rect2,e:Dictionary,era:int)->void:
 	var stops:Array=next_stops(b,e)
 	if not stops.is_empty() and not e.details.get("tool",false) and (e.details.has("primary") or not next_routes(b,e).is_empty()):
 		body=body.grow_individual(0,-_next_step(b,body,e),0,0)
-	if e.id=="freight":FreightGoal.draw(b,ObjectivePlates.freight(b,body,e.details),e)
+	if e.id=="continuity":FreightGoal.draw_continuity(b,body,e)
+	elif e.id=="freight":FreightGoal.draw(b,ObjectivePlates.freight(b,body,e.details),e)
 	else:ObjectivePlates.draw(b,body,e)
 	if int(b.get("detail_focus"))==stops.size()-1 and stops.size()>0:
 		b.draw_rect(Rect2(body.position.x-8.,body.position.y-8.,body.size.x+16.,body.size.y+16.),D.FOCUS,false,2.5)

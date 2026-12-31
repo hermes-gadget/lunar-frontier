@@ -325,8 +325,10 @@ func restore(s:Dictionary)->void:
 	ops.restore(s.ops)
 	works.restore(s.construction)
 	net.restore(s.industry,works.sites)
+	preload("res://scripts/frontier/geo/provinces.gd").restore_grades(self)
 	hab.restore(s.hab)
 	career.restore(s.career)
+	career.Proof.apply(self)
 	commission.restore(s)
 	districts.restore(s,true)
 	freight.restore(s.freight)
@@ -982,9 +984,9 @@ func _survey()->void:
 			detail="Hold to recover   ·   0.7 s   ·   Analyse in a powered lab"
 		elif d.kind=="seam" and not net.hand_mineable(d.item):
 			prompt=controls.hint("use")+"   Mining kit   /   "+item(d.item)
-			detail="Extractor required   ·   "+book.Seam.method(self,d.item)
+			detail="%d%% grade   ·   "%d.get("grade",100)+book.Seam.method(self,d.item)+"   /   Cut core"
 		else:
-			var kind_word:="Permanent seam" if d.amount<0 else ("Sample" if d.kind=="sample" else "Seam")+" · %d remaining"%d.amount
+			var kind_word:="Permanent seam   ·   %d%%"%d.get("grade",100) if d.amount<0 else ("Sample" if d.kind=="sample" else "Seam")+" · %d remaining"%d.amount
 			var rate:String="3.25" if d.kind=="seam" else "0.7"
 			prompt=controls.hint("use")+"   "+("Recover" if d.kind=="rare" else "Mine")+"   /   "+item(d.item)
 			detail=kind_word+"   ·   Hold to extract   ·   "+rate+" s per unit"
@@ -1203,6 +1205,7 @@ func _update_sun()->void:
 	geo.illuminate(lighting.direction)
 	net.sun_direction=lighting.direction
 	net.solar_position=solar_position
+	net.terrain_blocked=geo.covers_ray
 
 func solar_position(offset:float)->Vector3:
 	return daylight.direction(elapsed+offset)

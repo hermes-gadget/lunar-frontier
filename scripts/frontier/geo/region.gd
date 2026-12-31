@@ -38,7 +38,7 @@ func configure(seed_value:int,entry:int=0,saved:Dictionary={}) -> void:
 	for id in saved.get("cleared_rocks",[]):
 		if id is Vector3i:_cleared[id]=true
 	bed.load_survey()
-	survey.generate(bed,world_seed,saved.get("taken",{}))
+	survey.generate(bed,world_seed,saved.get("taken",{}),saved.get("graded",not saved.has("version")))
 	deposits=survey.deposits
 	caves=survey.caves
 	spawn=survey.landings[district]
@@ -82,7 +82,7 @@ func _setup()->void:
 
 
 func snapshot()->Dictionary:
-	return {"version":1,"seed":world_seed,"district":district,"taken":survey.taken.duplicate(),
+	return {"version":1,"graded":survey.regional,"seed":world_seed,"district":district,"taken":survey.taken.duplicate(),
 		"edits":bed.edits.duplicate(true),"cleared_rocks":_cleared.keys()}
 
 

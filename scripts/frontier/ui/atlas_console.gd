@@ -1,13 +1,13 @@
 extends "res://scripts/ui/navigator.gd"
-## Survey unit shared by the six polar atlas layers. Cue numbers match
+## Survey unit shared by the polar atlas layers. Cue numbers match
 ## the visor, including when a sample was exhausted after the pulse.
 const Readouts:=preload("res://scripts/frontier/ui/readouts.gd")
 const Sounding:=preload("res://scripts/frontier/geo/sounding.gd")
 const Marks:=preload("res://scripts/frontier/ui/marks.gd")
 const Swatches:=preload("res://scripts/frontier/ui/swatches.gd")
 const Prints:=preload("res://scripts/frontier/ui/prints.gd")
-const MODES:=["Survey","Caves","Power","Freight","Pressure","Sites"]
-const SYMBOL:=["scanner","floor","power","logistics","pressure","sites"]
+const MODES:=["Survey","Caves","Power","Freight","Pressure","Sites","Regions"]
+const SYMBOL:=["scanner","floor","power","logistics","pressure","sites","atlas"]
 const CERAMIC:=Color("ebe8dc")
 const GRAPHITE:=Color("151e23")
 const RECESS:=Color("0d1418")
@@ -70,10 +70,10 @@ func _frame(log_open:=false,placing:=false)->void:
 	_button(Rect2(span.x-191,29,147,52),"back","","Back",inputs.hint("back"))
 	if log_open:return
 	var x:=r.position.x
-	var tw:=(r.size.x-100.)/6.
+	var tw:=(r.size.x-100.)/float(MODES.size())
 	_button(Rect2(x,108,44,54),"layer-prev","","","LB" if inputs.pad else "Q")
 	for i in MODES.size():
-		_button(Rect2(x+51+tw*i,108,tw-4,54),"tab/"+str(i),SYMBOL[i],MODES[i],"",i==layer)
+		_button(Rect2(x+51+tw*i,108,tw-4,54),"tab/"+str(i),SYMBOL[i] if tw>150. else "",MODES[i],"",i==layer)
 	_button(Rect2(r.end.x-44,108,44,54),"layer-next","","","RB" if inputs.pad else "E")
 	draw_rect(r.grow(1),RIM,false,2.)
 

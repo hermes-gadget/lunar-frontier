@@ -837,8 +837,9 @@ func _orders()->void:
 					row("design/mast",goal.title,goal.note,"Power two survey masts at least 120 m apart on the map. One at the factory and another at the ice works make a useful pair. They may share a grid.","Plan relay","Relay guide","DONE" if goal.done else "OPEN",OKAY if goal.done else WARN,{"primary":{"verb":"Plan relay"},"secondary":{"verb":"Relay guide"}})
 					index+=1
 					continue
-				if goal.topic=="freight":
-					FreightGoal.row(self,goal)
+				if goal.topic in ["freight","continuity"]:
+					if goal.topic=="freight":FreightGoal.row(self,goal)
+					else:FreightGoal.continuity(self,goal)
 					index+=1
 					continue
 				if goal.topic in ["crew","watch"]:
@@ -1047,6 +1048,7 @@ func invoke(id:String,aux:bool)->void:
 		"orders":
 			if id=="haul":haul.open(self)
 			elif id=="freight":FreightGoal.visit(self,aux)
+			elif id=="continuity":FreightGoal.operate(self,aux)
 			elif tab==0 and current().get("details",{}).has("invitation"):DistrictPanel.visit_invitation(self,aux)
 			elif tab==0 and current().get("details",{}).has("objective"):Objectives.visit(self,id,aux)
 			elif tab==0 and aux and id=="industry":Manual.article(self,"forecast",2)

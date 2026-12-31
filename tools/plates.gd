@@ -10,6 +10,7 @@ const Prints := preload("res://scripts/frontier/ui/prints.gd")
 const Civic:=preload("res://scripts/frontier/hab/atrium.gd")
 const Structure:=preload("res://scripts/frontier/hab/view.gd")
 const Habitat:=preload("res://scripts/frontier/hab/habitat.gd")
+const UtilityArt:=preload("res://scripts/frontier/industry/utility_art.gd")
 const Workshop:=preload("res://scripts/frontier/industry/workshop_art.gd")
 const Storage:=preload("res://scripts/frontier/industry/hold_art.gd")
 const Factory:=preload("res://scripts/frontier/industry/network.gd")
@@ -122,7 +123,7 @@ func _start() -> void:
 	view.far=120.
 	RenderingServer.viewport_set_update_mode(root.get_viewport_rid(),RenderingServer.VIEWPORT_UPDATE_DISABLED)
 	var net:=Factory.new()
-	for kind in Catalog.CARDS.keys()+["oxy_station","heat_exchanger"]+Storage.Holds.SLOTS.keys()+Workshop.Shops.LINES.keys()+Civic.ROOMS:
+	for kind in Catalog.CARDS.keys()+["oxy_station","heat_exchanger"]+Storage.Holds.SLOTS.keys()+Workshop.Shops.LINES.keys()+Civic.ROOMS+UtilityArt.Utility.KINDS:
 		if not selection.is_empty() and kind not in selection: continue
 		var assembly:Node3D
 		if kind in Civic.ROOMS:
@@ -130,6 +131,15 @@ func _start() -> void:
 			mock.setup(Habitat.new())
 			assembly=mock._spawn({"kind":kind,"pos":Vector3.ZERO,"yaw":0,"color":0,"id":1},true)
 			mock.free()
+		elif kind in UtilityArt.Utility.KINDS:
+			var uid:int=net.machines.size()+1
+			net.add(uid,kind,Vector3.ZERO,0.)
+			var m:Dictionary=net.machines[uid]
+			m.powered=true
+			m.generation=1.
+			assembly=UtilityArt.new()
+			assembly.build(Kit.new(),m,true)
+			assembly.rotation.y=PI
 		elif kind in Workshop.Shops.LINES:
 			var uid:int=net.machines.size()+1
 			net.add(uid,kind,Vector3.ZERO,0.)
@@ -168,7 +178,7 @@ func _start() -> void:
 		var extents:=Rect2()
 		var first:=true
 		var nodes:=assembly.find_children("*","MeshInstance3D",true,false)
-		if assembly is IceTap or assembly is Exchanger or assembly is Storage or assembly is Workshop:nodes.append_array(assembly.find_children("*","MultiMeshInstance3D",true,false))
+		if assembly is IceTap or assembly is Exchanger or assembly is Storage or assembly is Workshop or assembly is UtilityArt:nodes.append_array(assembly.find_children("*","MultiMeshInstance3D",true,false))
 		for n: GeometryInstance3D in nodes:
 			if not n.is_visible_in_tree(): continue
 			var basis:=view.global_transform.affine_inverse()*n.global_transform
@@ -179,6 +189,10 @@ func _start() -> void:
 					extents.position=Vector2(point.x,point.y)
 					first=false
 				else: extents=extents.expand(Vector2(point.x,point.y))
+		if first or extents.has_area()==false:
+			push_error("No geometry in plate for "+kind)
+			quit(1)
+			return
 		var mid:=extents.get_center()
 		if kind in ["cold","dispatch"]:mid.y-=extents.size.y*.021
 		view.position+=view.basis.x*mid.x+view.basis.y*mid.y

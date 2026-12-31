@@ -46,7 +46,7 @@ frontier=(
     frontier/clasts frontier/shore_power frontier/crew_lift frontier/commission frontier/hearth_ledger frontier/seal_console frontier/return_walk
     frontier/interiors frontier/interiors_catalogue frontier/ice_grade frontier/jack_arc frontier/tyre_contacts frontier/lettering frontier/housing frontier/restart_bank
     frontier/cavern frontier/earth_access frontier/earth_rim frontier/gallery_chart frontier/route_changes frontier/cabin_routes frontier/line_fit frontier/rack frontier/collect frontier/track_log frontier/clearance
-    frontier/districts frontier/tern_power frontier/drive_stretch frontier/mix_stress frontier/roadheader frontier/rail_blocks frontier/rail_review frontier/mole_art
+    frontier/districts frontier/tern_power frontier/drive_stretch frontier/mix_stress frontier/roadheader frontier/rail_blocks frontier/through_rail frontier/rail_local frontier/region_atlas frontier/rail_review frontier/mole_art
     frontier/return_freight frontier/road_clearance frontier/return_route frontier/freight_goal
     frontier/hopper frontier/hopper_run frontier/specimens frontier/lithology frontier/contact frontier/industrial_power frontier/drain frontier/case_salvage
     frontier/borer_art frontier/port_access frontier/supply_trace frontier/drawbar frontier/tow frontier/starting_recipe
@@ -61,7 +61,7 @@ frontier=(
     frontier/freight_instruments frontier/launch_readiness frontier/habitat_section frontier/habitat_views frontier/research_plate
     frontier/shift_alerts frontier/rail_hold frontier/room_network settings/focus
     frontier/frost frontier/oxygen_orders frontier/oxygen_plant frontier/survival
-    frontier/thermal_plant frontier/industry_automation frontier/production_meter frontier/shop_floor
+    frontier/thermal_plant frontier/industry_automation frontier/production_meter frontier/shop_floor frontier/regional frontier/core_trip frontier/district_energy frontier/town_supply frontier/regional_works
     frontier/section_service frontier/investigations
     frontier/plan_methods frontier/parts_staging frontier/telemetry frontier/district_watch frontier/neighbourhood frontier/civic_plans frontier/public_deck frontier/town_capacity frontier/relief_chain frontier/freight_policy
     frontier/air_controls

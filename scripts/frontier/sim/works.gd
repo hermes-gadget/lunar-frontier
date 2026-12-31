@@ -14,7 +14,7 @@ const Staged:=preload("res://scripts/frontier/sim/staged_plans.gd")
 const Service:=preload("res://scripts/frontier/sim/section_service.gd")
 const Routing:=preload("res://scripts/frontier/sim/routing.gd")
 const LINKS:=["belt","lift","pipe","power"]
-const COMMISSION:={"fission":16.0,"pad":24.0}
+const COMMISSION:={"fission":16.0,"pad":24.0,"reactor_hall":23.,"reactor_pod":16.,"solar_tower":12.}
 const CREW_CLEARANCE:="Hold steady for the crew to move aside"
 var w:Node
 var cards:={}

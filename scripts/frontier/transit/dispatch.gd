@@ -1,6 +1,7 @@
 extends Node3D
 ## Freight conserves the actual manifests in transit. Movement and interlocks
 ## run on a fixed clock independently of the camera and driver.
+const Calls:=preload("res://scripts/frontier/transit/calls.gd")
 const Mixed=preload("res://scripts/frontier/transit/consignment.gd")
 const Profile=preload("res://scripts/frontier/transit/profile.gd")
 const Road=preload("res://scripts/frontier/transit/road_clearance.gd")
@@ -146,7 +147,7 @@ func bill(kind:String,length:float)->Dictionary:
 	return parts
 
 
-func proposal(a:int,b:int,via:Array=[])->Dictionary:
+func proposal(a:int,b:int,via:Array=[],siding:Dictionary={})->Dictionary:
 	if a not in stops or b not in stops or a==b or stops[a].kind!=stops[b].kind:return {"error":"Choose two stops of the same type"}
 	if stops[a].kind=="terminal" and w.freight.get("recording")==true:
 		return {"error":"Stop Kestrel’s recorder before reviewing the road"}
@@ -156,17 +157,24 @@ func proposal(a:int,b:int,via:Array=[])->Dictionary:
 	if stops[a].kind=="station":
 		for line:Dictionary in lines.values():
 			if line.kind!="station":continue
-			for id:int in [a,b]:
-				if id in platforms or id not in [line.a,line.b]:continue
-				var s:float=0. if id==line.a else line.length
+			for id:int in [a,b]+via:
+				if id in platforms or id not in stops or stops[id].kind!="station":continue
+				if id not in [line.a,line.b] and id not in line.signals:continue
+				var s:float=0. if id==line.a else line.length if id==line.b else line.signals[id]
 				var axis:=Profile.sample(line,s+3.5)-Profile.sample(line,s-3.5)
 				platforms[id]=axis.slide(Vector3.UP).normalized()
-	var result:=Profile.build(w,stops[a],stops[b],via,w.freight.trail,platforms,lines)
+	for uid in siding:
+		if not uid is int or uid not in via or stops.get(uid,{}).get("kind")!="signal" or stops[a].kind!="station" or not siding[uid] is int or absi(siding[uid])!=1:
+			return {"error":"Select a valid siding at a signal on this line"}
+	var result:=Profile.build(w,stops[a],stops[b],via,w.freight.trail,platforms,lines,siding)
 	if result.get("error","")!="":return result
 	if result.kind!="hopper":
 		var conflict:=path_conflict(result)
 		if conflict!="":return {"error":conflict}
 	result.cost=bill(result.kind,result.length)
+	if siding:
+		result.cost.railstock+=siding.size()
+		result.cost.cable+=2*siding.size()
 	return result
 
 
@@ -229,8 +237,9 @@ func set_return(id:int,key:String)->String:
 
 
 func create(a:int,b:int,item:String,via:Array=[],review:Dictionary={})->String:
-	var line:=proposal(a,b,via)
+	var line:=proposal(a,b,via,review.get("siding",{}))
 	if line.error!="":return line.error
+	if line.kind=="station" and review.has("path") and line.path!=review.path:return "Platform or track changed · review the alignment"
 	if line.kind=="terminal" and review and line.path!=review.get("path"):return "Road changed · review the new drive"
 	var bay:=road_ahead(line,0.,false,0.)
 	if bay:return "Move %s off the loading bay first"%bay.name
@@ -620,7 +629,7 @@ func rail_cost(line:Dictionary,item:String,back:Variant=null)->Dictionary:
 	var supply:=motor.rating(stops[line.a])+motor.rating(stops[line.b])
 	var quote:=motor.price(line,kg,supply,_full_mass("station",key)).duplicate()
 	var dwell:=11.+units*.05
-	if line.kind=="station" and w.get("districts") and w.districts.town.enabled(3):
+	if line.kind=="station" and w.get("districts") and w.districts.get("town") and w.districts.town.enabled(3):
 		for id in [line.a,line.b]:
 			var district:int=w.districts.owner(id)
 			if district and w.districts.town.enabled(3,district):dwell-=2.
@@ -720,6 +729,7 @@ func _departure(line:Dictionary,v:Dictionary,back:bool)->void:
 	v.speed=0.
 	v.departed=time
 	v.mode="return" if back else "out"
+	if line.has("calls"):v.next_call=0
 	v.status="Returning" if back else "En route"
 	if not back:line.next=time+line.interval
 
@@ -830,7 +840,10 @@ func _dock(line:Dictionary,v:Dictionary)->void:
 			if not line.enabled:
 				v.status="Paused"
 				return
-			if not rider and v.get("call",station)==station:
+			if line.has("calls") and not rider and home and time<line.next:
+				v.status="Scheduled departure · %d s"%ceili(line.next-time)
+				return
+			if not rider and not line.has("calls") and v.get("call",station)==station:
 				v.status="Awaiting passenger"
 				return
 		_departure(line,v,not home)
@@ -905,6 +918,9 @@ func _dock(line:Dictionary,v:Dictionary)->void:
 
 
 func _travel(line:Dictionary,v:Dictionary)->void:
+	if v.has("doors"):
+		Calls.wait_here(self,line,v)
+		return
 	var back:bool=v.mode=="return"
 	v.status="Returning" if back else "En route"
 	if back and v.has("return_skip"):
@@ -923,13 +939,17 @@ func _travel(line:Dictionary,v:Dictionary)->void:
 			v.speed=0.
 			v.wheel_kw=0.
 			return
-		var clear:=rail.authority(line,v,back)
+		var clear:=minf(rail.authority(line,v,back),Calls.distance(line,v))
 		if clear<.001 and v.blocked:v.draw=false
 		var mass:float=v.load*w.net.items[Returns.item(line,v)].kg if line.item!="" else 0.
 		if v.has("manifest"):mass=Mixed.Bill.weight(w.net.items,v.manifest)
 		if w.freight.train==v.id:mass+=90.
 		motor.drive(line,v,mass,clear,TICK)
+		if Calls.distance(line,v)<.001:
+			Calls.arrive(self,line,v)
+			return
 		if (v.s if back else line.length-v.s)>.001:return
+		v.erase("next_call")
 		v.alight=w.freight.train==v.id
 		if v.alight:line.passengers=int(line.get("passengers",0))+1
 		v.erase("call")
@@ -960,7 +980,7 @@ func _travel(line:Dictionary,v:Dictionary)->void:
 	v.s=0. if back else line.length
 	if back:v.erase("return_skip")
 	v.timer=5. if not back else 4.
-	if line.kind=="station" and w.get("districts") and w.districts.town.enabled(3):
+	if line.kind=="station" and w.get("districts") and w.districts.get("town") and w.districts.town.enabled(3):
 		var district:int=w.districts.owner(line.a if back else line.b)
 		if district and w.districts.town.enabled(3,district):v.timer-=2.
 	v.mode="home" if back else "away"
@@ -1035,7 +1055,14 @@ func instruments(id:int)->Dictionary:
 	panel.speed=v.speed
 	var back:bool=v.mode in ["return","away"]
 	var target:int=line.a if back else line.b
-	if v.mode in ["home","away"]:
+	var stop:=Calls.upcoming(line,v) if v.mode in ["out","return"] else {}
+	if v.has("doors"):
+		panel.prompt=label(v.doors)+"   /   Platform"
+		panel.detail="Dismount here    ·    %d s"%ceili(v.dwell)
+	elif stop:
+		panel.prompt="%s   ·   %.0f m"%[label(stop.id),absf(v.s-stop.at)]
+		panel.detail=v.status
+	elif v.mode in ["home","away"]:
 		panel.prompt=label(line.b if back else line.a)+"    /    Platform"
 		panel.detail="Dismount here · train waiting" if v.get("alight",false) else v.status
 	else:
@@ -1059,10 +1086,10 @@ func passenger(id:int)->Transform3D:
 func platform(id:int)->Vector3:
 	if not fleet.has(id):return Vector3.INF
 	var v:Dictionary=fleet[id]
-	if v.mode not in ["home","away"]:return Vector3.INF
+	if not Calls.boarding(v):return Vector3.INF
 	var line:Dictionary=lines[v.line]
-	var stop:Dictionary=stops[line.a if v.mode=="home" else line.b]
-	if line.kind=="station" and w.freight.train!=id and rail.boarding_hold(v):
+	var stop:Dictionary=stops[v.get("doors",line.a if v.mode=="home" else line.b)]
+	if not v.has("doors") and line.kind=="station" and w.freight.train!=id and rail.boarding_hold(v):
 		return Vector3.INF
 	var tr:=pose(id)
 	var side:=tr.basis.x.slide(Vector3.UP).normalized()

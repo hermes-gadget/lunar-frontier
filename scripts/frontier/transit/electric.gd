@@ -131,6 +131,7 @@ func price(line:Dictionary,kg:float,kw:float,return_kg:=0.)->Dictionary:
 	# Reserve-free estimate using the same curves, grades, acceleration
 	# and deceleration as the train. Signals may increase the real time.
 	var key:=[line.get("id",0),line.a,line.b,line.length,kg,kw,line.get("interval",0),return_kg]
+	for stop in line.get("calls",[]):key.append_array([stop.at,stop.dwell])
 	if key in _costs:return _costs[key]
 	var table:Array=_limits[line.id] if line.has("id") else _survey(line)
 	var car:={"s":0.,"speed":0.,"cap_kj":0.,"mode":"out"}
@@ -140,14 +141,23 @@ func price(line:Dictionary,kg:float,kw:float,return_kg:=0.)->Dictionary:
 	for back in [false,true]:
 		car.mode="return" if back else "out"
 		car.speed=0.
+		car.next_call=0
 		for tick in 20000:
 			var left:float=car.s if back else line.length-car.s
 			if left<.01:break
 			if car.cap_kj<24.:
 				car.cap_kj+=kw*CHARGER
 				energy+=kw
-			drive(line,car,return_kg if back else kg,left,1.,table)
+			var distance:=preload("res://scripts/frontier/transit/calls.gd").distance(line,car)
+			drive(line,car,return_kg if back else kg,minf(left,distance),1.,table)
 			cycle+=1.
+			if line.has("calls"):
+				var call:=preload("res://scripts/frontier/transit/calls.gd").upcoming(line,car)
+				if call and absf(call.at-car.s)<.01:
+					cycle+=call.dwell
+					car.s=call.at
+					car.speed=0.
+					car.next_call+=1
 		if not back:out=cycle
 	var result:={"out":out,"cycle":cycle,"energy":energy/3600.}
 	_costs[key]=result

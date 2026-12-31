@@ -14,7 +14,7 @@ static func _service(d)->Dictionary:
 	var priority:=-1
 	for v:Dictionary in d.fleet.values():
 		var line:Dictionary=d.lines[v.line]
-		if line.item.is_empty():continue
+		if line.item.is_empty() and not line.has("mixed"):continue
 		var rank:=int(line.enabled)+2*int(v.load>0)+4*int(v.load>0 and v.mode=="away")
 		if rank>priority:
 			chosen=v
@@ -46,9 +46,10 @@ static func report(w:Node)->Dictionary:
 	var title:="No cargo stops"
 	if line:
 		var cargo:String=d.Returns.item(line,vehicle)
+		if line.has("mixed"):cargo=""
 		var receiver:int=d.Returns.receiver(line,vehicle)
 		var recalled:bool=vehicle.load>0 and receiver==line.a and not vehicle.has("return_item")
-		title="Line %02d   /   %s"%[line.id,w.item(cargo)]
+		title="Line %02d   /   %s"%[line.id,w.item(cargo) if cargo else "Mixed freight"]
 		var homeward:bool=receiver==line.a if vehicle.load else vehicle.mode=="return"
 		entry.origin=d.label(line.b if homeward else line.a)
 		entry.target=d.label(line.a if homeward else line.b)
@@ -56,6 +57,7 @@ static func report(w:Node)->Dictionary:
 		if not line.enabled and not vehicle.load and vehicle.mode=="home":entry.status="Paused"
 		if recalled:
 			message="Recalled · %d aboard. Free powered storage within 22 m of %s. Returning this load earns no delivery."%[vehicle.load,entry.target]
+		elif line.has("mixed"):message="Keep the selected holds powered and clear their incoming belts. Service   /   "+vehicle.status
 		elif vehicle.load>0:
 			message="Unload the entire manifest. %d aboard. Keep room in powered storage within 22 m of the receiving stop."%vehicle.load
 		else:
@@ -82,10 +84,10 @@ static func report(w:Node)->Dictionary:
 		elif rail:message+="Choose freight and unload a complete run. Use powered depots for solids or tanks for fluids within 22 m. Passenger runs do not count."
 		else:message+="Fuel the origin and use powered depots within 22 m of each pad. Unload a complete manifest."
 	else:
-		message="Power two matching stops at least 48 m apart. Keep a powered depot within 22 m of each. Unload one complete manifest. Belts, passengers and hand deliveries do not count."
+		message="Power two matching stops at least 48 m apart. Keep powered storage within 22 m of each. A tracked factory supply line can also serve Hearth."
 	if d.trips>0:
 		title="%d completed %s"%[d.trips,"delivery" if d.trips==1 else "deliveries"]
-		message="The first run is on file. Outbound and return loads both count. Retiring a line preserves your record."
+		message="Outbound and return loads both count. Retiring a line preserves your delivery record."
 	entry.title=title
 	entry.message=message
 	return entry
@@ -118,6 +120,11 @@ static func row(b,goal:Dictionary)->void:
 	var action:="Line control" if info.line else "Freight" if info.count else "Route kits"
 	info.primary={"verb":action}
 	info.secondary={"verb":guide}
+	if b.w.career.era==4:
+		var q:Dictionary=b.w.career.Proof.report(b.w)
+		info.title="%d / 3 loads    ·    %d / 12 local units"%[q.trips,q.parcels]
+		info.message="Finish three cargo runs. Or belt 12 finished units from miner through a press to storage near Hearth. Separate mine, factory and store by 22 m. See Prove town continuity."
+		if q.ready:info.message="Supply recorded. Select Prove town continuity for the reserve test."
 	if not goal.done:
 		var route:=crew_route(b.w)
 		if not route.is_empty():info.crew_route=route
@@ -212,3 +219,68 @@ static func _line(b,r:Rect2,size:float,info:Dictionary)->void:
 	var end:=p+Vector2.RIGHT*span
 	b.draw_polyline(PackedVector2Array([end-Vector2(13.,8.),end,end-Vector2(13.,-8.)]),D.NOTE,2.5,true)
 	D.fit(b,p+Vector2(span*.5,34.),info.status,23,span,D.GREEN if info.trips else D.RED,b.strong,.5)
+
+const Proof:=preload("res://scripts/frontier/sim/service_proof.gd")
+const Figure:=preload("res://scripts/frontier/ui/manual/figures.gd")
+
+static func continuity(b,goal:Dictionary)->void:
+	var w=b.w
+	var s:Dictionary=w.career.service
+	var active:bool=s.get("status")=="active"
+	var q:=Proof.report(w)
+	var id:int=s.source if active else q.source
+	var name:String=("%s %03d"%[w.works.site_name(id),id]) if w.works.sites.has(id) else "No live source"
+	var check:=Proof.reason(w,q)
+	var confirm:bool=id==b.context.get("outage") and q.home==b.context.get("test_home")
+	var primary:="Review test"
+	var help:="Supply a staffed Hearth from a second source or charged banks. Keep deliveries running during the outage."
+	if goal.done:
+		primary="View power"
+		help="The town received fresh cargo and stayed on duty. Your primary supply is available again."
+	elif active:
+		primary="End test"
+		help="The primary is isolated. Keep the occupied home powered for 75 s and receive at least one fresh delivery within 4 min. The source returns automatically."
+	elif check:
+		primary="View power"
+		help=check+". Finish a cargo run to a stop within 160 m of Hearth. Or feed a town store by belt from a working mine and factory."
+	elif confirm:
+		primary="Isolate %03d"%id
+		help="Isolate this source now. Keep Hearth powered for 75 s. Receive a load within 4 minutes or end the test here. A lost watch reconnects the source immediately."
+	b.row("continuity",goal.title,goal.note,help,primary,"Grid","DONE" if goal.done else "LIVE" if active else "REVIEW",b.OKAY if goal.done else b.WARN,
+		{"source":id,"home":q.home,"name":name,"trial":s.duplicate(true),"primary":{"verb":primary},"secondary":{"verb":"Grid"}})
+
+static func operate(b,aux:bool)->void:
+	var row:Dictionary=b.current()
+	if row.get("id")!="continuity":return
+	var data:Dictionary=row.details
+	if aux or row.verb=="View power":
+		b.child("grid",{})
+		return
+	if row.verb=="Review test":
+		b.context.outage=data.source
+		b.context.test_home=data.home
+		b.rebuild()
+		return
+	b.context.erase("outage")
+	b.context.erase("test_home")
+	b.tip(Proof.toggle(b.w,data.home,data.source))
+	b.rebuild()
+
+static func draw_continuity(b,r:Rect2,e:Dictionary)->void:
+	var q:Dictionary=e.details
+	var s:Dictionary=q.trial
+	var col:Color=D.GREEN if s.get("received",false) else D.NOTE
+	var top:=r.position
+	var time:=minf(Proof.REQUIRED,s.get("elapsed",0.))
+	D.fit(b,top+Vector2.DOWN*17.,"Primary    /    "+q.name,25,r.size.x,D.INK,b.strong)
+	var width:=r.size.x
+	var bar:=Rect2(top+Vector2.DOWN*51.,Vector2(width,10.))
+	b.draw_rect(bar,D.RULE)
+	bar.size.x*=time/Proof.REQUIRED
+	b.draw_rect(bar,col)
+	D.fit(b,top+Vector2.DOWN*87.,"%02d / 75 s    ·    "%int(time)+("Cargo received" if s.get("received",false) else "One new delivery due"),23,width,col,b.strong)
+	var space:=r.grow_individual(0,-115.,0,0)
+	if space.size.y>354.:
+		Figure.sequence(b,Rect2(space.position,Vector2(space.size.x,space.size.y-170.)),[["piece","battery","Standby"],["piece","hearth","Town"],["piece","store","Delivery"]])
+		space=Rect2(Vector2(space.position.x,space.end.y-164.),Vector2(space.size.x,164.))
+	D.note(b,space,e.description,23,D.INK)

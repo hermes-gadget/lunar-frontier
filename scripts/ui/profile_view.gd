@@ -112,7 +112,8 @@ static func district(b)->void:
 	b.copy(Vector2(map.end.x,id.y),"16 × 16 km",23,D.SILVER,b.strong,1.)
 	var under:=Rect2(map.position.x,map.end.y+12.,map.size.x,left.end.y-map.end.y-12.)
 	var chosen:bool=b.district==inspect
-	var label:String=("Selected" if chosen else "Preview")+"    /    "+Regions.DISTRICTS[inspect]
+	var focus:Array=preload("res://scripts/frontier/geo/provinces.gd").FOCUS[inspect]
+	var label:String=("Selected" if chosen else "Preview")+"    /    "+focus[1]
 	Section.readout(b,under,inspect,label,S.ACCENT if chosen else D.LIGHT)
 	var title:=body.position+Vector2.DOWN*27.
 	var details:="2 / 2     "+mode

@@ -54,6 +54,7 @@ func open()->void:
 	_refresh_sidebar(true)
 	_fit_on_draw=fresh
 	if fresh:_fit(true)
+	elif layer==6:_fit()
 	w.set_pointer(true)
 
 func _received(call_id:String)->void:
@@ -175,13 +176,18 @@ func _refresh_sidebar(reset:=false)->void:
 
 func _layer(id:int)->void:
 	_fit_on_draw=false
+	var was_region:=layer==6
 	layer=posmod(id,MODES.size())
 	_refresh_sidebar(true)
+	if layer==6:_fit()
+	elif was_region:
+		_home()
+		metres=1.25
 
 func change_tab(dir:int)->void:_layer(layer+dir)
 
 func _show_cursor()->void:
-	if cursor<0 or cursor>=rows.size() or layer not in [0,5]:return
+	if cursor<0 or cursor>=rows.size() or layer not in [0,5,6]:return
 	var at:Vector3=rows[cursor].pos
 	if not area_map.grow(-46.).has_point(_screen(at)):origin=_xz(at)
 
@@ -214,7 +220,10 @@ func _track(i:int)->void:
 		origin=_xz(row.center)
 		level=row.center.y
 		metres=clampf(2.65*row.radius/maxf(500.,minf(area_map.size.x,area_map.size.y)),.088,2.)
-	if layer>=2:metres=minf(metres,.23)
+	if layer==6:
+		metres=clampf(metres,1.9,6.)
+		tip(row.hint)
+	elif layer>=2:metres=minf(metres,.23)
 	if w.pilot.pin.has("trace"):
 		var bounds:Rect2=w.freight.trace.bounds
 		origin=bounds.get_center()
@@ -601,10 +610,19 @@ func _locations()->void:
 	if current.has("lead"):search_ring(_screen(current.pos),journal.J.RADIUS,SIGNAL)
 	if not _focus.is_empty() and current.get("pos")!=_focus.pos:
 		_guide(_screen(w.actor.position),_screen(_focus.pos),SEAGLASS)
-	_spot(w.geo.spawn,"Nadir",SUB)
+	if layer==6:
+		for row in rows:
+			var centre:=_screen(row.pos)
+			if area_map.grow(-36).has_point(centre):
+				draw_circle(centre,29.,Color(SEAGLASS,.12))
+				draw_arc(centre,24.,0.,TAU,48,SEAGLASS,1.8,true)
+			_spot(row.pos,row.name,SEAGLASS,8.,false)
+			if area_map.has_point(centre) and row.pos!=current.get("pos"):_caption(centre,row.name,SEAGLASS,true,31.)
+	else:_spot(w.geo.spawn,"Nadir",SUB)
 	for marker in w.pilot.journal.markers.values():
 		_spot(marker.pos,marker.name,SEAGLASS,6.,metres<2. or layer==5,marker)
-	for box in w.caches.values():_case_marker(box)
+	if layer!=6:
+		for box in w.caches.values():_case_marker(box)
 	if layer==0:
 		for k in w.pilot.visited:
 			if k is String and w.geo.survey.catalog.has(k):
@@ -620,6 +638,7 @@ func _locations()->void:
 			for i in range(1,link.path.size()):_line(link.path[i-1],link.path[i],OKAY if link.enabled else ERROR)
 		if layer==3:w.freight.draw_map(self)
 	for site in w.works.sites.values():
+		if layer==6 and (metres>3. or site.kind not in ["hearth","station","terminal","pad","mast"]):continue
 		var point:=_screen(site.pos)
 		if not area_map.grow(-8).has_point(point):continue
 		var id:int=site.id

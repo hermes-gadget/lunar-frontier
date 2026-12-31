@@ -554,11 +554,26 @@ Switch to chase view to see the ground around the wheels. The camera rises near 
 
 Check the atlas while a factory is running. **Power** shows output, load and energy in storage. **Freight** shows the actual parcels delivered over the last minute. **Pressure** lists occupied volumes and their air status. Choose a row with the arrow keys or D-pad, then use Enter or A to mark the destination.
 
+### Keep the town supplied
+
+**Map → Regions** shows five landing districts. Compare the grade, distance and elevation before committing a vehicle. Pick a district to pin its broad landing shelf. Use the material scanner once you arrive. A reading of 165% means the head cycles 1.65 times as fast as it would on a standard seam. It still needs power, cooling, belt capacity and somewhere to put the product.
+
+Build on the broad shelves at Landing Bench, make glass and mirrors on Meridian Ridge or process ice under the rims of Frost Basin. Tycho Scar has rich iron and ilmenite. Hollow Highlands has sulphur and skylights. Underground nickel and zircon are concentrated in different formations. Major deposits stay put across new campaigns.
+
+**Connected Settlements** accepts two ways to keep the town supplied. Keep the receiving store or freight platform within 160 m of the occupied Hearth.
+
+- **Regional.** Complete three automatic deliveries. Any working combination of road, rail or urgent cargo can supply the settlement. Set a short enough dispatch interval for another load within four minutes. Leave room at the destination.
+- **Central.** Link a working miner to production, then belt or pipe the result into a receiving store. Deliver 12 units. Keep the miner at least 48 m from Hearth and separate the extraction, processing and receiving stages by at least 22 m each. An empty conveyor or a closed recirculating loop cannot qualify.
+
+Open **Programme → Prove town continuity**. Review the live source and arrange backup power before you isolate it. The occupied Hearth needs to stay staffed and powered for 75 seconds. Receive a fresh delivery before the four-minute deadline. You can cancel here. A lost watch, a missed shipment or a completed test reconnects the source and leaves your breaker settings intact.
+
+**Refine closer to home.** Take a 3.5 kg core at an exposed ice, ilmenite, sulphur, nickel or zircon seam after unlocking its scan. Bring a charged cutter. Open **Research → Finds** at a working analysis bench to calibrate the matching process. Ice also works at a work bench. Only the first calibration needs a core. Budget extra power, raw material, storage for tailings and a route for the recovered product.
+
 ### Record a route for Tern
 
 Pull off the recorded road before starting service. Leave the loading bay clear for the cab and park the whole trailer on the shoulder. If a truck is waiting, open **Freight → Services → Fleet → Pin rover**. Drive clear and wait for it to pass. It will continue with the cargo already on board. You can keep the route you recorded.
 
-**Programme → Automate freight** shows your live route or the equipment for a new one. Pick the road or rail kit to review its bill in the packing list. Adjust quantities for existing depots. A Switchback kit covers the rolling stock and up to 180 m of track. Allow extra material for longer lines, signals and local power connections.
+**Programme → Keep deliveries running** shows your live route or the equipment for a new one. Pick the road or rail kit to review its bill in the packing list. Adjust quantities for existing depots. A Switchback kit covers the rolling stock and up to 180 m of track. Allow extra material for longer lines, signals and local power connections.
 
 A full unload of any nonempty automated shipment earns the first receipt, even before Connected Settlements begins. A passenger ride, a belt delivery or driving the cargo yourself cannot issue this receipt. If only part of the manifest fits, free storage beside the receiving stop. The receipt stays on file if you retire the line.
 
@@ -613,9 +628,15 @@ A rider can travel on a freight service. The train takes an eligible load before
 The **Commission** chart follows the train from left to right. The grey profile is ground, the bright line is track and dashed marks are signals. Inspect the steepest grade and tallest support before spending rail packs. The supports can lift a sleeper up to 55 cm to clear a low shoulder. A sustained 14% grade and a 29 m support are the limits. For a red cross, choose **Pin obstruction** to visit the cut, or **Change route** to keep the current waypoints and try another approach. Allow a clear bore at least 3 m wide and 3.6 m tall. Review the final cost at the origin.
 
 1. Power a station at each end. Budget 2.4 kW per station plus traction. Bring four frames, two motors and two cables per train to the origin. The track bill depends on the route. Use depots for solids or reservoirs for liquids within 22 m of each platform.
-2. Place signals at bends before building the line. In **Freight**, choose the origin and load. Under **Destination → Signals**, add signals in travel order. Return to **Stops** and choose the destination to review the alignment. Block signals separate trains until the last car clears. A path interlock reserves the way ahead before a train enters the approach. Routes that cross at grade share a reservation.
+2. Place signals at bends before building the line. In **Freight**, choose the origin and load. Under **Destination → Signals & calls**, append signals and intermediate stations in travel order. Return to **Stops** and choose the destination to review the alignment. Block signals separate trains until the last car clears. A path interlock reserves the way ahead before a train enters the approach. Routes that cross at grade share a reservation.
 3. **Schedule** sets the traction supply at each station from 1.2 to 16 kW, shared by its services. Lower the limit to protect the grid. Higher power helps on slopes and with heavy trains. The cab shows speed, energy in the traction buffer and drive or braking power. A power cut stops the train. Restore both feeds for normal operation or recall it on a single live feed.
 4. Choose **Passenger service** to connect two stations without storage. Use **Call train** at an empty platform, then **Board** in Fleet. The train waits at the destination while you decide whether to dismount or ride back. On a busy line, inspect the waiting train to see which other service owns the block.
+
+**Through trains.** Choose up to eight intermediate stations. A train stops in both directions. In **Schedule**, set dwell time, outbound and return quantities and the receiving store for each call. Zero units keeps the passenger stop. An unpowered or full intermediate platform sends the balance on to the next stop. A sealed container exchanges at the terminal.
+
+**Passing tracks.** Append a signal on a straight stretch. Choose its passing track to send the service to the left or right while another uses the main line. Leave 81 m clear on both approaches. The pair of points costs an extra rail pack and two harnesses. Lines share interlocking authority where tracks cross or merge. Two platforms in the same yard can run separately. Place a second powered station within 40 m and use **Assign another platform** before commissioning.
+
+**Riding.** Look for the platform countdown on the cab sign. The oxygen readout estimates your time outside at walking pace. The suit draws less oxygen on board. At a through stop, dismount before the countdown ends or continue to the next platform.
 
 ### Fly a Skipjack
 
@@ -666,6 +687,14 @@ A tank must be empty to accept a different fluid. Route its contents to another 
 **Recover fluid from a field case.** Dismantling a loaded tank, pipe or pad can leave sealed fluid in a case. Use **Stock finder** to locate it. Stand within 9 m of the case and 12 m of a compatible fluid reservoir. Open the case, set the quantity, choose **Recover fluid** and check the destination. Space promised to incoming pipes and trains stays reserved. Anything that does not fit remains in the case. Empty the last stack to clear the case from the site.
 
 To discard unwanted fluid, isolate its supply, choose a quantity and select **Review drain**. The preview shows the units and mass you will lose. The first option keeps the fluid. **Confirm drain** checks that the stock still matches the preview. Contents of a running batch and parcels already in a pipe stay in place.
+
+### Connect regional utilities
+
+- Wire two **Sectional substations** over a distance of up to 2.4 km. Limit the feeder, inspect the draw and isolate a fault without opening the other districts.
+- Feed jacket return water to a **District heating plant**. A powered pump recovers heat for habitation on the same circuit within 42 m. Return the water to the line. A cold buffer cannot heat the district.
+- Wire up to 16 **Field reflectors** within 98 m of a **Solstice tower**. Leave clear lines to the receiver and check the shade forecast. At peak, each field unit supplies up to 11 kW.
+- Wire up to four **Sealed core modules** to a **Fission turbine hall** within 36 m. Budget radiators and a feeder capable of 48 kW per module.
+- For a steep valley, build a **Line-of-sight transmitter** and a **Power rectenna** on different circuits. Aim at the receiver, set a transmission limit and inspect the losses. Maximum range is 6.2 km. The transmitter can only send spare generation. An obstructed view stops the transfer.
 
 ### Qualify the industrial grid
 

@@ -13,7 +13,7 @@ static func reading(w)->Dictionary:
 	var v:Dictionary=d.fleet.get(w.freight.train,{})
 	if v.is_empty() or not d.lines.has(v.line):return {}
 	var line:Dictionary=d.lines[v.line]
-	var platform:bool=v.mode in ["home","away"]
+	var platform:bool=d.Calls.boarding(v)
 	var reverse:bool=v.mode in ["return","away"]
 	# On arrival the motor has changed ends, but the passenger is still
 	# looking along the completed journey until they step out.
@@ -34,8 +34,14 @@ static func reading(w)->Dictionary:
 		location="In block %02d"%(block+1)
 		if v.get("hold","")!="":status="%s held by #%d"%[v.hold,v.blocked]
 	if arrived:status="At platform"
+	var next:Dictionary=d.Calls.upcoming(line,v) if v.mode in ["out","return"] else {}
+	if v.has("doors"):
+		arrived=true
+		status="%s    /    %ds"%[d.label(v.doors),ceili(v.dwell)]
+	elif next and not v.blocked:status="Next   "+d.label(next.id)+"  ·  %.0f m"%absf(v.s-next.at)
 	var item:String=v.get("return_item",line.item) if v.load else ""
 	var freight:="No cargo" if item=="" else "%d × %s"%[v.load,w.item(item)]
+	if v.has("manifest"):freight="%d units   /   %d materials"%[v.load,v.manifest.stock.size()]
 	return {"number":line.id,"start":d.label(a),"end":d.label(z),"blocks":line.blocks,
 		"reverse":reverse,"arrived":arrived,"platform":platform,"status":status,"cargo":freight,"item":item,
 		"speed":absf(v.speed)*3.6,"length":total,"left":total-s,"ratio":s/total,"hold":v.blocked,"location":location}
@@ -109,9 +115,12 @@ static func draw(b)->Rect2:
 	var kmh:=status+Vector2(86,38)
 	b.copy(kmh,str(roundi(c.speed)),41,PALE,D.TITLE,1.)
 	b.copy(kmh+Vector2(7,5),"km/h",19,D.SILVER)
-	var oxygen:String=w.return_walk.duration(w.return_walk.reserve_seconds(w))
-	b.copy(active+Vector2(-22,38),oxygen,25,b.warn if w.pilot.oxygen_fraction()<.30 else PALE,b.strong,1.)
-	b._mark("oxygen",active+Vector2(-113.,38.),25.,D.SILVER)
+	# The useful estimate on arrival is the time outside. A seated
+	# scrubber rate would multiply the figure by more than five.
+	var oxygen:String=w.return_walk.duration(w.return_walk.walking_seconds(w))
+	b.copy(active+Vector2(-18,24),"ON FOOT",17,D.SILVER,b.strong,1.)
+	b.copy(active+Vector2(-18,49),oxygen,25,b.warn if w.pilot.oxygen_fraction()<.30 else PALE,b.strong,1.)
+	b._mark("oxygen",active+Vector2(-111.,47.),25.,D.SILVER)
 	if c.item:D.Parts.draw(b,c.item,Rect2(status+Vector2(22.,58.),Vector2.ONE*51.))
 	else:b._mark("weight",status+Vector2(46.,82.),32.,D.SILVER)
 	D.fit(b,status+Vector2(77,84),c.cargo,22,info-89.,PALE,b.strong)

@@ -299,24 +299,31 @@ func _builder(panel,c:Dictionary)->void:
 			panel.row("show","Browse solid cargo","No local stock","Choose All solids to schedule before loading a depot. Fluids require Switchback tank cars.","All solids")
 		return
 	if c.stage=="stops":
-		panel.heading("Destination","FROM  "+d.label(a).to_upper(),["Stops","Signals"] if origin.kind=="station" else ["Stops"])
+		panel.heading("Destination","FROM  "+d.label(a).to_upper(),["Stops","Signals & calls"] if origin.kind=="station" else ["Stops"])
 		if panel.tab==1:
-			panel.row("reset","Clear waypoints","%d selected"%via.size(),"Add signals in running order. Return to Stops to select the destination.","Reset")
+			panel.row("reset","Clear waypoints","%d selected"%via.size(),"Append signal bends and intermediate stations in running order. Return to Stops to choose the terminus.","Reset")
 			for pt:Dictionary in d.stops.values():
-				if pt.kind!="signal":continue
+				if pt.kind not in ["signal","station"] or pt.id==a:continue
 				var index:=via.find(pt.id)
 				panel.row("via/%d"%pt.id,d.label(pt.id),"Via %02d"%(index+1) if index>=0 else "Available",
-						"%.0f E · %.0f S. Route the line through the selected signals in order."%[pt.pos.x,pt.pos.z],"Remove" if index>=0 else "Append","Pin")
+						"%.0f E · %.0f S. "%[pt.pos.x,pt.pos.z]+("Set dwell and delivery limits in Schedule after commissioning." if pt.kind=="station" else "Bend the track at this signal."),"Remove" if index>=0 else "Append","Pin")
+				if pt.kind=="signal" and index>=0:
+					var lane:int=c.get("siding",{}).get(pt.id,0)
+					panel.row("siding/%d"%pt.id,"Passing track","Main line" if not lane else ("Right siding" if lane>0 else "Left siding"),"Split off at this post, then rejoin the approach. The service can pass a train on the main track. Leave 81 m of straight track on each side. The extra pair of points costs one rail set and two cables.","Next","Previous")
+				elif pt.kind=="station" and index>=0:
+					var near:Array=d.Calls.platforms(d,pt.id,via+[a])
+					if near:
+						panel.row("berth/%d"%pt.id,"Assign another platform",d.label(near[0]),"Choose a separate station within 40 m. Build and power each platform. Signals guard each track separately. Check the approach and receiving stores before dispatch.","Use platform","Pin")
 		else:
 			for pt:Dictionary in d.stops.values():
-				if pt.id==a or pt.kind!=origin.kind:continue
+				if pt.id==a or pt.id in via or pt.kind!=origin.kind:continue
 				var check:=_manifest(a,pt.id,c.item)
 				if c.get("mixed_job",false):
 					check={"label":"Mixed freight","detail":"Select stores and quantities after commissioning. A hold must be within 22 m of each platform.","ready":true}
 				var desc:String=check.label+"\n"+check.detail
 				var path:="Review fuel and pad clearance next."
 				if origin.kind=="station":
-					path=_count(via.size(),"signal waypoint")+". Review materials and alignment next."
+					path=_count(via.size(),"waypoint")+". Review materials and alignment next."
 				elif origin.kind=="terminal":
 					path="Review the recorded drive and kit next." if d.w.freight.has_recording() else "Record the drive in Kestrel before dispatch."
 				var sheet:Dictionary=check.get("sheet",{})
@@ -333,7 +340,7 @@ func _builder(panel,c:Dictionary)->void:
 		if proposal.has("obstruction"):
 			panel.row("obstacle",proposal.fault,"%.0f m from %s"%[c.survey.fault_metres,d.label(a)],proposal.error,
 				"Pin obstruction","Change route","",INFO)
-			panel.row("back","Change destination",_count(via.size(),"signal"),"Choose another destination or add signal waypoints to bypass the marked section.","Back")
+			panel.row("back","Change destination",_count(via.size(),"waypoint"),"Choose another destination or add signal waypoints to bypass the marked section.","Back")
 			return
 		if proposal.has("road_fault"):
 			panel.row("road_fault","Check recording","Drive in Kestrel",proposal.error,"Mark problem")
@@ -363,6 +370,14 @@ func _builder(panel,c:Dictionary)->void:
 	var receipt:=_manifest(a,c.b,c.item)
 	if c.get("mixed_job",false):receipt={"label":"Mixed freight","detail":"Commission the track, then link a hold at each end. Energy estimate is for an empty train.","ready":true}
 	var msg:String=receipt.label+"\n"+receipt.detail+"\n\n"+_supplies(a,proposal.cost)+fuel
+	if proposal.has("siding"):
+		var branches:=PackedStringArray()
+		for id in proposal.siding:branches.append(d.label(id)+(" right" if proposal.siding[id]>0 else " left"))
+		msg="Passing tracks    /    "+", ".join(branches)+"\n"+msg
+	if proposal.has("calls"):
+		var labels:=PackedStringArray()
+		for stop in proposal.calls:labels.append(d.label(stop.id))
+		msg="Calls at "+", ".join(labels)+". Set dwell and delivery limits in Schedule.\n\n"+msg
 	if c.item!="" and origin.kind!="hopper":msg+="\nAfter commissioning, choose Return cargo in Schedule to collect a second product."
 	var duration:="%.0f m · ~%ds"%[proposal.length,roundi(seconds)]
 	if origin.kind=="terminal":
@@ -376,7 +391,7 @@ func _builder(panel,c:Dictionary)->void:
 	if origin.kind=="terminal":
 		panel.row("back","Change destination",d.label(c.b),"Choose a different Tern exchange.","Back")
 		return
-	panel.row("back","Change destination",_count(via.size(),"signal"),"Add waypoints from the Signals tab to route tracks over a ridge or into an excavated tunnel.","Back")
+	panel.row("back","Change destination",_count(via.size(),"waypoint"),"Add waypoints from the Signals tab to route tracks over a ridge or into an excavated tunnel.","Back")
 
 
 func _pickups(panel,line:Dictionary)->void:
@@ -426,7 +441,7 @@ func _control(panel,line:Dictionary)->void:
 			for sid:int in [line.a,line.b]:
 				if d.stops[sid].pos.distance_to(d.w.actor.position)<18.:local=sid
 		for v in d.vehicles(id):
-			var boarding:bool=line.kind=="station" and not d.w.freight.train and v.mode in ["home","away"] and d.platform(v.id).distance_to(d.w.actor.position)<16.
+			var boarding:bool=line.kind=="station" and not d.w.freight.train and d.Calls.boarding(v) and d.platform(v.id).distance_to(d.w.actor.position)<16.
 			if boarding:local=0
 			var again:bool=d.w.freight.train==v.id and v.get("alight",false)
 			var note:String=v.status
@@ -469,9 +484,10 @@ func _control(panel,line:Dictionary)->void:
 			msg+="\n\nAt full load   %.3f kWh per trip · ~%.1f/min with one Tern charging."%[cost.energy/3600.,cost.rate+cost.return_rate]
 			panel.row("charger","Shared charger","%.1f kW"%rate,msg,"Raise","Lower")
 		if line.kind=="station":
-			Waybill.overview(d,panel,line)
 			_feed(panel,line.a)
 			_feed(panel,line.b)
+			d.Calls.rows(d,panel,line)
+			Waybill.overview(d,panel,line)
 		if line.kind=="hopper":
 			var rate:float=d.stops[line.a].get("feed_kw",d.air.Flight.FEED_KW)
 			var note:="One feed prepares all flights here. Allow %.1f kW at launch and %.1f kW when idle. Lower this setting if the grid sheds the pad. The return uses the onboard battery."%[rate+d.cards.hopper.kw,d.cards.hopper.kw]
@@ -560,6 +576,7 @@ func invoke(panel,id:String,aux:bool)->void:
 		if d.stops.has(a):_pin(panel,d.stops[a].pos,d.label(a),a)
 		return
 	match action:
+		"dwell","drop","collect","platform":message=d.Calls.adjust(d,line,uid,action,aux)
 		"kitlist":
 			FreightGoal.prepare(panel,arg,aux)
 			return
@@ -571,14 +588,27 @@ func invoke(panel,id:String,aux:bool)->void:
 			else:_pin(panel,c.proposal.obstruction,"Track   /   "+c.proposal.fault)
 			return
 		"kit":panel.child("plan",{"item":"hauler","n":1})
+		"siding":
+			if uid not in c.via or d.stops.get(uid,{}).get("kind")!="signal":return
+			var turns:Dictionary=c.get_or_add("siding",{})
+			var side:=posmod(int(turns.get(uid,0))+(0 if aux else 2),3)-1
+			if side:turns[uid]=side
+			else:turns.erase(uid)
+		"berth":
+			var nearby:Array=d.Calls.platforms(d,uid,c.via+[c.id])
+			if uid not in c.via or not nearby:return
+			if aux:_pin(panel,d.stops[nearby[0]].pos,d.label(nearby[0]),nearby[0])
+			else:c.via[c.via.find(uid)]=nearby[0]
 		"stop","via","target":
 			if not d.stops.has(uid):return
 			if aux:_pin(panel,d.stops[uid].pos,d.label(uid),uid)
 			elif action=="via":
-				if uid in c.via:c.via.erase(uid)
+				if uid in c.via:
+					c.via.erase(uid)
+					c.get("siding",{}).erase(uid)
 				else:c.via.append(uid)
 			elif action=="target":
-				_open(panel,{"id":c.id,"item":c.item,"b":uid,"via":c.via.duplicate(),"stage":"review","mixed_job":c.get("mixed_job",false),"proposal":d.proposal(c.id,uid,c.via)})
+				_open(panel,{"id":c.id,"item":c.item,"b":uid,"via":c.via.duplicate(),"stage":"review","mixed_job":c.get("mixed_job",false),"proposal":d.proposal(c.id,uid,c.via,c.get("siding",{}))})
 			else:_open(panel,{"id":uid})
 		"mode":message=d.toggle_signal(c.id)
 		"rename":
@@ -600,7 +630,9 @@ func invoke(panel,id:String,aux:bool)->void:
 			var choices:Array=d.Policy.WAITS
 			line.max_wait=choices[clampi(choices.find(line.get("max_wait",0))+(-1 if aux else 1),0,choices.size()-1)]
 		"goods":_open(panel,{"id":c.id,"stage":"stops","item":arg,"via":[]})
-		"reset":c.via=[]
+		"reset":
+			c.via=[]
+			c.erase("siding")
 		"confirm":
 			message=d.create(c.id,c.b,c.item,c.via,c.proposal)
 			if message=="":

@@ -1,6 +1,8 @@
 extends RefCounted
 ## Milestones read actual operating data. No global inventory, automatic
 ## production or hidden power source is supplied by the programme.
+const Proof:=preload("res://scripts/frontier/sim/service_proof.gd")
+var service:={}
 const Job:=preload("res://scripts/frontier/sim/field_job.gd")
 const Supply:=preload("res://scripts/frontier/sim/supply.gd")
 const Budget:=preload("res://scripts/frontier/industry/order_budget.gd")
@@ -43,7 +45,7 @@ const FOCUS:=[
 	"Build a miner on an ore seam. Connect its outlet to the press, then route finished frames to storage.",
 	"Refine iron and alloy in a furnace. Use a precision cell for moving parts and a rover chassis.",
 	"Mine ice and keep Hearth supplied through shade. Set aside one extra sterile water for Inez’s life-support kit.",
-	"Connect a distant site, commission an analysis bench and automate a delivery.",
+	"Deliver three loads or 12 parts from a linked industrial campus. Keep the town supplied on backup power.",
 	"Locate deep seams. Check Polar atlas → Caves for a nearby entrance or open Orders → Tools → Excavation to tunnel. Fit a gallery borer on the seam.",
 	"Balance heat, reliable power and cryogenic processing. Make flight hardware before committing to the port.",
 	"Connect a launch apron, fabrication, telemetry and storage. Qualify an uncrewed tanker.",
@@ -87,7 +89,7 @@ var _t:=0.
 
 func snapshot()->Dictionary:
 	return {"era":era,"counts":counts,"tech":tech,"deliveries":deliveries,"receipts":receipts,
-		"milestones":milestones,"crew":crew,"stable":stable,"contract":contract,"surface_slot":surface_slot}
+		"milestones":milestones,"service":service.duplicate(true),"crew":crew,"stable":stable,"contract":contract,"surface_slot":surface_slot}
 
 func restore(data:Dictionary)->void:
 	for k in snapshot():
@@ -364,7 +366,7 @@ func checks(w:Node)->Array:
 		1:
 			_line("Power an ore mine",w.net.produced.get("ore",0)>=EXTRACTION[era].ore,"Use a surface miner on an industrial seam","mine/ore")
 			_progress("Press structural frames",w.net.produced.get("frame",0),12,"","make/press")
-			_line("Route frames into storage",counts.get("stored",0)>0,"Belt from a press into a construction depot","belt")
+			_line("Route frames into storage",counts.get("stored",0)>0,"Belt from a press into a depot, store or warehouse","belt")
 		2:
 			_progress("Refine iron",w.net.produced.get("iron",0),10,"","make/smelter")
 			_line("Build a Kestrel",w.works.count("kestrel")>0,w.goods(w.works.cards.kestrel.cost),"kestrel")
@@ -378,8 +380,9 @@ func checks(w:Node)->Array:
 		4:
 			_line("Run two relay stations",powered_sites>=2,"%d / 2 powered   ·   120 m apart"%powered_sites,"relay")
 			_recruit(w,"Staff a laboratory",2,"Sam   ·   Analysis bench and Cultivation rack")
-			var trips:int=w.freight.transit.trips
-			_line("Automate freight",trips>0,"Unload one freight run" if trips==0 else "%d completed %s"%[trips,"delivery" if trips==1 else "deliveries"],"freight")
+			var report:=Proof.report(w)
+			_line("Keep deliveries running",report.ready,report.path,"freight")
+			_line("Prove town continuity",service.get("status")=="passed",Proof.label(service),"continuity")
 		5:
 			_progress("Extract nickel",w.net.produced.get("nickel",0),EXTRACTION[era].nickel,"","mine/nickel")
 			_progress("Extract zircon",w.net.produced.get("zircon",0),EXTRACTION[era].zircon,"","mine/zircon")
@@ -419,10 +422,11 @@ func step(w:Node,dt:float)->void:
 	stable=stable+dt if on_duty>0 and on_duty==crew and staff_ok else 0.
 	# A real-time tenth of a second is inexact in binary.
 	if absf(stable-roundf(stable))<.00000001:stable=roundf(stable)
+	if era==4 and service.get("status")=="active":Proof.step(w)
 	if not due:return
 	if era==1:
 		for m in w.net.machines.values():
-			if m.kind=="depot" and m.arrivals.any(func(e):return e[1]=="frame"):counts.stored=1
+			if m.kind in ["depot","store","warehouse"] and m.arrivals.any(func(e):return e[1]=="frame"):counts.stored=1
 	review(w)
 
 func review(w:Node)->void:

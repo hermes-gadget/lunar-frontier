@@ -18,6 +18,7 @@ uniform int surface_detail = 2;
 uniform float micro = 1.0;
 uniform float terrain_bias = .0014;
 uniform float albedo_level = 0.205;
+varying vec4 province;
 #include "res://shaders/frontier_scour.gdshaderinc"
 varying vec3 ground_pos;
 varying vec3 true_normal;
@@ -36,6 +37,7 @@ void vertex() {
 		VERTEX.y -= clamp(shift / max(abs(PROJECTION_MATRIX[0][0]),.001),.015,.78);
 	}
 	ground_pos = at;
+	province = lunar_provinces(at.xz);
 	ground_use = vec2(0.);
 	if (!IN_SHADOW_PASS && surface_detail>=2 && soil_count>0) {
 		float reach = 1.-smoothstep(15.,24.,distance(at,CAMERA_POSITION_WORLD));
@@ -369,6 +371,18 @@ void fragment() {
 	float flash = smoothstep(.625,.756,fines.b)*crystal*fine_weight;
 	soil *= mix(vec3(1.),vec3(.78,.76,.73),exposed);
 	soil += crystal*vec3(.073,.054,.038)+flash*vec3(.17,.22,.28);
+	// Pale feldspathic rays at Meridian, a cold floor under the Frost
+	// rim, iron-rich impact sheets in Tycho and flood basalt in Hollow.
+	// Long undulating beds stay continuous across excavated patches.
+	soil *= parent_rock(province);
+	float fan = smoothstep(.28,.62,clay.b*.39+mantle.g*.61+.06*rim);
+	float fall = smoothstep(.06,.69,grade+.22*rim+exposed*.36);
+	soil *= 1.+province.x*(fan-.38)*(.18+.18*fall);
+	soil += province.y*vec3(.019,.024,.034)*(1.-fall)*smoothstep(.31,.63,clay.g+mantle.b*.23);
+	float period = ground_pos.y*.92 + dot(xz,vec2(.053,-.017)) + mantle.g*4.1+clay.r*.55;
+	float sill = smoothstep(.53,.97,sin(period))*(1.-smoothstep(.44,1.51,fwidth(period)));
+	soil *= vec3(1.)+province.z*fall*(sill*vec3(.61,.38,.21)-vec3(.16,.145,.12));
+	soil *= 1.+province.w*(.21*fall-.36*fan+.14*sill*fall);
 	// Stable lenses at surveyed ice and roofed cold traps. Restrict
 	// the film to broken pockets under the tread, with no emission.
 	float frost = ground_use.y*smoothstep(.64,.93,base.y)*(1.-.83*track.b);

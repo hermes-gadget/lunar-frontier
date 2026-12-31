@@ -6,6 +6,7 @@ const Iris=preload("res://scripts/structures/iris.gd")
 const Receiver=preload("res://scripts/structures/receiver.gd")
 const Sled=preload("res://scripts/structures/sled.gd")
 const Old=preload("res://scripts/sim/catalog.gd")
+const UtilityArt:=preload("res://scripts/frontier/industry/utility_art.gd")
 const Workshop:=preload("res://scripts/frontier/industry/workshop_art.gd")
 const HoldArt=preload("res://scripts/frontier/industry/hold_art.gd")
 const Fittings=preload("res://scripts/frontier/industry/fittings.gd")
@@ -123,6 +124,9 @@ func _station(m:Dictionary,preview:=false)->Node3D:
 	var rig:Node3D
 	var art:String=net.cards[m.kind].art
 	if art=="iris":rig=Iris.make(not preview,_quality)
+	elif m.kind in UtilityArt.Utility.KINDS:
+		rig=UtilityArt.new()
+		rig.build(tools,m,preview)
 	elif m.kind in Workshop.Shops.LINES:
 		rig=Workshop.new()
 		rig.build(tools,m,preview)
@@ -272,6 +276,13 @@ func refresh(eye:Vector3)->void:
 		elif rig is IceTap:rig.sample(net.life_reading(m.id),net.clock+net._pending)
 		elif rig is Exchanger:rig.sample(m.get("batch_kj",0.)+m.get("water_kj",0.),m.running)
 		elif rig is Fittings.Skid or rig is HoldArt:rig.sample(m)
+		elif rig is UtilityArt:
+			var parent:int=m.get("header",m.get("target",m.get("incident",0)))
+			var axis:=Vector3.ZERO
+			if parent in net.machines:
+				var head:Dictionary=net.machines[parent]
+				axis=UtilityArt.Utility.aim(head)-UtilityArt.Utility.aim(m)
+			rig.sample(m,rig.basis.inverse()*direction,rig.basis.inverse()*axis,net.clock+net._pending)
 		elif rig is Workshop:rig.sample(m,net._pending/maxf(.5,net.cycle_seconds(m)))
 		elif m.kind=="roadheader":rig.sample(m,get_process_delta_time())
 		elif m.kind=="receiver":

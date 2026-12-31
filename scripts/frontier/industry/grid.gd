@@ -1,12 +1,17 @@
 extends RefCounted
 ## Bus dispatch. Each connected load draws along available paths to actual
 ## sources. Link capacities are shared and line losses are paid at the source.
+const Plant:=preload("res://scripts/frontier/industry/utilities.gd")
+var utility:=Plant.new()
+# A reversible town resilience test disconnects output, not the player’s switch.
+var withheld:=0
+const BREAKERS:=["pylon","substation"]
 const CYCLE:=2160.
 const EVENT_AT:=1860.
 const EVENT_DURATION:=90.
 const STORAGE:={"battery":[1.4,6.,6.,.94],"thermal":[6.,8.,9.,.71],"iris":[1.4,16.,16.,.82]}
-const RATED:={"solar":4.6,"tracking":8.8,"iris":16.,"fission":40.,"receiver":82.,"fuel_cell":6.2}
-const SOURCES:=["solar","tracking","fission","receiver","iris"]
+const RATED:={"solar":4.6,"tracking":8.8,"iris":16.,"fission":40.,"receiver":82.,"fuel_cell":6.2,"solar_tower":176.,"reactor_hall":192.,"rectenna":96.}
+const SOURCES:=["solar","tracking","fission","receiver","iris","solar_tower","reactor_hall","rectenna"]
 const FLUX:=180. # kJ of recoverable electricity per oxygen/hydrogen pair
 const Rules:=preload("res://scripts/frontier/industry/load_rules.gd")
 var networks:={}
@@ -149,6 +154,16 @@ static func _raw(m:Dictionary,stamp:float,solar:Variant,dir:Vector3,offset:=0.)-
 				sun*=.62+.38*maxf(0.,dir.dot(n))
 			return RATED[m.kind]*sun*(.18 if event else 1.)
 		"fission":return RATED.fission
+		"reactor_hall","rectenna","solar_tower":
+			# A receiving terminal forecasts only the energy already there.
+			if m.kind=="rectenna" and offset>0.:
+				return minf(96.,m.get("link_kj",0.)/offset)
+			if m.kind=="solar_tower" and offset>0.:
+				var total:=0.
+				for lens in m.get("lenses",[]):
+					total+=lens[1]*sunlight(solar,lens[0],offset)
+				return total*(.18 if event else 1.)
+			return m.get("plant_kw",0.)
 		"receiver":return RATED.receiver if not event and fposmod(stamp,420.)<148. else 0.
 	return 0.
 
@@ -172,7 +187,7 @@ func _live(net:RefCounted,line:Dictionary)->bool:
 	if not line.enabled:return false
 	var a:Dictionary=net.machines[line.a]
 	var b:Dictionary=net.machines[line.b]
-	return (a.kind!="pylon" or a.enabled) and (b.kind!="pylon" or b.enabled)
+	return (a.kind not in BREAKERS or Plant.live(a)) and (b.kind not in BREAKERS or Plant.live(b))
 
 
 func _rebuild(net:RefCounted)->void:
@@ -219,7 +234,7 @@ func _rebuild(net:RefCounted)->void:
 		if line.kind!="power":continue
 		_wires.append(line)
 		var live:bool=line.enabled
-		if net.machines[line.a].kind=="pylon" or net.machines[line.b].kind=="pylon":
+		if net.machines[line.a].kind in BREAKERS or net.machines[line.b].kind in BREAKERS:
 			_switched.append(line)
 			live=_live(net,line)
 		elif live:_plain.append(line)
@@ -248,6 +263,7 @@ func _rebuild(net:RefCounted)->void:
 				net.machines[other].bus=m.id
 				queue.append(other)
 	_index_branches()
+	utility.rebuild(net)
 
 
 func _index_branches()->void:
@@ -566,6 +582,7 @@ func _managed(dt:float)->void:
 
 func evaluate(net:RefCounted,dt:float,solar:Variant)->void:
 	if _changed(net):_rebuild(net)
+	utility.prepare(net,self,dt,solar)
 	_loads.clear()
 	_flex.clear()
 	_dispatched.clear()
@@ -578,7 +595,7 @@ func evaluate(net:RefCounted,dt:float,solar:Variant)->void:
 			"standby":[],"deferred_kw":0.},true)
 	for m:Dictionary in _sequence:
 		var group:Dictionary=networks[m.bus]
-		var active:bool=m.enabled and not m.tripped and m.commissioned and not held.has(m.id)
+		var active:bool=m.id!=withheld and m.enabled and not m.tripped and m.commissioned and not held.has(m.id)
 		var flags:int=_feeds.get(m.id,0)
 		m.generation=0.
 		m.powered=false
@@ -617,7 +634,7 @@ func evaluate(net:RefCounted,dt:float,solar:Variant)->void:
 			if not flags:_loads.append(m)
 			var demand:float=m.kw
 			if demand>0.:group.request+=demand
-			if flags and m.kind=="fission" and m.generation>0.:group.dissipation+=12.
+			if flags and m.kind in ["fission","reactor_hall"] and m.generation>0.:group.dissipation+=maxf(0.,m.generation*.4-4.)
 	if not reserve_tests.is_empty():_test_reserves(net)
 	for m:Dictionary in _loads:
 		var group:Dictionary=networks[m.bus]
@@ -666,7 +683,7 @@ func evaluate(net:RefCounted,dt:float,solar:Variant)->void:
 			continue
 		var spec:Array=STORAGE[m.kind]
 		m.charge=maxf(0.,m.charge-drawn*dt/3600.)
-		if drawn<.000001 and m.enabled and m.commissioned and not m.tripped and m.charge<spec[0] and not held.has(m.id):
+		if drawn<.000001 and m.id!=withheld and m.enabled and m.commissioned and not m.tripped and m.charge<spec[0] and not held.has(m.id):
 			var need:=minf(spec[1],(spec[0]-m.charge)*3600./(dt*spec[3]))
 			var received:=_allocate(m.id,group,need,true)
 			group.bank_in+=received
@@ -675,6 +692,7 @@ func evaluate(net:RefCounted,dt:float,solar:Variant)->void:
 		group.charge+=m.charge
 		group.capacity+=spec[0]
 	_charge_vehicle(net,dt)
+	utility.settle(net,self,dt)
 	for line:Dictionary in _wires:
 		if line.flow>.001:line.status="Near limit" if line.flow>=line.limit*.92 else "Live"
 		else:line.status="Idle" if _connected[line.id] else "Isolated"
@@ -803,7 +821,8 @@ func forecast(net:RefCounted,id:int,seconds:float,solar:Variant)->Dictionary:
 	var bus:Dictionary=networks[net.machines[id].bus]
 	var generation:=0.
 	var dir:Vector3=net.solar_position.call(seconds) if net.solar_position.is_valid() else net.sun_direction
-	for uid:int in bus.sources:generation+=_raw(net.machines[uid],net.clock+seconds,solar,dir,seconds)
+	for uid:int in bus.sources:
+		if uid!=withheld:generation+=_raw(net.machines[uid],net.clock+seconds,solar,dir,seconds)
 	var deficit:float=bus.request+bus.loss+bus.accessory-bus.generation
 	return {"generation":bus.generation,"request":bus.request,"served":bus.served,"discharge":bus.discharge,
 		"loss":bus.loss,"accessory":bus.accessory,"capacity":bus.capacity,"charge":bus.charge,"event_in":event_in(net.clock),

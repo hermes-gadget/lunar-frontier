@@ -26,10 +26,10 @@ static func merge(packing:Dictionary,requested:Dictionary)->Dictionary:
 	for code in requested:combined[code]=maxi(combined.get(code,0),requested[code])
 	return combined
 
-static func estimate(w:Node,key:String,kit:String,available:Dictionary)->Dictionary:
+static func estimate(w:Node,key:String,kit:String,available:Dictionary,grade:=100)->Dictionary:
 	var request:=lines(w.net,key,kit)
 	if request.is_empty():return {}
-	var unit:Dictionary=w.net.extraction(key,75 if kit=="gallery" else 100)
+	var unit:Dictionary=w.net.extraction(key,75 if kit=="gallery" else 100,grade)
 	var parts:Dictionary=w.works.packing_bill(request)
 	var combined:=merge(w.pilot.packing,request)
 	var mass:float=w.pilot.mass(parts)

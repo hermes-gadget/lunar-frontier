@@ -223,6 +223,7 @@ func _control(b,id:int)->void:
 		elif m.recipe!="" and m.enabled and not m.powered and not m.tripped:
 			summary+="\n\nSee Network → Power outlook. Reduce demand under Service → Drive speed."
 		var recipe:String=w.net.recipes[m.recipe].name if m.recipe!="" else card.name
+		preload("res://scripts/frontier/ui/utility_sheet.gd").show(b,m)
 		var active:bool=not w.net.options(id,w.era(),w.sandbox).is_empty()
 		if not m.jobs.is_empty():
 			var jobs:="1 order" if m.jobs.size()==1 else "%d orders"%m.jobs.size()
@@ -521,6 +522,9 @@ func invoke(b,k:String,aux:bool)->void:
 	var w:Node=b.w
 	var id:int=b.subject()
 	if b.page in ["station","line"] and k!="remove":b.context.erase("reviewed")
+	if b.page=="station" and k.begins_with("utility/"):
+		preload("res://scripts/frontier/ui/utility_sheet.gd").activate(b,id,k,aux)
+		return
 	if b.page=="station" and k.begins_with("valve/"):
 		preload("res://scripts/frontier/ui/life_panel.gd").valve(b,k,aux)
 		return
