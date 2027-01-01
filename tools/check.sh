@@ -8,23 +8,29 @@ run_trial() {
     local log status=0
     log="$(mktemp "${TMPDIR:-/tmp}/lunar-test-XXXXXXXX")"
     printf '\n• %s\n' "$trial"
-    local profile
-    profile="$(mktemp -d "${TMPDIR:-/tmp}/lf-replay-XXXXXXXX")"
+    local profile prefix=lf-replay
     if [[ "$trial" == "options" ]]; then
-        profile="$(mktemp -d "${TMPDIR:-/tmp}/lf-option-test-XXXXXXXX")"
+        prefix=lf-option-test
         set -- --scratch-options
     elif [[ "$trial" == "frontier/objectives" ]]; then
         set -- "$@" --fresh --large --matrix --plates
     fi
+    profile="$(mktemp -d "${TMPDIR:-/tmp}/$prefix-XXXXXXXX")"
     LF_PROFILE="$profile" tools/lf --headless --single-threaded-scene --fixed-fps 60 \
         --disable-render-loop -s "tests/$trial.gd" -- "$@" >"$log" 2>&1 || status=$?
-    if ((status)) || grep -Eq '^(ERROR|SCRIPT ERROR):|Leaked instance' "$log"; then
+    if ((status)) || [[ ! -s "$log" ]] || grep -Eq '^(ERROR:|SCRIPT ERROR:|SHADER ERROR:|USER ERROR:|FATAL:|FAIL |ABORTED)|Leaked instance' "$log"; then
         cat "$log"
-        printf 'Check failed. Profile is %s\n' "$profile" >&2
+        printf 'Check failed. Profile is %s\nLog is %s\n' "$profile" "$log" >&2
         exit 1
     fi
     grep -E '^(WARNING|    at:)' "$log" || true
     tail -n 2 "$log"
+    if [[ "${LF_KEEP_TEST_FILES:-0}" == 1 ]]; then
+        printf 'Kept profile %s and log %s\n' "$profile" "$log"
+    else
+        rm -r -- "$profile"
+        rm -- "$log"
+    fi
 }
 frontier=(
     frontier/bootstrap frontier/manifest frontier/posture frontier/pack_clearance frontier/ankle_steps frontier/geo frontier/earth_edges frontier/hab_layout frontier/hab_pressure frontier/hab_model frontier/landing_piles
@@ -72,7 +78,7 @@ frontier=(
     frontier/plan_methods frontier/parts_staging frontier/telemetry frontier/district_watch frontier/neighbourhood frontier/civic_plans frontier/public_deck frontier/town_capacity frontier/relief_chain frontier/freight_policy
     frontier/air_controls
     frontier/service_projection
-    frontier/console_matrix frontier/order_routes frontier/survey_equipment
+    frontier/console_matrix frontier/order_routes frontier/parallel_work frontier/haul frontier/orbital_bill frontier/survey_equipment
     frontier/exposure_ui
     frontier/service_manual
     frontier/air_transfer

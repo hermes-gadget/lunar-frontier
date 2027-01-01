@@ -65,6 +65,7 @@ static func valid(state:Dictionary)->bool:
 	for k in ["yaw","pitch"]:
 		if not state.actor.get(k) is float or not is_finite(state.actor[k]):return false
 	if not state.career.get("era") is int or state.career.era<0 or state.career.era>9:return false
+	if not Career.valid_project(state):return false
 	var slot:Variant=state.career.get("surface_slot",0)
 	if not slot is int or slot<0 or slot>=Career.SURFACE.size():return false
 	var delivered:Variant=state.career.get("contract",0)

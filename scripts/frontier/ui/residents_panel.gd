@@ -18,7 +18,7 @@ static func rows(b,home:int)->void:
 	for i in T.TEAMS.size():
 		var team:Array=T.TEAMS[i]
 		var g:Dictionary=town.groups.get(i,{})
-		if b.w.era()<team[1] and not g:continue
+		if b.w.career.staffing_era(b.w.era())<team[1] and not g:continue
 		var issue:String=town.conditions(i,home)
 		var detail:String=team[5]+"   ·   "+team[7]
 		var data:={"team":i}

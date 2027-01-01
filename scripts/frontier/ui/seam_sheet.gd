@@ -213,6 +213,9 @@ static func _equipment(b,r:Rect2,price:Dictionary)->void:
 	D.note(b,area,note,22,D.NOTE)
 
 static func draw(b,r:Rect2,e:Dictionary)->bool:
+	if b.page=="haul" and e.details.has("orbital"):
+		preload("res://scripts/frontier/ui/orbital_bill.gd").draw(b,r,e)
+		return true
 	if b.page=="haul" and e.details.has("haul"):
 		_haul(b,r,e)
 		return true

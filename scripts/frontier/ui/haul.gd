@@ -5,6 +5,7 @@ const Network:=preload("res://scripts/frontier/industry/network.gd")
 const Supply:=preload("res://scripts/frontier/sim/supply.gd")
 const Locator:=preload("res://scripts/frontier/ui/locator.gd")
 const Career:=preload("res://scripts/frontier/sim/career.gd")
+const Cargo:=preload("res://scripts/frontier/ui/orbital_bill.gd")
 var _standard:Network
 var _cache:={}
 
@@ -79,8 +80,8 @@ func quote(w:Node,first:int,last:int)->Dictionary:
 func link(b,ore:="")->void:
 	var w:Node=b.w
 	if w.sandbox or w.career.era>=9:return
-	var note:="Orders and mining targets"
-	var details:="Review this era and the next, the full run through Mars or a single era. Prices use standard recipes and a fresh batch per era."
+	var note:="Orders and mining targets" if w.era()<5 else "Surface orders and orbital cargo"
+	var details:="Review surface orders and tanker flights. Station and ship construction have a separate cargo list from Beneath the Surface."
 	if ore!="":
 		var from:int=w.career.era
 		var report:=quote(w,from,mini(8,from+1))
@@ -107,11 +108,19 @@ func populate(b)->void:
 	var w:Node=b.w
 	var stage:int=b.context.get("stage",-1)
 	var start:int=stage if stage>=0 else mini(w.career.era,8)
+	var choices:Array=[] if stage>=0 or start==8 else ["Two eras","Surface total","This era"]
+	if w.get("orbit") and w.era()>=5 and (stage<0 or stage>=6):
+		if choices.is_empty():choices.append("Surface orders")
+		choices.append("Orbital cargo")
+		if b.tab==choices.size()-1:
+			b.heading("Haul estimate","Orbital construction",choices,false)
+			Cargo.populate(b)
+			return
 	var last:int=start if stage>=0 or b.tab==2 else 8 if b.tab==1 else mini(8,start+1)
 	var report:=quote(w,start,last)
 	var title:String=Career.ERAS[start] if last==start else "Eras %02d – %02d"%[start+1,last+1]
 	b.heading("Haul estimate","Planning tool   /   Not counted in objectives   /   %s   /   %.0f kg raw"%[title,report.mass],
-			[] if stage>=0 or start==8 else ["Next two eras","Through Mars","Current era"],false)
+			choices,false)
 	var stored:=Locator.summary(w)
 	var local:Dictionary=w.works.available(w.actor.position)
 	var keys:Array=report.total.keys()
@@ -159,11 +168,14 @@ func populate(b)->void:
 		b.row("clear","No raw materials due","Check operating milestones","No order inputs remain for this horizon. Check the programme objectives for the remaining requirement.","")
 	var terms:="Order inputs cover undelivered goods at standard recipes, with a fresh batch per era. These quantities ignore stock, active jobs and spare parts.\n\nExtraction counts machine output, even after you move or process it. The same parcels can supply orders. Do not add the two figures.\n\nNearby supply includes parked rovers and depots within 22 m. Stored totals include those holds and machine buffers."
 	if last>=7:
-		terms+="\n\nIncludes Harrier buildings and flight cargo. Excludes power, tanks, depots and links."
+		terms+="\n\nIncludes Harrier structures and tanker loads. Price station modules and ship sections under Orbital cargo. Shuttles, the core, utilities and transport links are separate."
 		if report.pad:terms+=" Using pad %03d."%report.pad
 	b.row("terms","What counts","Standard recipe costs",terms,"")
 
 func invoke(b,key:String,aux:bool)->void:
+	if key.begins_with("cargo/"):
+		Cargo.invoke(b,key,aux)
+		return
 	var w:Node=b.w
 	if not w.net.book.RAW.has(key):return
 	if aux or b.current().verb=="Mining kit":

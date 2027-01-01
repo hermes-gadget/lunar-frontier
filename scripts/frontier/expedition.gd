@@ -398,7 +398,7 @@ func goods(stock:Dictionary)->String:
 		labels.append(count+" × "+item(k))
 	return "   ·   ".join(labels) if labels.size() else "None"
 
-func era()->int:return 8 if sandbox else mini(career.era,8)
+func era()->int:return 8 if sandbox else mini(maxi(career.era,career.project),8)
 func occupants()->Array:return ([] if orbit.away() else [actor.position])+crew.positions()
 func report(label:String,note:="")->void:visor.notify(label,note)
 func _subtitle(key:String)->void:

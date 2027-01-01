@@ -180,6 +180,9 @@ func accept(id:String="",point:=Vector2.ZERO)->void:
 		context.oc_page=0
 		effect()
 		return
+	if page=="orders" and tab==2 and (id.begins_with("unlocked/") or (id=="" and detail_focus>=0)):
+		_inspect_unlock(id)
+		return
 	if page=="orders" and id=="" and detail_focus>=0:
 		var e0:Dictionary=current()
 		if not e0.is_empty():
@@ -418,15 +421,6 @@ func _next_route(route:String)->void:
 		var want:=ProgrammeView.build_target(self,e)
 		if want not in w.works.cards:return
 		child("build",{"design":want})
-		# Explicit destinations outrank the last remembered category,
-		# including Utilities and an empty list of favourites.
-		var group:=tabs.find(w.works.cards[want].category)
-		change_tab(maxi(0,group)-tab)
-		for i in rows.size():
-			if rows[i].id==want:
-				choose(i)
-				_reveal()
-				break
 		return
 	if route=="pack":
 		child("inventory")
@@ -540,6 +534,17 @@ func change_tab(direction:int)->void:
 
 func open(which:String,args:Dictionary={},nested:=false)->void:
 	super.open(which,args,nested)
+	if page=="build" and args.has("design") and args.design in w.works.cards:
+		var want:String=args.design
+		# Explicit destinations outrank the last remembered category,
+		# including Utilities and an empty list of favourites.
+		var group:=tabs.find(w.works.cards[want].category)
+		change_tab(maxi(0,group)-tab)
+		for i in rows.size():
+			if rows[i].id==want:
+				choose(i)
+				_reveal()
+				break
 	if WorkOrder.active(self):WorkOrder.focus_job(self)
 	if page=="orders" and visible:
 		detail_focus=-1
@@ -559,6 +564,7 @@ func _orders_entry()->void:
 			if rows[i].id==pick:
 				selected=i
 				return
+	if tab==2 and not w.sandbox and Career.EARLY.has(w.career.era):selected=w.career.era+1
 	if tab!=0:return
 	var any_open:=false
 	var had_goal:=false
@@ -601,7 +607,44 @@ func intercept(event:InputEvent)->bool:
 			return true
 	return super.intercept(event)
 
+func _unlock_buttons()->Array:
+	if _drawn_id!=current().get("id",""):return []
+	var prefix:="unlocked/%d/"%note_index
+	return areas.filter(func(a):return a.id.begins_with(prefix))
+
+func _unlock_focus(dir:Vector2i)->bool:
+	if detail_focus<0 and dir.x<=0:return false
+	var buttons:=_unlock_buttons()
+	if buttons.is_empty():
+		detail_focus=-1
+		return false
+	if detail_focus<0:detail_focus=0
+	elif dir.x:
+		detail_focus=mini(buttons.size()-1,detail_focus+dir.x)
+	else:
+		var cols:=0
+		for button in buttons:
+			if button.rect.position.y!=buttons[0].rect.position.y:break
+			cols+=1
+		var next:=detail_focus+dir.y*cols
+		if next<0:detail_focus=-1
+		elif next<buttons.size():detail_focus=next
+	effect()
+	return true
+
+func _inspect_unlock(id:String)->void:
+	var buttons:=_unlock_buttons()
+	if id=="" and detail_focus>=0 and detail_focus<buttons.size():id=buttons[detail_focus].id
+	var key:=id.get_slice("/",2)
+	if buttons.any(func(button):return button.id==id) and key in w.works.cards:
+		var era:int=w.works.cards[key].era
+		if era<=w.era() and str(era)==current().id:
+			child("build",{"design":key})
+			return
+	tip("Design list changed   ·   Choose again")
+
 func move_focus(dir:Vector2i)->void:
+	if page=="orders" and tab==2 and _unlock_focus(dir):return
 	if page=="change" and dir.x:
 		choose(clampi(selected+dir.x,0,rows.size()-1))
 		return
@@ -874,18 +917,47 @@ func _orders()->void:
 			haul.link(self)
 		1:
 			_shipment()
+			haul.link(self)
 		2:
 			for i in Career.ERAS.size():
 				var names:PackedStringArray=[]
 				for card in w.works.cards.values():
 					if card.era==i:names.append(card.name)
 				var label:="%d designs"%names.size() if names else "Repeat contracts" if i==9 else "Crew and flight qualification"
-				row(str(i),Career.ERAS[i],label,Career.FOCUS[i]+"\n\n"+"  ·  ".join(names),"Price era" if i>=w.career.era and i<9 else "","","OPEN" if i<=w.career.era else "LOCKED")
+				var intro:String=Career.FOCUS[i]
+				var verb:="Price era" if i>=w.career.era and i<9 else ""
+				var second:=""
+				var badge:="OPEN" if i<=w.career.era else "LOCKED"
+				var offer:Dictionary=w.career.offer(w,i)
+				if offer:
+					if offer.ready:
+						second=verb
+						verb="Build" if offer.active else "Start early"
+						badge="ACTIVE" if offer.active else "READY"
+						intro=offer.purpose+(" Choose a design to inspect its parts." if offer.active else " Your order stays open. Normal costs apply.")
+					else:
+						intro="Start early with machine output   ·   "+offer.progress+"\n"+offer.purpose
+				row(str(i),Career.ERAS[i],label,intro+"\n\n"+"  ·  ".join(names),verb,second,badge,OKAY if offer and offer.ready else TEXT,{"offer":offer,"intro":intro})
 		3:
 			for r in w.career.receipts:
 				var t:=roundi(r.time)
 				row(str(r.era),Career.ERAS[r.era],"%02d:%02d:%02d"%[t/3600,t/60%60,t%60],"Delivered\n"+w.goods(r.delivered),"","","",TEXT,{"delivered":r.delivered})
 			for note in w.ops.history:row(note,note,"Field log","Recovered during this expedition.","")
+
+func _programme_action(target:int,aux:bool)->void:
+	var shown:Dictionary=current().get("details",{}).get("offer",{})
+	if aux or not shown.get("ready",false):
+		haul.open(self,"",target)
+		return
+	var live:Dictionary=w.career.offer(w,target)
+	if not live.get("ready",false) or live.active!=shown.active or current().id!=str(target):
+		tip("Programme changed   ·   Review Unlocks")
+		return
+	if live.active:
+		child("build",{"design":live.design})
+	elif w.career.start_project(w,target):
+		tip("Designs open   ·   "+w.career.name_for()+" remains your order")
+		rebuild()
 
 func _shipment()->void:
 	if w.career.era in [7,8] and w.get("orbit") and w.orbit.get("voyage"):
@@ -1089,7 +1161,7 @@ func invoke(id:String,aux:bool)->void:
 						choose(i)
 						_reveal()
 						break
-			elif tab==2 and id.is_valid_int() and int(id)>=w.career.era and int(id)<9:haul.open(self,"",int(id))
+			elif tab==2 and id.is_valid_int() and int(id)>=w.career.era and int(id)<9:_programme_action(int(id),aux)
 			elif id.begins_with("crew/"):
 				change_tab(4-tab)
 				var target:="design/crew_wing"

@@ -234,6 +234,21 @@ Orders shows tiles held in your pack. Within 13 m of Hearth or a construction de
 
 For early buffers, place a **Field crate** for eight hand-loaded stacks or a **Storage container** for 24 stacks fed by belt. Keep parts for the next build in a construction depot. See [Store and ship cargo](#store-and-ship-cargo) for warehouses, rail loads and detachable boxes. You can also [run the miner straight to a launch bay](#fly-from-a-permanent-spaceport).
 
+### Start another project
+
+In **Orders → Unlocks**, choose the next programme to see its early start requirement. A running machine earns credit as soon as a batch finishes. You can use or ship those parts immediately.
+
+| Current order | Machine output needed | What you can start |
+|---|---|---|
+| Heavy Industry | 10 iron blooms | Purify ice and prepare air supplies |
+| Water and Air | 12 water ice | Power another site with tracking arrays |
+| Connected Settlements | 1 controller | Equip a borer for deep seams |
+| Beneath the Surface | 1 nickel ore and 1 zircon sand | Chill propellant and start building for orbit |
+
+Choose **Start early** to open the next set of designs, recipes and research. **Build** takes you directly to the suggested machine. Click any available drawing to inspect that design. You can also move right from the list and choose with the arrow keys or D-pad. **Price era** shows the materials you’ll need. Construction and research still cost their usual parts. Your current order, partial deliveries and specialist arrivals stay on their original schedule.
+
+You can work one programme ahead. Complete the current order to make the next one official. Your earlier production counts towards it.
+
 ### Choose a production method
 
 The flexible cells work well for small orders. Inspect a specialist machine in Build for its footprint, power and available processes. A rolling mill can form channel, an induction foundry casts rails and a machine shop cuts drives. Reclaim the offcuts. The pressure vessel shop and autoclave make tanks and composite skins. The electronics lab, vehicle hall and spacecraft hall handle larger assemblies. Paired dies need the full batch up front. Compare the output per minute and allow room for secondary products.
@@ -498,7 +513,7 @@ Open **Orders → Tools → Power forecast**. The orange line shows steady deman
 
 ### Decide what to haul back
 
-Open **Programme → Haul estimate** before a long trip. The same command at a surface miner or gallery borer selects its mineral. Compare the current and following eras, the remaining campaign through Mars, or just the current shipment. **Unlocks → Price era** isolates a future delivery.
+Open **Orders → Haul estimate** from Objectives, Shipment or Flight before a long trip. The same command at a surface miner or gallery borer selects its mineral. Use **Two eras** for the current and following orders, **Surface total** through the final tanker flight, or **This era** for just the current shipment. **Unlocks → Price era** isolates a future delivery.
 
 **Order inputs** shows the cost of making the shipments. **Machine output** counts material the colony has extracted so far. The same ore counts for both. For example, two eras may need four nickel for deliveries while the survey requires eight extracted by machine. Extract eight and use four of them for orders. Moving stock between stores adds no credit. The miner’s **Service** page shows any unfinished target before removal.
 
@@ -507,6 +522,14 @@ For example, pricing Beneath the Surface and Industrial Independence together sh
 These are raw amounts for fresh batches using standard recipes. Delivered goods come off the bill. Stock, installed upgrades and active work orders are shown separately or left out. The estimate for the spaceport includes its three buildings and remaining flight cargo at the closest pad. Price tanks, depots, power and connections separately. For the exact bill in your present workshop use **Shipment → Plan complete shipment**.
 
 Use **Find stock** to check existing storage or **Scan seams** to send a new survey pulse. Scanning is available at the same era as on the mineral wheel. Looking at future costs alone reveals no deposits.
+
+### Price a station and ship together
+
+From **Beneath the Surface**, open **Haul estimate → Orbital cargo**. It lists the first of each required station module beyond the core and the five Halcyon sections. Already fitted sections and paid assembly jobs come off the bill. The working yard may need extra spines, solar wings, radiators or stores. Budget for those, the core and shuttle, crew supplies, tanker cargo and flight fuel separately.
+
+Choose a part to compare the station, ship and workshop demand with the goods at Cairn, incoming flights and funded orbital batches. A load counts in flight once it starts climbing. Ordered returns and recalls drop out. On a repeating bench only the batch already in work counts. The estimate uses common batches for both destinations, so one spool of fibre can go to a gauge and the others to a spindle.
+
+Choose **Plan parts** to check lunar manufacturing, or **Find stock** to locate goods you can send. **Industry** takes you to the benches at Cairn. Nothing moves until you give an order. Check the balance again after a cancellation, a delivery or a change of plan. The mass shown covers freight alone. Check the selected shuttle’s limits and tank space before dispatch.
 
 ### A full input bin
 

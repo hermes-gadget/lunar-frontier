@@ -63,6 +63,46 @@ const TECH:={
 	"orbit":[6,"Orbital engineering","lab",{"flight_rack":1,"motor":2},"Equip a sustained-flight pack. Refuel from hydrogen at a tank."]}
 
 var era:=0
+# One adjacent workshop licence. Only completed machine output counts.
+# Opening it leaves the order book, specialist arrivals and cargo untouched.
+const EARLY:={
+	2:{"proof":{"iron":10},"design":"purifier","purpose":"Prepare ice and water while you finish Kestrel."},
+	3:{"proof":{"ice":12},"design":"tracking","purpose":"Power a second site while you house the first specialist."},
+	4:{"proof":{"controller":1},"design":"bore","purpose":"Start deep mining while you prove freight and backup power."},
+	5:{"proof":{"nickel":1,"zircon":1},"design":"cold","purpose":"Chill propellant while you finish the deep metals order."}}
+var project:=0
+
+static func proven(stage:int,output:Variant)->bool:
+	if not EARLY.has(stage) or not output is Dictionary:return false
+	for key:String in EARLY[stage].proof:
+		var made:Variant=output.get(key,0)
+		if not made is int or made<EARLY[stage].proof[key]:return false
+	return true
+
+static func valid_project(state:Dictionary)->bool:
+	var next:Variant=state.career.get("project",0)
+	if not next is int:return false
+	if next==0:return true
+	return not state.sandbox and next==state.career.era+1 and proven(state.career.era,state.industry.get("produced"))
+
+func offer(w:Node,target:int)->Dictionary:
+	if w.sandbox or target!=era+1 or not EARLY.has(era):return {}
+	var plan:Dictionary=EARLY[era]
+	var progress:=PackedStringArray()
+	for key:String in plan.proof:
+		var need:int=plan.proof[key]
+		progress.append("%d/%d %s"%[mini(w.net.produced.get(key,0),need),need,w.item(key).to_lower()])
+	return {"active":project==target,"ready":proven(era,w.net.produced),"design":plan.design,
+		"progress":"   ·   ".join(progress),"purpose":plan.purpose}
+
+func start_project(w:Node,target:int)->bool:
+	if w.sandbox or target!=era+1 or project!=0 or not proven(era,w.net.produced):return false
+	project=target
+	return true
+
+func staffing_era(unlocked:int)->int:
+	return era if project else unlocked
+
 var counts:={}
 var tech:={}
 var deliveries:={}
@@ -88,10 +128,11 @@ var showing_home_test:=false
 var _t:=0.
 
 func snapshot()->Dictionary:
-	return {"era":era,"counts":counts,"tech":tech,"deliveries":deliveries,"receipts":receipts,
+	return {"era":era,"project":project,"counts":counts,"tech":tech,"deliveries":deliveries,"receipts":receipts,
 		"milestones":milestones,"service":service.duplicate(true),"crew":crew,"stable":stable,"contract":contract,"surface_slot":surface_slot}
 
 func restore(data:Dictionary)->void:
+	project=0
 	for k in snapshot():
 		if data.has(k):set(k,data[k])
 	# An older settlement may already have paid for part of request 4 or
@@ -172,11 +213,11 @@ func _rooms(w:Node,admit:=true)->void:
 		allowed=1
 		if rooms.has("greenhouse") and rooms.has("lab"):allowed=2
 		if allowed==2 and rooms.has("clinic") and powered_sites>=2:allowed=3
-	allowed=mini(allowed,clampi(w.era()-2,0,3))
+	allowed=mini(allowed,clampi(staffing_era(w.era())-2,0,3))
 	var arrive_at:int=housing.home
 	if w.get("districts"):
 		if crew>0:staff_ok=w.districts.watch_ready()
-		allowed=clampi(w.era()-2,0,3)
+		allowed=clampi(staffing_era(w.era())-2,0,3)
 		if powered_sites<2:allowed=mini(2,allowed)
 		if not staff_ok and crew>0:allowed=crew
 		if admit and crew<allowed:arrive_at=w.districts.arrival(crew,housing.home)
@@ -443,6 +484,10 @@ func step(w:Node,dt:float)->void:
 		for m in w.net.machines.values():
 			if m.kind in ["depot","store","warehouse"] and m.arrivals.any(func(e):return e[1]=="frame"):counts.stored=1
 	review(w)
+	if EARLY.has(era) and not project and not w.sandbox and counts.get("offer")!=era and proven(era,w.net.produced):
+		if w.get("book") and not w.book.visible and w.visor.duration<=0.:
+			counts.offer=era
+			w.report("Start "+ERAS[era+1]+" early","Orders   ·   Unlocks     /     Keep your current order")
 
 func review(w:Node)->void:
 	# Flight receipts can complete an era between whole-second ticks.
@@ -452,6 +497,7 @@ func review(w:Node)->void:
 		receipts.append({"era":era,"time":w.elapsed,"delivered":deliveries.duplicate()})
 		if w.pilot.checklist.has("shipment"):w.pilot.checklist={}
 		era+=1
+		project=0
 		deliveries.clear()
 		stable=0.
 		w.visor.order=name_for()

@@ -178,7 +178,7 @@ func conditions(i:int,home:int)->String:
 	var team:Array=TEAMS[i]
 	var booked:bool=groups.has(i)
 	if booked and groups[i].home!=home:return "Based at "+_district.name(groups[i].home)
-	if w.era()<team[1]:return "Available at "+w.career.ERAS[team[1]]
+	if w.career.staffing_era(w.era())<team[1]:return "Available at "+w.career.ERAS[team[1]]
 	if not w.sandbox and team[2]>=w.crew.staff.size():return "Invite "+w.crew.NAMES[team[2]]+" first"
 	if not w.hab.working(home):return "Restore air and power"
 	if not w.unlimited and not w.survival.usable(home):return "Prove the water feed and oxygen supply"

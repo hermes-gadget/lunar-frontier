@@ -18,6 +18,7 @@ func compare()->bool:
 	if not verify(gateway.total.ilmenite==8 and gateway.total.ore==132 and mars.total.ore>gateway.total.ore,"Pad, qualification and repeat cargo"):return false
 	if not verify(mars.lines[0].raw==gateway.total and mars.mass>gateway.mass,"Include the tower only once"):return false
 	var mine:int=w.works.nearest("digger",w.actor.position)
+	if not verify(mine>0,"This route starts at an ilmenite miner. Use --preview for the isolated site."):return false
 	if not await inspect_station(mine) or not await pick("haul"):return false
 	if not verify(b.page=="haul" and b.current().id=="ilmenite" and b.current().readout=="×6","Miner opens on its own ore across two eras"):return false
 	await capture("01-miner")
@@ -28,10 +29,13 @@ func compare()->bool:
 	if not verify(b.tab==2 and b.current().id=="ilmenite" and b.current().readout=="×4","Current delivery uses four ilmenite"):return false
 	await close_pages()
 	await tap(KEY_TAB)
-	if not await pick("orders") or not await pick("haul"):return false
+	if not await pick("orders"):return false
+	if not verify(b.tab==0,"Open Objectives"):return false
+	if not await pick("haul"):return false
 	if not verify(b.tab==0 and b.page=="haul","Programme opens two-era estimate"):return false
 	await pad(JOY_BUTTON_B)
 	await pad(JOY_BUTTON_RIGHT_SHOULDER)
+	if not verify(b.tab==1,"Open Shipment"):return false
 	if not await pick("haul") or not await pick("ore"):return false
 	if not verify(b.page=="sources" and b.context.item=="ore","Look for loose ore from the shipment"):return false
 	await pad(JOY_BUTTON_B)
@@ -116,9 +120,41 @@ func _extraction()->bool:
 		await pad(JOY_BUTTON_B)
 	return verify(w.pilot.cargo==held and w.career.outstanding()==due,"No stock or order changes")
 
+# The optional saved route remains useful for field recordings. A clean
+# preview builds the two prerequisites out of an isolated, paid parts kit.
+func _preview()->bool:
+	await cold()
+	seed(48211)
+	if not await fresh():return false
+	w=shell.world
+	w.career.era=4
+	w.career.refresh(w)
+	var strike:=await survey("ilmenite",true)
+	if not verify(strike.get("kind")=="seam","Locate an industrial ilmenite seam"):return false
+	var pos:Vector3=strike.pos
+	w.actor.warp(surface(pos+Vector3.BACK*5.)+Vector3.UP*.09,0.,-.12)
+	await wait(34)
+	w.pilot.cargo=w.works.cards.digger.cost.duplicate()
+	var issue:String=w.works.place([w.works.snap("digger",pos,0,false,0)])
+	if not verify(not issue and not w.pilot.cargo,"Pay for the surface miner   "+issue):return false
+	var depot:int=w.next_id
+	w.pilot.cargo=w.works.cards.depot.cost.duplicate()
+	for i in 16:
+		var point:=surface(pos+Vector3.FORWARD.rotated(Vector3.UP,i*TAU/16.)*12.)
+		issue=w.works.place([w.works.snap("depot",point,0,false,0)])
+		if not issue:break
+	if not verify(not issue and not w.pilot.cargo,"Pay for storage   "+issue):return false
+	if not verify(w.net.deposit(depot,"ore",1)==1,"One parcel available to find"):return false
+	await wait(28)
+	return await compare()
+
 func exercise()->void:
 	if "--extraction" in OS.get_cmdline_user_args():
 		if not await _extraction():verify(false,"Extraction review")
+		finish()
+		return
+	if "--preview" in OS.get_cmdline_user_args():
+		if not await _preview():verify(false,"Surface estimate preview")
 		finish()
 		return
 	if not await join_campaign():finish();return

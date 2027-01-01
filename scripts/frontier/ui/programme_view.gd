@@ -43,7 +43,9 @@ static func _road(b,r:Rect2,era:int,live:int)->void:
 		b.draw_rect(rail,D.ORANGE if active else D.GREEN if i<live else D.FAINT)
 		var tag:="%02d"%(i+1) if i<9 else "∞"
 		var at:=rect.get_center()-Vector2(0,5)
-		if i>live and width>=65.:
+		if i==live+1 and not b.w.career.project and Career.proven(live,b.w.net.produced):
+			b.draw_circle(at+Vector2(17.,0),5.,D.GREEN)
+		elif i>maxi(live,b.w.career.project) and width>=65.:
 			D.Marks.draw(b,"lock",Rect2(at+Vector2(10.,-10.),Vector2.ONE*18.),colour)
 			at.x-=10.
 		b.copy(at,tag,24,D.RED if active else colour,b.strong if active else b.typeface,.5)
@@ -59,7 +61,7 @@ static func draw(b,r:Rect2,e:Dictionary)->bool:
 	if b.tab==4:
 		_crew(b,r,e)
 		return true
-	if b.page=="orders" and b.tab==0 and e.details.get("tool",false):
+	if b.tab in [0,1] and e.details.get("tool",false):
 		_tool(b,r,e)
 		return true
 	if b.w.sandbox or e.id=="haul":return false
@@ -77,14 +79,17 @@ static func draw(b,r:Rect2,e:Dictionary)->bool:
 		if era<0 or era>=Career.ERAS.size():return false
 	var level:="Era %02d    /    09"%(era+1) if era<9 else "After departure"
 	var state:="Locked" if era>live else "Complete" if era<live else "Current"
+	var offer:Dictionary=e.details.get("offer",{})
+	if preview and offer.get("ready",false):state="In progress" if offer.active else "Ready to start"
 	if archive:level="Mission archive"
 	elif b.tab==1 and live==9:level="Contract %03d"%(duty.contract+1)
 	if b.tab==1:state="Flight" if e.id in ["flight_review","flight_receipt","orbit_work"] else "Shipment"
 	var heading:String=Career.SURFACE[duty.surface_slot].name if b.tab==1 and live==9 else Career.ERAS[era]
-	D.heading(b,r,level,heading,state,D.RED if era>live else D.GREEN if era<live else D.NOTE)
+	var available:bool=offer.get("ready",false) or era<=live
+	D.heading(b,r,level,heading,state,D.RED if not available else D.NOTE if era==live else D.GREEN)
 	var p:=r.position+Vector2.DOWN*131.
 	var side:=clampf(r.size.y*.228,142.,208.)
-	patch(b,Rect2(p,Vector2.ONE*side),era,era>live)
+	patch(b,Rect2(p,Vector2.ONE*side),era,not available)
 	var at:=p+Vector2(side+28.,0)
 	var cap:=r.end.x-at.x
 	var title:String=e.name
@@ -94,6 +99,7 @@ static func draw(b,r:Rect2,e:Dictionary)->bool:
 	if preview:
 		title=e.note
 		detail="Available after the preceding era" if era>live else "Designs available to this colony"
+		if offer:detail=offer.progress+"   ·   "+b.w.works.cards[offer.design].name
 		if era==9:detail="Free play   ·   Optional surface and tanker contracts"
 		elif era==8:detail="Maintain service through the Mars transfer"
 	elif archive:
@@ -121,7 +127,7 @@ static func draw(b,r:Rect2,e:Dictionary)->bool:
 	var strip:=Rect2(p.x,p.y+side+12.,r.size.x,53.)
 	_road(b,strip,era,live)
 	var body:=r.grow_individual(0,r.position.y-strip.end.y-26.,0,0)
-	if preview:_unlocks(b,body,era)
+	if preview:_unlocks(b,body,era,e.details.get("intro",Career.FOCUS[era]))
 	elif archive:_receipt(b,body,e,era)
 	elif b.tab==1 and e.id=="flight_review":_flight_summary(b,body,e)
 	elif b.tab==1 and e.details.has("quote"):_shipment(b,body,e)
@@ -374,8 +380,9 @@ static func _research_unlocks(b,p:Vector2,height:float,width:float,era:int,title
 		if b.w.career.has(key):fitted.append(tech[1])
 		else:pending.append(tech[1])
 	if fitted.is_empty() and pending.is_empty():return false
-	var locked:bool=era>b.w.career.era
+	var locked:bool=era>b.w.era()
 	var hint:String="Research after "+Career.ERAS[era-1] if locked else "Research"
+	if locked and b.current().details.get("offer",{}).get("ready",false):hint="Start early to open research"
 	D.fit(b,p+Vector2.DOWN*height*.17,title,37,width,D.INK,D.TITLE)
 	var at:=p+Vector2.DOWN*height*.43
 	D.Marks.draw(b,"research",Rect2(at-Vector2(0,15),Vector2.ONE*30.),D.NOTE)
@@ -389,8 +396,7 @@ static func _research_unlocks(b,p:Vector2,height:float,width:float,era:int,title
 		D.fit(b,p+Vector2.DOWN*y,state+"   /   "+", ".join(pending),26,width,D.RED if locked else D.INK,D.TITLE)
 	return true
 
-static func _unlocks(b,r:Rect2,era:int)->void:
-	var line:String=Career.FOCUS[era]
+static func _unlocks(b,r:Rect2,era:int,line:String)->void:
 	var n:int=b.wrap_text(line,23,r.size.x).size()
 	var height:=n*30.+18.
 	D.note(b,Rect2(r.position,Vector2(r.size.x,height)),line,23,D.INK)
@@ -398,6 +404,14 @@ static func _unlocks(b,r:Rect2,era:int)->void:
 	for card in b.w.works.cards:
 		if b.w.works.cards[card].era==era:keys.append(card)
 	if not keys:return
+	# Put the first buildable chain in view, before architectural options.
+	var groups:={3:["purifier","electrolyser","tank","pump"],4:["tracking","separator"],
+		5:["bore","roadheader","iris","fission"],6:["cold","pad"]}
+	var leading:Array=[]
+	for key in groups.get(era,[]):
+		if key in keys:leading.append(key)
+	for key in leading:keys.erase(key)
+	keys=leading+keys
 	r=r.grow_individual(0,-height,0,0)
 	var cols:=5 if r.size.x>965. else 4
 	var rows:=maxi(1,floori((r.size.y+4.)/136.))
@@ -412,6 +426,12 @@ static func _unlocks(b,r:Rect2,era:int)->void:
 		var key:String=keys[i+first]
 		var box:=Rect2(r.position+Vector2(i%cols,i/cols)*span,span)
 		if i%cols==0:D.rule(b,box.position,r.size.x,D.RULE)
+		if era<=b.w.era():
+			var id:="unlocked/%d/%s"%[b.note_index,key]
+			var button:=box.grow(-4.)
+			b.area(button,id)
+			if b.hovered==id:b.draw_rect(button,D.LIGHT)
+			if b.detail_focus==i or b.hovered==id:b.draw_rect(button,D.FOCUS,false,3.)
 		var name:String=b.w.works.cards[key].name
 		var lines:PackedStringArray=b.wrap_text(name,20,box.size.x-12.,b.strong)
 		var count:=mini(lines.size(),2)

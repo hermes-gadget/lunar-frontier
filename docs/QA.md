@@ -1,5 +1,9 @@
 # Verification ledger
 
+## Test files
+
+`tools/check.sh` and `tools/replay.sh` remove their own disposable profiles and logs after success. Set `LF_KEEP_TEST_FILES=1` to retain them. A failed check prints both paths. Graphical captures and profiles supplied to `tools/replay.sh` via `LF_PROFILE` are retained in either case. Use an isolated copy when supplying a campaign checkpoint. The headless suite always starts with new profiles.
+
 ## South Pole 2.2 • integration
 
 **The release gate is open.** A complete fresh keyboard and mouse campaign through the departure, followed by a cold reload into free play, still needs independent evidence on a frozen build. The older chapter replay and component checks cover different questions. No results below establish human play time or target PC performance.

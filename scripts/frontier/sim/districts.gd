@@ -247,7 +247,7 @@ func invitation(preferred:int,local_only:=false)->Dictionary:
 	var slot:int=w.career.crew
 	if slot>=NEEDS.size():return {}
 	var q:={"slot":slot,"home":preferred,"kits":0,"note":""}
-	if w.era()<slot+3:
+	if w.career.staffing_era(w.era())<slot+3:
 		q.note="Opens in "+w.career.ERAS[slot+3]
 		return q
 	if slot:

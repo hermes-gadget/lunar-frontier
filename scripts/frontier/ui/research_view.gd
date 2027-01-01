@@ -396,6 +396,7 @@ static func _requirements(b,r:Rect2,e:Dictionary,t:Array)->void:
 		else:
 			b.ProgrammeView.patch(b,icon,era,not terms.available)
 			hint="Era %02d   ·   "%(era+1)+("Complete" if w.career.era>era else "Current" if terms.available else "Locked")
+			if w.career.project==era and era>w.career.era:hint="Era %02d   ·   Open early"%(era+1)
 			if w.sandbox:hint="All eras available"
 		D.fit(b,at,name,29,width,D.INK,D.TITLE,0.,22)
 		D.fit(b,at+Vector2.DOWN*34.,hint,23,width,D.GREEN if passed else D.RED,b.strong)
