@@ -33,7 +33,7 @@ func _press()->void:
 	if not verify(w.net.wire(w.allocate(),"power",array,press)=="","Power the press"):return
 	var m:Dictionary=w.net.machines[press]
 	m.stock={"ore":6,"frame":4}
-	w.net.step(8.)
+	w.net.step(w.net.cycle_seconds(m)*.5)
 	if not verify(m.progress>0. and m.stock.get("frame")==4,"Running press and a stocked tray"):return
 	for scale in scales:
 		_size(scale)

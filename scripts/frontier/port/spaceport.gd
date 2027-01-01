@@ -104,7 +104,7 @@ func _pose(id:int)->void:
 	else:
 		var manifest:Dictionary=manifests[id]
 		var receipt:Dictionary={}
-		if manifest.stock.has("tanker"):
+		if manifest.stock.has("tanker") and not carrier(id):
 			receipt=Vehicle.HOLD.duplicate()
 			for product:String in ["oxygen_liquid","hydrogen_liquid"]:
 				receipt[product]=manifest.stock.get(product,0)
@@ -255,17 +255,40 @@ func loaded(id:int=0)->bool:
 	return true
 
 
+func _transfer()->bool:
+	if not _has_voyage():return false
+	var v=w.orbit.voyage
+	return not v.departed and (v.sections>0 or not v.job.is_empty() or (not w.sandbox and w.career.era<9))
+
+# Earlier sandbox or pre-upgrade flights do not count towards Halcyon.
+func _deliveries()->int:
+	return w.orbit.voyage.fills() if _transfer() else flights
+
+func _second()->bool:
+	return _deliveries()==1
+
+func _paid_load()->bool:
+	return _transfer() and w.orbit.voyage.fills()<3
+
+func free_load()->bool:
+	return w.unlimited and not _paid_load()
+
+func clear_needed(id:int)->bool:
+	return _paid_load() and manifests[id].stock!=manifests[id].paid
+
+
 func _fill(id:int)->void:
-	if carrier(id):return
+	if carrier(id) or clear_needed(id):return
 	var manifest:Dictionary=manifests[id]
 	if (not manifest.loading and not manifest.automatic) or loaded(id):return
-	if flights==1 and not manifest.automatic:return
+	if _second() and not manifest.automatic:return
 	if _block(id)!="":return
 	var sources:=_sources(id)
 	for key:String in PARTS:
 		if key!="tanker" and not manifest.stock.has("tanker"):return
 		if manifest.stock.get(key,0)>=PARTS[key]:continue
-		var sent:bool=w.unlimited
+		var waived:=free_load()
+		var sent:=waived
 		if not sent:
 			for m:Dictionary in sources:
 				if w.net.withdraw(m.id,key,1)==1:
@@ -274,10 +297,10 @@ func _fill(id:int)->void:
 					break
 		if sent:
 			manifest.stock[key]=manifest.stock.get(key,0)+1
-			if not w.unlimited:cargo_loaded.emit("item/"+key,1)
+			if not waived:cargo_loaded.emit("item/"+key,1)
 	if loaded(id):
 		manifest.loading=false
-		manifest.reloaded=manifest.automatic and flights>=1
+		manifest.reloaded=manifest.automatic and _deliveries()>=1
 		w.report("Harrier loaded","Review the launch checklist in Spaceport.")
 
 
@@ -305,13 +328,18 @@ func _clearance(id:int,issue:String)->String:
 	if in_flight():return "Another flight is in progress"
 	if issue!="":return issue
 	var m:Dictionary=manifests[id]
-	if flights==1 and not m.reloaded and not m.automatic:return "Enable automatic turnaround for flight 02"
+	if _transfer():
+		if not w.sandbox and w.career.era<8:return "Complete Gateway at Cairn first"
+		if clear_needed(id):return "Remove free supplies, then load a paid tanker"
+		var ship:String=w.orbit.voyage.fuel_hold()
+		if ship:return ship
+	if _second() and not m.reloaded and not m.automatic:return "Enable automatic turnaround for delivery 02"
 	if not loaded(id):
 		if not m.automatic and not m.loading:return "Start ground service"
 		for key:String in PARTS:
 			var n:int=m.stock.get(key,0)
 			if n<PARTS[key]:return "%s   ·   %d / %d loaded"%[Service.LABEL[key],n,PARTS[key]]
-	if flights==1 and not m.reloaded:return "Automatic turnaround check pending"
+	if _second() and not m.reloaded:return "Automatic turnaround check pending"
 	var crew:=_crew_hold()
 	if crew!="":return crew
 	return freight.quote(w.net,id,m).issue
@@ -332,7 +360,7 @@ static func flight_seconds(number:int)->int:
 func kit_warning()->String:
 	# Freight can still deliver during flight. Warn before authorisation,
 	# without holding an otherwise qualified continuous supply line.
-	if w.sandbox or flights!=2 or not w.get("districts"):return ""
+	if w.sandbox or _deliveries()!=2 or not w.get("districts"):return ""
 	var lowest:=INF
 	var home:=0
 	for id:int in w.districts.roster.values():
@@ -340,7 +368,7 @@ func kit_warning()->String:
 		if left<lowest:
 			lowest=left
 			home=id
-	var duration:=flight_seconds(flights+1)
+	var duration:=78 if _has_voyage() else flight_seconds(flights+1)
 	if not home or lowest>duration:return ""
 	return "%s has %d s of kits for a %d s flight. Top up the rack or keep the supply line running."%[w.districts.name(home),floori(lowest),duration]
 
@@ -351,14 +379,18 @@ func _crew_hold()->String:
 		var issue:=crew_issue()
 		if issue!="":return issue
 		if w.career.crew<3 or not w.career.staff_ok:return "Restore life support for all three specialists"
-		if flights==2 and w.career.stable<300.:return "Crew supplied   ·   %d / 300 s continuous"%int(w.career.stable)
+		if _deliveries()==2 and w.career.stable<300.:return "Crew supplied   ·   %d / 300 s continuous"%int(w.career.stable)
 	return ""
 
 
-# Flight 03 may deliver successfully while a district is in refuge.
+func _has_voyage()->bool:
+	return w!=null and w.get("orbit")!=null and w.orbit.get("voyage")!=null
+
+
+# Legacy Flight 03 may deliver successfully while a district is in refuge.
 # Surface objectives then need a watch, never a fourth payload.
 func needs_watch_after_flight()->bool:
-	return not w.sandbox and flights>=3 and w.career.era==8
+	return not w.sandbox and flights>=3 and w.career.era==8 and not _has_voyage()
 
 
 func in_flight()->bool:
@@ -437,10 +469,15 @@ func _finish()->void:
 	var m:Dictionary=manifests[pad]
 	var previous:=Trials.earned(history) if number>3 else []
 	var entry:={"flight":number,"pad":pad,"elapsed":w.elapsed,"spent":m.paid.duplicate()}
+	var modern:=_transfer()
+	var prior:int=w.orbit.voyage.fills() if modern else 0
+	if modern:entry.auto=m.reloaded
 	if shipment.get("send",{}):entry.sent=shipment.send.duplicate()
+	if entry.has("sent") and w.get("legacy"):w.legacy.delivered(entry.sent)
 	if shipment.get("collect",{}):entry.received=shipment.collect.duplicate()
 	m.erase("collect")
 	history.append(entry)
+	if modern:w.orbit.voyage.note_delivery(entry)
 	m.paid.clear()
 	m.stock.clear()
 	m.reloaded=false
@@ -454,7 +491,11 @@ func _finish()->void:
 	delivered.emit()
 	var message:=["","Qualification complete","Tanker service certified","Halcyon is bound for Mars"]
 	var follow:="Enable automatic turnaround at a supplied pad." if number==1 else "Return to Orders for the next commission."
-	if number==3:follow="Open Service trials at the spaceport for optional delivery records."
+	if number==3:
+		follow="Open Service trials at the spaceport for optional delivery records."
+		if _has_voyage():
+			message[3]="Third tanker delivered"
+			follow="Open Mars programme to review departure clearance." if modern else "See Mars programme for shipyard projects."
 	var pending:=needs_watch_after_flight()
 	if pending:follow="Delivery confirmed. Finish the crew watch in Orders. No further launch needed."
 	# Crews may resume work before the continuous watch is complete.
@@ -468,8 +509,12 @@ func _finish()->void:
 			if pending:follow+="   /   Finish the crew watch in Orders."
 		elif not pending:
 			follow="Check your delivery times under Service trials."
-	w.report(message[number] if number<=3 else "Contract flight %d delivered"%number,follow)
-	w.milestone.emit("departure" if number==3 else "tanker_"+str(number))
+	if modern and w.orbit.voyage.fills()>prior:
+		var n:int=w.orbit.voyage.fills()
+		w.report("Propellant   /   %d of 3 deliveries"%n,
+			"Review departure in Mars programme." if n==3 else "Enable automatic turnaround at a supplied pad." if n==1 else "Supply both watches for 300 s before the last delivery.")
+	else:w.report(message[number] if number<=3 else "Contract flight %d delivered"%number,follow)
+	w.milestone.emit("departure" if number==3 and not _has_voyage() else "tanker_"+str(number))
 
 
 func skip()->void:
@@ -489,7 +534,7 @@ func step(dt:float)->void:
 		if not _film.advance(_voyage.seconds):
 			_abort()
 			w.report("Launch held","Orbital instruments unavailable. The shipment is secure.")
-		elif _voyage.seconds>=flight_seconds(_voyage.number):_finish()
+		elif _voyage.seconds>=_film.duration():_finish()
 		return
 	_clock+=dt
 	if _clock<1.:return
@@ -497,7 +542,8 @@ func step(dt:float)->void:
 	_clock=fmod(_clock,1.)
 	for id:int in manifests:
 		var m:Dictionary=manifests[id]
-		if flights==1 and m.automatic and loaded(id) and _block(id)=="":m.reloaded=true
+		if carrier(id) or clear_needed(id):continue
+		if _second() and m.automatic and loaded(id) and _block(id)=="":m.reloaded=true
 		var passes:=steps
 		if m.automatic and w.get("districts") and w.districts.town.enabled(9):
 			var home:int=w.districts.owner(id)
@@ -525,6 +571,11 @@ func restore(data:Dictionary)->void:
 	history=data.history.duplicate(true)
 	_clock=data.clock
 	for p:Dictionary in stations.values():_mount(p)
+	# Fleet installation flags restore later in the same load. Avoid
+	# a second hull on the stand until the next service tick.
+	if w.get("orbit"):
+		for id:int in manifests:
+			if manifests[id].stock:_pose.call_deferred(id)
 	freight.stock=data.get("orbital_store",{}).duplicate()
 	_voyage=data.voyage.duplicate(true)
 	if _voyage.has("freight"):w.net.machines[_voyage.id].lashed=true
@@ -532,6 +583,17 @@ func restore(data:Dictionary)->void:
 
 func draw(canvas:Control)->void:
 	if _film:_film.draw(canvas)
+
+
+func _programme(panel:Control)->void:
+	if not _has_voyage() or (not w.sandbox and w.career.era<7):return
+	var v=w.orbit.voyage
+	var note:="%d / 5 sections   ·   %d / 3 tankers"%[v.sections,v.fills()]
+	var detail:="Fit Halcyon at Cairn before the first tanker flight. After three deliveries, check clearance and choose a departure view."
+	if v.departed:
+		note="Bound for Mars"
+		detail="Replay the departure or expand the orbital shipyard."
+	panel.row("voyage","Mars programme",note,detail,"Shipyard")
 
 
 func populate(panel:Control)->void:
@@ -582,6 +644,7 @@ func populate(panel:Control)->void:
 		panel.row("facility",card.name+"   /   %03d"%site,"%.1f kW   ·   "%card.kw+load_point.status,
 			"Inspect this facility’s breaker, grid priority and network connections.","Power and service")
 	if id==0:
+		_programme(panel)
 		panel.row("info","Commission a launch pad","Independence technology","Build the apron, integration hall and mission control. Supply two tanks and a depot within 110 m.","")
 		return
 	panel.context["id"]=id
@@ -599,11 +662,15 @@ func populate(panel:Control)->void:
 	if w.get("orbit"):
 		var call:="Oriole at pad %03d"%id if carrier(id) else "Commission Cairn" if not w.orbit.online() else "Cargo and passengers"
 		panel.row("spaceway","Shuttle service",call,"Schedule cargo and seats between the Moon and Cairn. A separate flight can deploy the station core.","Schedule")
+	_programme(panel)
 	var purpose:="Optional tanker delivery. See Service trials for flight records." if w.sandbox else "Optional supply flight. Surface contracts continue separately in Orders."
-	match flights:
+	match _deliveries():
 		0:purpose="Dock the first tanker to qualify Harrier."
 		1:purpose="Dock the second tanker to prove automatic turnaround."
-		2:purpose="Flight 03 sends Halcyon to Mars."
+		2:purpose="Deliver the third fuel load. Authorise departure separately in Mars programme." if _has_voyage() else "Flight 03 sends Halcyon to Mars."
+	if _paid_load():purpose+=" Mars requires local tanker stock and both cryogens, including in unlimited sandboxes."
+	if _transfer() and w.orbit.voyage.fills()==3:
+		purpose="Mars fuel deliveries complete. Review departure in Mars programme."
 	# A live ledger refresh can change a held reading while the pointer or
 	# controller is still on it. Require a fresh review before it can launch.
 	if hold!="":panel.context.review_hold=id
@@ -617,8 +684,10 @@ func populate(panel:Control)->void:
 	var gauge:=Payload.Holds.ledger(w.net,id)
 	var load_note:="Out   "+str(w.goods(shipment.send))+"\nBack   "+str(w.goods(shipment.collect))+"\n\nStage goods on belts or by hand, independently of tanker supplies."
 	panel.row("freight","Launch cargo","%d / 32 slots   ·   "%gauge.stored+Payload.Holds.payload(gauge),load_note,"Review","","SEND" if m.get("ship",true) else "HOLD")
+	if clear_needed(id):
+		panel.row("clear_free","Remove free supplies","Keep paid cargo","Unpaid stock cannot fuel a Mars transfer. Clear the free materials, then restart ground service to load from local stores. Paid cargo stays on this pad.","Clear free stock")
 	panel.row("auto","Automatic turnaround","Enabled" if m.automatic else "Disabled",
-		"Refill this pad from nearby powered stock after each docking. Flight 02 requires automatic turnaround. Every launch still needs your command.","Disable" if m.automatic else "Enable")
+		"Refill this pad from nearby powered stock after each docking. Delivery 02 requires automatic turnaround. Every launch still needs your command.","Disable" if m.automatic else "Enable")
 	var activity:="Flight set complete" if loaded(id) else "Loading" if m.loading or m.automatic else "Standing by"
 	if activity=="Loading" and reason!="":activity="Held  ·  "+reason
 	var procedure:="Move one tanker from a local depot, then one parcel per second of each cryogen from nearby reservoirs."
@@ -627,17 +696,24 @@ func populate(panel:Control)->void:
 	for key:String in PARTS:
 		var other:=Service.shared_loader(self,id,key,outlets)
 		if other:sharing[key]=other
-	if w.unlimited:
+	if free_load():
 		procedure="Unlimited supply. Keep facilities powered during loading. Each cryogen loads at one unit per second."
 	elif sharing:
 		procedure=Service.sharing_note(sharing.values()[0])
-	panel.row("load","Ground service",activity,procedure,"Pause" if m.loading or m.automatic else "Load")
+	if w.unlimited and _paid_load():procedure="Mars uses local stock even in unlimited sandbox. "+procedure
+	if clear_needed(id):
+		activity="Free stock on hold"
+		procedure="Select Remove free supplies first."
+	elif carrier(id):
+		activity="Harrier stowed"
+		procedure="Unberth Oriole in Shuttle service to resume. All loaded Harrier supplies stay on this pad."
+	panel.row("load","Ground service",activity,procedure,"Shuttle service" if carrier(id) else "On hold" if clear_needed(id) else "Pause" if m.loading or m.automatic else "Load")
 	panel.row("turnaround","Service watch",Service.stage_label(Service.stage(self,id)),
 		"Trace missing supplies. Wait for one step with Grid watch for up to 30 minutes. Every launch needs your command.","Review")
 	for key:String in PARTS:
 		var count:=0
 		for source:Dictionary in outlets:count+=int(source.stock.get(key,0))
-		var supply:="Unlimited supply" if w.unlimited else "%d in stores"%count
+		var supply:="Unlimited supply" if free_load() else "%d in stores"%count
 		if sharing.has(key):supply="%d local   ·   shared"%count
 		panel.row("stock_"+key,w.net.items[key].name,"%d / %d loaded   ·   %s"%[m.stock.get(key,0),PARTS[key],supply],
 			Service.sharing_note(sharing[key]) if sharing.has(key) else "Feed solid parts by belt into the depot. Feed oxygen and hydrogen through separate pipes to the two cryogenic reservoirs.","Find stock")
@@ -645,9 +721,9 @@ func populate(panel:Control)->void:
 		var active:bool=w.career.era>=8
 		var service:="Starts after Gateway"
 		if active:service="%d / 3 crew"%w.career.crew
-		if active and (flights==2 or needs_watch_after_flight()):service+="   ·   %d / 300 s"%mini(300,int(w.career.stable))
-		var note:="Flight 02 requires three supplied specialists. The five-minute continuous crew watch applies to flight 03."
-		if flights==2:note="Keep the three specialists supplied continuously for five minutes. Service watch tracks this countdown once cargo is aboard."
+		if active and (_deliveries()==2 or needs_watch_after_flight()):service+="   ·   %d / 300 s"%mini(300,int(w.career.stable))
+		var note:="Delivery 02 requires three supplied specialists. Keep both watches supplied for five minutes before delivery 03."
+		if _deliveries()==2:note="Keep the three specialists supplied continuously for five minutes. Service watch tracks this countdown once cargo is aboard."
 		if needs_watch_after_flight():
 			note=Desk.crew_advice(self)
 		elif w.career.era>=9:
@@ -660,17 +736,24 @@ func populate(panel:Control)->void:
 		panel.row("crew","Crew service",service,note,"Crew quarters")
 
 
-static func _title(number:int)->String:
+func _title(number:int)->String:
+	if _has_voyage():
+		var slot:int=w.orbit.voyage.tickets.find(number)
+		if slot>=0:return "Mars delivery %02d"%(slot+1)
+	if number==flights+1 and _paid_load():return "Mars delivery %02d"%(_deliveries()+1)
 	match number:
 		1:return "Qualification"
 		2:return "Repeat service"
-		3:return "Mars departure"
+		3:return "Tanker delivery" if _has_voyage() else "Mars departure"
 	return "Supply contract"
 
 
 func invoke(panel:Control,id:String,_aux:bool)->void:
 	if panel.context.get("payload",false):
 		freight.invoke(self,panel,panel.subject(),id,_aux)
+		return
+	if id=="voyage" and _has_voyage():
+		panel.child("orbit",{"id":_pad(panel.subject()),"mode":"voyage"})
 		return
 	if id=="spaceway":
 		panel.child("orbit",{"id":_pad(panel.subject())})
@@ -738,10 +821,22 @@ func invoke(panel:Control,id:String,_aux:bool)->void:
 		else:panel.close()
 		return
 	var m:Dictionary=manifests[uid]
-	if carrier(uid) and id in ["load","auto"]:
+	if carrier(uid) and id=="load":
+		panel.child("orbit",{"id":uid})
+		return
+	if id in ["load","auto"] and clear_needed(uid):
+		panel.tip("Choose Remove free supplies first.")
+		return
+	if carrier(uid) and id=="auto":
 		panel.tip("Unberth Oriole in Shuttle service first")
 		return
 	match id:
+		"clear_free":
+			if not in_flight() and clear_needed(uid):
+				m.stock=m.paid.duplicate()
+				m.reloaded=false
+				m.loading=false
+				m.automatic=false
 		"turnaround":
 			panel.child("port",{"id":uid,"turnaround":true})
 			return
@@ -756,7 +851,7 @@ func invoke(panel:Control,id:String,_aux:bool)->void:
 			_selected_pad=keys[(keys.find(uid)+1)%keys.size()]
 			panel.context["id"]=_selected_pad
 		"load":
-			if flights==1 and not m.automatic:
+			if _second() and not m.automatic:
 				w.report("Automatic turnaround required","Enable service at this pad.")
 				return
 			if m.automatic:

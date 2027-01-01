@@ -14,11 +14,13 @@ static func _role(e:Dictionary)->String:
 	if e.details.get("watch",false):return "watch"
 	if e.id.begins_with("crew/"):return "crew"
 	if e.id=="design/mast":return "relay"
+	if e.id.begins_with("cairn/") or e.id.begins_with("spaceway/"):return "orbit"
 	return e.details.get("objective",e.id)
 
 static func icon(w:Node,e:Dictionary)->Array:
 	if e.readout=="DONE":return ["mark","checkmark"]
 	match _role(e):
+		"voyage","orbit":return ["mark","port"]
 		"project":return ["design",e.details.subject]
 		"services":return ["mark","pipe" if e.details.subject=="hose" else "oxygen"]
 		"sample":return ["item","ore"]
@@ -53,6 +55,7 @@ static func draw(b,r:Rect2,e:Dictionary)->void:
 	var drawing:=r.grow_individual(0,0,0,-data.size.y-12.)
 	var status:String=e.details.get("reading",e.note)
 	match role:
+		"orbit":_orbit(b,drawing,e)
 		"project":
 			if key=="hearth":
 				Home.draw(b,drawing,"seal",0)
@@ -96,6 +99,9 @@ static func draw(b,r:Rect2,e:Dictionary)->void:
 			_load(b,drawing,"hearth","Sealed kits in rack",{"life_kit":1+b.w.districts.outstanding(home)},stock,true)
 		"watch":_watch(b,drawing)
 		"industry":_industry(b,drawing)
+		"voyage":
+			var v=b.w.orbit.voyage
+			preload("res://scripts/frontier/orbit/voyage_print.gd").draw(b,drawing,v.sections,v.fills(),b.w.elapsed,not v.departed)
 		"flight":status=_flight(b,drawing,int(key),e)
 	var ink:=D.GREEN if e.readout=="DONE" else D.RED if e.readout=="OPEN" else D.NOTE
 	var p:=data.position+Vector2.DOWN*29.
@@ -103,6 +109,30 @@ static func draw(b,r:Rect2,e:Dictionary)->void:
 	D.fit(b,p,status,29,data.size.x-130.,D.INK,D.TITLE)
 	D.fit(b,Vector2(data.end.x,p.y),e.readout.capitalize(),25,120.,ink,b.strong,1.)
 	D.note(b,data.grow_individual(0,-60.,0,0),brief,25,D.INK)
+
+# These orders use orbital stock or a booked flight. A pad construction
+# bill would count nearby lunar goods again after the pad is complete.
+static func _orbit(b,r:Rect2,e:Dictionary)->void:
+	match e.id:
+		"spaceway/core":
+			A.sequence(b,r,[["piece","shipworks","Spacecraft hall"],["item","oriole","Fit Oriole"],["item","station_core","Deploy Cairn"]])
+		"spaceway/cargo":
+			A.sequence(b,r,[["piece","cargo_bay","Load hold"],["mark","repeat","Regular service"],["piece","pad","Return to pad"]])
+		"spaceway/seat":
+			A.sequence(b,r,[["piece","pad","Stand 6–38 m away"],["mark","crew","Pack ≤ 45 kg"],["mark","port","Board Oriole"]])
+		"cairn/production":
+			A.sequence(b,r,[["item","glass","Float glass"],["item","resin","Draw fibre"],["item","spindle","True spindle"]])
+		"cairn/watch":
+			A.sequence(b,r,[["item","meal","3 meals"],["item","life_kit","1 life-support kit"],["mark","crew","Invite three"]],false)
+		_:
+			var o=b.w.orbit
+			if not o.online():
+				A.sequence(b,r,[["piece","shipworks","Make the core"],["item","oriole","Fit Oriole"],["item","station_core","Deploy Cairn"]])
+				return
+			var kind:String=e.details.primary.key.get_slice("/",1)
+			var selected:int=o.station.first(kind)
+			var here:Vector3=o.room.at if o.where=="orbit" else Vector3.ZERO
+			preload("res://scripts/frontier/orbit/deck_chart.gd").draw(b,r,o.station.modules,selected,here,Vector3i.ZERO,"","")
 
 static func _sample(b,r:Rect2)->void:
 	var scene:=r.grow_individual(0,0,-r.size.x*.447,0)

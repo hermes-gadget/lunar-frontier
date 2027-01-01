@@ -156,6 +156,10 @@ func guarded(w:Trial,alarm:float)->void:
 	w.net.wire(3,"power",1,2)
 	w.net.step(.5)
 	check(guard.inspect(w,1)=="","Powered cooling protects the reactor")
+	check(Outlook.sample(w.net,1,1.,24).cooling==18.,"Unstaffed radiator contributes nominal cooling")
+	w.net.serviced_radiators[2]=true
+	check(Outlook.sample(w.net,1,1.,24).cooling==22.5,"Forecast includes the active service crew")
+	check(w.net.grid.networks[w.net.machines[1].bus].cooling==18.,"Forecast never edits the live circuit")
 
 func cold_ridge(w:Trial,f:Dictionary)->void:
 	w.daylight=Sun.new()

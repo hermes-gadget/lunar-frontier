@@ -8,6 +8,8 @@ const LINES:={
 	"tess_cargo":"Your box is back on the pad, exactly where you left it.",
 	"tess_wheel":"Don't look down the spoke yet. Feel your boots getting heavier? That's your floor.",
 	"tess_watch":"Twelve bunks, twelve names on the board. Can we get a bigger kettle?",
+	"ellis_yard":"You should see the size of that shadow. That's just the keel.",
+	"tess_go":"One last look at her from here. Take care of each other out there.",
 	"kite_return":"The return is frozen solid. Both gauges show the same pressure, down to the last digit.",
 	"kite_clock":"Check the clock against Earthrise. Someone moved the emergency call by eleven minutes.",
 	"kite_signal":"We can hear you through the pipe. Both of us. Tell us when the crawler is ready.",
@@ -112,6 +114,28 @@ func _start(id:String,offset:=0.) -> void:
 	play(offset)
 	started.emit(id)
 
+
+# A selected feed can interrupt ordinary conversation without deleting
+# unanswered calls. An interrupted speaker starts their short line again.
+func transmission(id:String) -> void:
+	if not LINES.has(id) or current==id:return
+	pending.erase(id)
+	played.erase(id)
+	if current!="" and not played.has(current) and not pending.has(current):
+		pending.push_front(current)
+	_reconnect=false
+	_start(id)
+
+func finish_transmission(id:String) -> void:
+	pending.erase(id)
+	if current!=id:return
+	played[id]=true
+	stop()
+	current=""
+	ago=0.
+	silence=.64
+	_reconnect=false
+	_held=false
 
 func priority(id:String) -> void:
 	# Flight calls must coincide with the visible manoeuvre. Drop any

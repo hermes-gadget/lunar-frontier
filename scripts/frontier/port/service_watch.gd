@@ -13,22 +13,23 @@ var _sample:=[]
 
 static func stage(port,id:int)->String:
 	if id not in port.manifests:return "removed"
-	if port.in_flight() or port._block(id)!="":return "ground"
+	if port.in_flight() or port.carrier(id) or port._block(id)!="":return "ground"
+	if port.clear_needed(id):return "unpaid"
 	var m:Dictionary=port.manifests[id]
-	var repeat_check:bool=port.flights==1 and not m.reloaded
+	var repeat_check:bool=port._second() and not m.reloaded
 	if not port.loaded(id) or repeat_check:
-		if not m.automatic and (not m.loading or port.flights==1):return "controls"
+		if not m.automatic and (not m.loading or port._second()):return "controls"
 		if not m.stock.has("tanker"):return "tanker"
 		return "verify" if port.loaded(id) else "fuel"
 	if not port.w.sandbox and port.flights>0:
 		if port._crew_hold()!="":
 			var careers=port.w.career
-			if port.flights==2 and careers.era>=8 and careers.staff_ok and careers.crew>=3:return "crew"
+			if port._deliveries()==2 and careers.era>=8 and careers.staff_ok and careers.crew>=3:return "crew"
 			return "support"
-	return "ready"
+	return "ground" if port._launch_hold(id) else "ready"
 
 static func stage_label(next:String)->String:
-	return {"removed":"Pad removed","ground":"Ground hold","controls":"Service off","tanker":"Install flight set",
+	return {"removed":"Pad removed","ground":"Launch hold","unpaid":"Remove free supplies","controls":"Service off","tanker":"Install flight set",
 		"fuel":"Fill both tanks","verify":"Recheck load","crew":"Sustain crew","support":"Crew hold","ready":"Ready for launch"}.get(next,"")
 
 static func watchable(next:String)->bool:
@@ -53,13 +54,13 @@ static func _priority(route:Dictionary)->int:
 static func shared_loader(port,id:int,key:String,stores:Array)->int:
 	# A pad never owns unpumped stock. Report an enabled neighbour even
 	# during a ground hold, before the hall comes back and both can draw.
-	if port.w.unlimited or port.manifests.size()<2:return 0
+	if port.free_load() or port.manifests.size()<2:return 0
 	var target:int=port.PARTS[key]
 	if port.manifests[id].stock.get(key,0)>=target:return 0
 	for other:int in port.manifests:
-		if other==id:continue
+		if other==id or port.carrier(other) or port.clear_needed(other):continue
 		var job:Dictionary=port.manifests[other]
-		if not job.automatic and (not job.loading or port.flights==1):continue
+		if not job.automatic and (not job.loading or port._second()):continue
 		if job.stock.get(key,0)>=target:continue
 		for store:Dictionary in stores:
 			if store.stock.get(key,0)<=0 or not port.w.works.power(store.id):continue
@@ -91,20 +92,24 @@ static func supply(port,id:int,key:String,stores:Array)->Dictionary:
 			continue
 		available+=units
 		if units:stockist=m.id
-		if installed+available>=required or w.unlimited:continue
+		if installed+available>=required or port.free_load():continue
 		var route:Dictionary=Trace.find(net,m.id,key)
 		if not route.get("focus",0):continue
 		if trace.is_empty() or _priority(route)<_priority(trace):
 			trace=route
 			sink=m.id
-	var missing:=0 if w.unlimited else maxi(0,required-installed-available)
+	var missing:=0 if port.free_load() else maxi(0,required-installed-available)
 	var focus:=0
 	var advice:=""
 	var ahead:=-1
 	var other:=shared_loader(port,id,key,stores) if available else 0
-	if installed>=required:
+	if port.clear_needed(id):
+		advice="Remove free supplies in Operations. Keep paid supplies and load the balance from powered local stores."
+	elif port.carrier(id):
+		advice="Stowed with Harrier. Unberth Oriole to use this pad."
+	elif installed>=required:
 		advice="On board. This load stays with pad %03d until launch."%id
-	elif w.unlimited:
+	elif port.free_load():
 		advice="Unlimited materials. Service facilities still need power."
 	elif not missing:
 		focus=stockist

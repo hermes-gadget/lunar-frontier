@@ -4,6 +4,7 @@ extends RefCounted
 const SHEET:=preload("res://assets/identity/marks.svg")
 const COLUMNS:=10
 const IDS:={
+	"legacy":99,
 	"orders":0,"craft":1,"inventory":2,"locator":3,"packing":4,
 	"build":5,"blueprints":6,"links":7,"atlas":8,"catalog":9,
 	"grid":10,"sites":11,"research":12,"dispatch":13,"port":14,

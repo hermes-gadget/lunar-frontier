@@ -1028,6 +1028,9 @@ func _draw_field()->void:
 	# scale and our ordinary narrow-window fit still apply independently.
 	var screen_height:=size.y*get_viewport().get_final_transform().y.length()
 	layout(Vector2(1152,648),clampf(720./maxf(1.,screen_height),1.,1.333))
+	if w.get("orbit") and w.orbit.voyage.film:
+		w.orbit.voyage.film.draw(self)
+		return
 	if w.get("orbit") and w.orbit.broadcast.film:
 		w.orbit.broadcast.draw(self,w)
 		return

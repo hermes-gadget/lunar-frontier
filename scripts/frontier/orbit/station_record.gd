@@ -6,15 +6,17 @@ const P:=Station.P
 const M:=Station.M
 const Life:=Station.Life
 const Trade:=preload("res://scripts/frontier/orbit/trade.gd")
+const Voyage:=preload("res://scripts/frontier/orbit/voyage_record.gd")
 const Watch:=preload("res://scripts/frontier/orbit/watch.gd")
 
 static func racks(state:Dictionary)->int:
-	return P.count(state.get("orbit",{}).get("station",{}).get("modules",{}),"rack")
+	return int(state.get("orbit",{}).get("voyage",{}).get("yard",0)>0)+P.count(state.get("orbit",{}).get("station",{}).get("modules",{}),"rack")
 
 static func reserve(state:Dictionary)->Dictionary:
 	var data:Dictionary=state.get("orbit",{}).get("station",{})
 	var held:Dictionary=data.get("project",{}).get("cost",{}).duplicate()
 	if data.get("life",{}).get("call",0):M.add(held,Life.TRANSFER)
+	M.add(held,Voyage.refund(state.get("orbit",{}).get("voyage",{})))
 	return held
 
 static func _lift(job:Variant,modules:Dictionary)->bool:
@@ -51,9 +53,10 @@ static func valid(o:Dictionary,store:Variant,items:Dictionary)->bool:
 	if total+2!=data.serial:return false
 	if not Life.valid(data.get("life"),modules):return false
 	if not Trade.valid(o.get("trade",{}),modules):return false
-	var n_racks:=P.count(modules,"rack")
+	var n_racks:=P.count(modules,"rack")+int(o.get("voyage",{}).get("yard",0)>0)
 	if not M.Holds.fits(items,store,96+32*n_racks,7200.+2400.*n_racks):return false
 	var held:Dictionary=store.duplicate()
+	M.add(held,Voyage.refund(o.get("voyage",{})))
 	if data.project:M.add(held,data.project.cost)
 	if data.life.call:M.add(held,Life.TRANSFER)
 	if not M.Holds.fits(items,held,96+32*n_racks,7200.+2400.*n_racks):return false

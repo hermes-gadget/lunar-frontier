@@ -6,6 +6,7 @@ const Architecture:=preload("res://scripts/frontier/orbit/architecture.gd")
 const Wheel:=preload("res://scripts/frontier/orbit/wheel.gd")
 const Details:=preload("res://scripts/frontier/orbit/habitat_details.gd")
 const Lamps:=preload("res://scripts/frontier/orbit/working_light.gd")
+const Berth:=preload("res://scripts/frontier/orbit/berth.gd")
 const Visitors:=preload("res://scripts/frontier/orbit/visitors.gd")
 var fitted:={}
 var gaskets:={}
@@ -41,7 +42,6 @@ static func _cap_bearing(parent:Node3D,solid:bool)->void:
 
 static func _name(s,id:int,face:int)->String:
 	var m:Dictionary=s.modules[id]
-	var k:String=m.kind
 	if not P.access(m,face):
 		return "DOCK   /   %02d"%(s._dock_ids.find(id)+1)
 	var near:int=P.id_for(s.modules,m.cell+P.DIR[face])
@@ -58,7 +58,7 @@ static func _gasket(parent:Node3D,s,m:Dictionary,solid:bool)->Node3D:
 	seal.transform=P.socket(s.modules[m.parent],m.face)
 	return seal
 
-static func external(cabin,q:int,dock:int)->Node3D:
+static func external(cabin,q:int,dock:int,include_ship:=true)->Node3D:
 	var s=cabin.o.station
 	var root:=Node3D.new()
 	root.name="Cairn"
@@ -71,6 +71,10 @@ static func external(cabin,q:int,dock:int)->Node3D:
 		var part:=build(m.kind,q,false)
 		group.add_child(part)
 		part.transform=P.location(m)
+		if include_ship and m.kind=="gantry" and cabin.o.get("voyage") and cabin.o.voyage.anchor==id:
+			var berth:=Berth.new()
+			berth.mount(part,q,true)
+			berth.update(cabin.o,id,s.online(id))
 		if m.kind=="wheel":
 			part.rotation.z=s.life.phase
 			_gasket(group,s,m,false)
@@ -130,6 +134,10 @@ func sync(cabin,level:int)->void:
 			part.name="Unit%03d"%id
 			cabin.scene.add_child(part)
 			part.transform=P.location(m)
+			if m.kind=="gantry" and cabin.o.get("voyage"):
+				var berth:=Berth.new()
+				berth.mount(part,level,false)
+				berth.update(cabin.o,id,s.online(id))
 			if cabin.dome:cabin.dome.isolate(part)
 			if m.kind=="wheel":
 				var seal:=_gasket(cabin.scene,s,m,true)
@@ -157,6 +165,9 @@ func animate(cabin,dt:float)->void:
 			Wheel.animate(part,clock,live)
 			Lamps.update(part,live,cabin.rim.active,clock)
 		else:
+			if kind=="gantry":
+				var berth:Berth=part.get_node_or_null("TransferBerth")
+				if berth:berth.update(cabin.o,id,live,cabin.dome)
 			Architecture.animate(part,kind,clock,live)
 			Lamps.update(part,live,part.position.distance_squared_to(cabin.at)<15.*15.,clock)
 	if cabin.dome:visitors.sync(cabin.o,dt)

@@ -22,6 +22,7 @@ var _earth_visible := 1.
 var sun := DirectionalLight3D.new()
 var env := Environment.new()
 var sky_surface := ShaderMaterial.new()
+var rendezvous_sky:Sky
 var surface: ShaderMaterial
 var stone:ShaderMaterial
 var direction := Vector3.UP

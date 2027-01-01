@@ -282,7 +282,7 @@ func validate(piece:Dictionary,extra:Array=[])->String:
 	for q in neighbours:
 		if _overlap(piece,q):
 			if family=="furniture" and q.kind in ["hearth","crew_wing","workshop"]:
-				return "Fixed interior · choose a furnished room or a public hall"
+				return "Fixed interior · use a Living module, Control room or public hall"
 			if q.kind=="hearth" and piece.kind in ["crew_wing","workshop","room","corridor","concourse","portico","skybridge"]:
 				var rear:Dictionary=sockets(q)[0]
 				for other in neighbours:

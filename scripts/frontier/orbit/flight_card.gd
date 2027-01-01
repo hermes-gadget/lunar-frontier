@@ -45,13 +45,12 @@ static func _route(b,screen:Rect2,r:Dictionary)->void:
 	b.draw_circle(at,6.,CUE,true,-1.,true)
 	b.draw_circle(at,12.,Color(CUE,.55),false,2.,true)
 
-static func _slots(b,rect:Rect2,load:Dictionary,passenger:bool)->void:
+static func _slots(b,rect:Rect2,load:Dictionary,mass:float)->void:
 	b.draw_rect(rect,D.DARK)
 	var items:Dictionary=b.w.net.items
 	var sx:=rect.size.x-45.
 	var width:=sx/16.
 	var pos:=rect.position+Vector2(23.,26.)
-	var mass:=M.kg(items,load)+(M.MAN+45. if passenger else 0.)
 	var count:=M.slots(items,load)
 	D.fit(b,pos,"LAUNCH MASS     %.0f / 2400 kg"%mass,19,sx*.65,D.SILVER,b.strong)
 	D.fit(b,pos+Vector2.RIGHT*sx,"%d / 32"%count,22,sx*.34,D.MINT,b.strong,1.)
@@ -85,7 +84,7 @@ static func draw(b,r:Rect2,e:Dictionary)->void:
 		D.fit(b,pos-Vector2(0,17.),b.w.item(key),28,w,D.LIGHT,b.strong)
 		D.fit(b,pos+Vector2(0,21.),"%.2f kg    /    %d per stack"%[b.w.net.items[key].kg,M.Holds.size_for(b.w.net.items[key])],22,w,BRASS)
 	elif e.details.has("forecast"):
-		_slots(b,screen,e.details.forecast.load,e.details.intent=="seat")
+		_slots(b,screen,e.details.forecast.load,e.details.launch_kg)
 	elif e.details.has("ticket"):
 		var q:Dictionary=e.details.ticket
 		b.draw_rect(screen,D.DARK)

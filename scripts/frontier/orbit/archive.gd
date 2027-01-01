@@ -113,8 +113,13 @@ static func valid(state:Dictionary,away:Array)->bool:
 	if s.serial<=s.turns or s.runs>s.turns or s.deliveries>=s.serial:return false
 	if not s.get("last_window") is int or s.last_window< -1 or s.last_window>floori(state.seconds/90.):return false
 	if not seconds(s.get("fractions"),1.) or not seconds(s.get("epoch"),state.seconds) or not _numbers(s.get("receipts")):return false
+	if not Settlement.Voyage.valid(state):return false
 	if not Settlement.valid(s,state.port.get("orbital_store",{}),items):return false
-	if not wet(s.get("bulk"),384+96*Settlement.racks(state)) or not s.get("fleet") is Dictionary or not s.get("log") is Array or s.log.size()>96:return false
+	var transfer:Dictionary=s.get("voyage",{})
+	var tier:int=transfer.get("yard",0)
+	var room:=384+96*(Settlement.racks(state)-int(tier>0))+160*int(tier>=2)
+	room-=M.sum(Settlement.Voyage.refund(transfer,true))
+	if not wet(s.get("bulk"),room) or not s.get("fleet") is Dictionary or not s.get("log") is Array or s.log.size()>96:return false
 	if not M.locker_ok(items,s.get("locker")):return false
 	if not s.get("home") is Vector3 or not s.home.is_finite():return false
 	if s.get("where") not in ["moon","orbit","up","back","escape"]:return false

@@ -65,6 +65,7 @@ frontier=(
     frontier/wayfarer frontier/range_kit frontier/morrow frontier/sable
     frontier/stock_claims frontier/ingredient_access frontier/town_guidance frontier/relief_guidance
     frontier/shipworks frontier/spaceway frontier/deployment frontier/carrier_faults frontier/crossing
+    frontier/orbital_request frontier/voyage_parts frontier/voyage_integrity frontier/odyssey frontier/legacy_projects frontier/legacy_menu frontier/mars_ship frontier/campus frontier/closed_loop frontier/harrier_claim frontier/sandbox_flights
     frontier/attachment frontier/spin frontier/rotor frontier/trade frontier/watch_motion frontier/orbital_watch
     frontier/settle_cairn frontier/ring_life frontier/endurance
     frontier/section_service frontier/investigations

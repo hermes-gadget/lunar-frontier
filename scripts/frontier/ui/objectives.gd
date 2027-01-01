@@ -74,6 +74,14 @@ static func row(b,goal:Dictionary)->void:
 		_row(b,goal,"make/"+key,"process",key,goal.note+"   ·   "+w.item(product),brief,
 			_open("View process","catalog",key,{"output":product}),_plan(recipe.maker,labels[recipe.maker]))
 		return
+	if goal.topic.begins_with("voyage/"):
+		var key:String=goal.topic.get_slice("/",1)
+		var pad:int=w.port._pad(w.orbit.origin)
+		var review:=_open("Review check","orbit","check/"+key,{"mode":"voyage","id":pad})
+		var yard:=_open("Shipyard","orbit","overview",{"mode":"voyage","id":pad})
+		var brief:="Fit the five sections at Cairn. Return to the Moon for Harrier deliveries. Use Departure to choose a view and send Halcyon."
+		_row(b,goal,goal.topic,"voyage","",goal.note,brief,review,yard)
+		return
 	if goal.topic.begins_with("cairn/"):
 		var task:=preload("res://scripts/frontier/orbit/programme.gd").find(goal.topic.get_slice("/",1))
 		var next:=_open("Review","orbit",task[3],{"mode":task[2],"id":b.w.orbit.origin})
@@ -296,6 +304,8 @@ static func _open_page(b,action:Dictionary)->void:
 	match action.page:
 		"build":b.change_tab(b.tabs.find(b.w.works.cards[action.key].category)-b.tab)
 		"craft":b.change_tab(3-b.tab)
+		"orbit":
+			if action.args.get("mode")=="voyage" and action.key.begins_with("check/"):b.change_tab(1-b.tab)
 		"port":
 			if action.key.begins_with("replay_"):b.change_tab(1-b.tab)
 	if action.key:

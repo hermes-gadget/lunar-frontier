@@ -26,6 +26,46 @@ func validate_png(path:String,ids:Dictionary,columns:int,tile:int)->void:
 		var visible:=sheet.get_region(Rect2i(xy,Vector2i.ONE*tile)).get_used_rect()
 		verify(visible.has_area() and Rect2i(1,1,tile-2,tile-2).encloses(visible),"Clear atlas edge at "+key)
 
+class ContactSheet extends Control:
+	var samples:=[]
+	var side:=144
+	func _draw()->void:
+		for i in samples.size():
+			var tile:=Rect2(Vector2(i%10,i/10)*side,Vector2.ONE*side)
+			Swatches.draw(self,samples[i],tile)
+
+func _parts(samples:Array)->void:
+	root.disable_3d=true
+	RenderingServer.render_loop_enabled=false
+	var view:=SubViewport.new()
+	view.transparent_bg=true
+	view.disable_3d=true
+	view.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+	root.add_child(view)
+	var sheet:=ContactSheet.new()
+	sheet.samples=samples
+	view.add_child(sheet)
+	DirAccess.make_dir_recursive_absolute(frames)
+	for side:int in [32,144]:
+		view.size=Vector2i(10,ceili(float(samples.size())/10.))*side
+		sheet.size=view.size
+		sheet.side=side
+		sheet.queue_redraw()
+		await process_frame
+		RenderingServer.force_draw(true,1./60.)
+		var image:=view.get_texture().get_image()
+		var used:={}
+		for i in samples.size():
+			var tile:=image.get_region(Rect2i(Vector2i(i%10,i/10)*side,Vector2i.ONE*side))
+			var bounds:=tile.get_used_rect()
+			var code:=hash(tile.get_data())
+			verify(bounds.size.x>=side*.21 and bounds.size.y>=side*.21,"Visible at %d   "%side+samples[i])
+			verify(Rect2i(1,1,side-2,side-2).encloses(bounds),"Edge at %d   "%side+samples[i])
+			verify(not used.has(code),"Repeated drawing   "+samples[i])
+			used[code]=true
+		verify(image.save_png(frames.path_join("materials-%d.png"%side))==OK,"Save component proof")
+	view.free()
+
 func exercise()->void:
 	await cold()
 	seed(48211)
@@ -34,7 +74,13 @@ func exercise()->void:
 		return
 	w=shell.world
 	for key in w.net.items:
-		verify(key in Swatches.INDEX or key in Swatches.Minerals.INDEX,"Missing sample for "+key)
+		verify(Swatches.has_sample(key),"Missing sample for "+key)
+	var samples:=Swatches.Freight.KEYS.duplicate()
+	samples.append_array(Swatches.Kit.KIT.keys())
+	for book in Swatches.Plates:
+		for part in book.ITEMS:
+			verify(part in w.net.items and part not in samples and part not in Swatches.INDEX and part not in Swatches.Minerals.INDEX,"Dedicated illustration "+part)
+			samples.append(part)
 	var keys:Array=Prints.ORDER
 	for kind in w.works.cards:
 		verify(kind in keys,"Missing photograph for "+kind)
@@ -46,6 +92,10 @@ func exercise()->void:
 		finish()
 		return
 	if not verify(not frames.is_empty(),"LF_FRAMES output"):finish();return
+	if "--parts" in OS.get_cmdline_user_args():
+		await _parts(samples)
+		finish()
+		return
 	print("DESIGNS ",keys)
 	var studio:=Studio.new()
 	root.add_child(studio)

@@ -12,7 +12,7 @@ const Card:=preload("res://scripts/frontier/orbit/flight_card.gd")
 const MODES:=["Departures","Route","Cargo","Flight log"]
 const BAY:="Build a launch pad, assembly hall, mission control, two reservoirs and a depot within 110 m. Power all six. Connect a belt to the blue inlet on the pad or deliver by hand."
 const FLIGHT:="A carrier takes only the cargo already in the selected hold. Belts release only unreserved surplus while waiting. Only one ship can launch in a window."
-const SEAT:="One seat with a 45 kg pack. The ship carries a separate pressure suit and life support. The station and lunar factories keep running during the crossing."
+const SEAT:="One seat with a 45 kg pack. Stow freight leaves personal finds in your pack. A suit and life support are provided. The station and lunar factories keep running during the crossing."
 const BLUE:=Color("91d9df")
 const NEW:=Color("ffac71")
 
@@ -44,6 +44,7 @@ static func _summary(b,r:Dictionary)->void:
 	var o=w.orbit
 	var s=o.routes
 	var surface:bool=o.where=="moon"
+	var boarding:="Approach within 38 m of the pad. Stand clear of the engines." if surface else "Wait at the Dock %02d collar. Find it in Cabin routes."%(r.dock+1)
 	var live:bool=s.active(r.pad)
 	var away:bool=r.phase!="stand"
 	var note:=_title(o,r)
@@ -68,7 +69,7 @@ static func _summary(b,r:Dictionary)->void:
 		b.row("wait_for","Stand by",state,detail,"Wait", "","%d"%M.count(r.load),NEW)
 		if r.mode=="repeat" and r.phase=="stand":
 			if not r.request:
-				b.row("seat","Ride next departure","%.1f / 45 kg luggage"%o.fare(),SEAT+" Keep the regular service. Your seat can release a part load.","Review","Stow pack")
+				b.row("seat","Ride next departure","%.1f / 45 kg luggage"%o.fare(),SEAT+" Your seat can release a part load.\n"+boarding,"Review","Stow freight")
 			else:b.row("cancel_seat","Release seat","Keep regular service","Cancel only your seat. The ship resumes waiting for its scheduled cargo.","Release")
 		if not surface and r.phase=="berth" and not r.request:
 			b.row("berth","Return now","Oriole at Dock %02d"%(r.dock+1),SEAT+" Board at the collar to leave on the current flight.","Board")
@@ -81,7 +82,7 @@ static func _summary(b,r:Dictionary)->void:
 		if surface:_craft(b,r)
 		if r.installed and o.online():
 			var destination:="Cairn" if surface else "the Moon"
-			b.row("seat","Travel to "+destination,"%.1f / 45 kg luggage"%o.fare(),SEAT+("\nApproach within 38 m of the pad. Stand clear of the engines." if surface else "\nWait at the boarding collar in the core. A ship from this pad will collect you."),"Review","Stow pack","",BLUE)
+			b.row("seat","Travel to "+destination,"%.1f / 45 kg luggage"%o.fare(),SEAT+"\n"+boarding,"Review","Stow freight","",BLUE)
 			b.row("once","Send freight","One round trip",FLIGHT,"Review")
 			b.row("repeat","Start regular service","Repeat at every window",FLIGHT+" Confirm a maximum wait and return cargo in Route.","Review","Route")
 		if r.installed and surface:
@@ -125,7 +126,7 @@ static func _stock(b)->void:
 	var rack:Dictionary=o.dry()
 	var local:bool=o.where=="orbit" and o.room.safe()
 	var status:="%d / %d slots    ·    %.0f / %d kg"%[H.used(b.w.net.items,rack),o.cells(),H.mass(b.w.net.items,rack),o.limit()]
-	b.row("racks","Cairn stores",status,"Only delivered cargo is available to build with. From the Moon, request returns in Route. Contents of a personal locker are separate.","Stow pack" if local else "")
+	b.row("racks","Cairn stores",status,"Build with delivered cargo. Stow freight moves goods from your pack to these racks. Personal finds stay with you. From the Moon, request returns in Route.","Stow freight" if local else "")
 	for list in [o.locker,rack,o.bulk]:
 		var scope:="locker" if is_same(list,o.locker) else "bulk" if is_same(list,o.bulk) else "pickup"
 		if scope=="locker" and not local:continue
@@ -150,24 +151,31 @@ static func _review(b,r:Dictionary,mode:String)->void:
 	var load:Dictionary=q.load
 	var freight:Dictionary=M.solids(load)
 	M.add(freight,load.bulk)
-	var kg:float=M.kg(b.w.net.items,load)+o.routes.cargo_capacity(intent)
+	var cabin:float=o.routes.cargo_capacity(intent)
+	var kg:float=M.kg(b.w.net.items,load)+cabin
 	var title:String={"core":"Deploy Cairn","seat":"Reserve one seat","once":"Send once","repeat":"Repeat service"}[mode]
 	if join:title="Ride next departure"
 	var when:String="Open now" if not o.routes.window() else "Window in %d s"%ceili(o.routes.window())
 	var issues:String=q.issue if q.issue else when
-	var text:="Maximum %d stacks   /   %.1f kg including fixtures and seat\n"%[M.SLOTS,kg]
-	text+="Forecast   "+(b.w.goods(freight) if freight else "Empty cabin")
+	var text:="Maximum %d stacks   /   %.1f kg including fixtures and occupants\n"%[M.SLOTS,kg]
+	if cabin and not intent.request:text+="Three residents booked   /   %.0f kg\n"%cabin
+	text+="Forecast   "+(b.w.goods(freight) if freight else "No freight")
 	if not intent.core:text+="\nReturn   "+Rules.timing(r.back)
 	text+="\nOnly actual loads at liftoff are charged. "
 	if q.issue:text+="Queue now and the ship waits for clearance."
-	b.row("commit",title,issues,text,"Schedule","Back","%d / 32"%M.slots(b.w.net.items,load),BLUE if q.ready else NEW,{"intent":mode,"forecast":q})
+	b.row("commit",title,issues,text,"Schedule","Back","%d / 32"%M.slots(b.w.net.items,load),BLUE if q.ready else NEW,{"intent":mode,"forecast":q,"launch_kg":kg})
 	b.row("fuel","Propellant needed","%d of each liquid"%q.fuel,"Verify the powered oxygen and hydrogen reservoirs. Fuel includes the return leg. Cargo and seat mass affect the quote.","")
-	if intent.request:b.row("stow","Personal pack","%.1f / 45 kg"%o.fare(),SEAT,"Stow pack")
+	if intent.request:b.row("stow","Personal pack","%.1f / 45 kg"%o.fare(),SEAT,"Stow freight")
+
+const VoyageDesk:=preload("res://scripts/frontier/orbit/voyage_desk.gd")
 
 static func populate(b)->void:
 	var w=b.w
 	var o=w.orbit
 	var mode:String=b.context.get("mode","port")
+	if mode=="voyage":
+		VoyageDesk.populate(b)
+		return
 	if mode=="navigate":
 		Nav.populate(b)
 		return
@@ -203,6 +211,9 @@ static func populate(b)->void:
 		var jobs:=Programme.list(o)
 		var i:=jobs.find_custom(func(j):return not j.done)
 		b.row("programme","Orbital programme","Commissioned" if i<0 else jobs[i].title,"Choose an engineering goal to inspect it. Your colony keeps working while you plan.","Review","","",b.OKAY if i<0 else b.TEXT,{"unit":1})
+		if o.station.count("gantry") or w.sandbox or w.career.era>=8:
+			b.row("voyage","Mars programme","Halcyon   /   %d of 5 sections"%o.voyage.sections,
+				"Inspect the ship in its berth. Deliver components, check propellant and direct the departure from here or from the Moon.","Shipyard")
 		b.row("construction","Extend the station","%d open sockets"%o.station.sockets().size(),
 			"Begin with a pressure spine. Place modules with the crane from inside, or step outside on a tether. Parts come from the orbital racks.","Designs")
 		b.row("utilities","Power and life support","%.1f kW   /   %d residents"%[g.load_kw,g.crew],
@@ -258,6 +269,9 @@ static func invoke(b,id:String,aux:bool)->void:
 	var uid:int=b.subject()
 	var r:Dictionary=s.fleet.get(uid,{})
 	var mode:String=b.context.get("mode","port")
+	if mode=="voyage":
+		VoyageDesk.invoke(b,id,aux)
+		return
 	if mode=="navigate":
 		Nav.invoke(b,id,aux)
 		return
@@ -298,7 +312,7 @@ static func invoke(b,id:String,aux:bool)->void:
 				b.close()
 				o._advance=120.
 				return
-		"escape","station","stock","programme","navigate","construction","utilities","exchange","surface_watch":
+		"voyage","escape","station","stock","programme","navigate","construction","utilities","exchange","surface_watch":
 			b.child("orbit",{"mode":leaf,"id":uid})
 			return
 		"evacuate":
@@ -308,7 +322,10 @@ static func invoke(b,id:String,aux:bool)->void:
 				if result:b.tip(result)
 			return
 		"racks":
-			if o.away():b.tip(o.room.stow())
+			if o.away():
+				var note:String=o.room.stow()
+				b.rebuild()
+				b.tip(note)
 			return
 		"pickup","locker":
 			b.tip(o.pickup(key,leaf=="locker",b.quantity()))
@@ -349,7 +366,10 @@ static func invoke(b,id:String,aux:bool)->void:
 			else:b.change_tab(1)
 		"once","repeat","seat":
 			if aux and leaf=="repeat":b.change_tab(1)
-			elif aux and leaf=="seat":b.tip(o.stow(uid))
+			elif aux and leaf=="seat":
+				var note:String=o.stow(uid)
+				b.rebuild()
+				b.tip(note)
 			else:b.child("orbit",{"id":uid,"mode":leaf})
 			return
 		"commit":
@@ -390,7 +410,8 @@ static func invoke(b,id:String,aux:bool)->void:
 
 static func draw(b,r:Rect2,e:Dictionary)->void:
 	var mode:String=b.context.get("mode","port")
-	if mode=="navigate":Nav.draw(b,r,e)
+	if mode=="voyage":VoyageDesk.draw(b,r,e)
+	elif mode=="navigate":Nav.draw(b,r,e)
 	elif mode=="resupply":StationDesk.Resupply.draw(b,r,e)
 	elif mode=="surface_watch":b.w.orbit.surface.draw(b,r,e)
 	elif StationDesk.handles(mode) or mode in ["station","programme"]:StationDesk.draw(b,r,e)

@@ -27,6 +27,9 @@ func setup(flight:Node,replay:bool,home:Vector3,house:String)->void:
 	var w:Node=flight.w
 	var pad:int=w.port._voyage.id
 	_mission=w.port._title(flight.number)
+	if flight.ticket:
+		_mission="Halcyon   /   Fill %02d"%flight.ticket
+	elif flight.modern and flight.number==3:_mission="Tanker service"
 	_apron="Pad  %03d"%pad
 	_replay=replay
 	if replay and flight.number<=w.port.history.size():
@@ -61,23 +64,30 @@ static func _control(b,p:Vector2,key:String,verb:String)->float:
 	D.key(b,p,key,true)
 	return p.x
 
+func _orbital_source(flight:Node)->String:
+	if flight.number>3 and not flight.ticket:return "Polar orbit    /    Supply contract"
+	match flight.orbit._shot:
+		"alignment":return "Harrier    /    Alignment camera"
+		"window":return "Halcyon    /    Observation port"
+		"boom":return "Halcyon    /    Docking boom"
+	if flight.ticket:return "Cairn    /    Halcyon berth    ·    %d of 3"%flight.ticket
+	var service:="Mars transfer" if flight.legacy_departure() else "Tanker service"
+	return "Halcyon    /    "+service
+
 func _source(flight:Node,insert:bool,t:float)->String:
 	if t<Space.INSERT:return "Harrier    /    "+_apron
 	if insert:
 		if t<Space.APPROACH:return "Harrier    /    Orbital ascent"
-		if flight.number>3:return "Polar orbit    /    Supply contract"
-		if flight.orbit._shot=="alignment":return "Harrier    /    Alignment camera"
-		if flight.orbit._shot=="window":return "Halcyon    /    Observation port"
-		if flight.orbit._shot=="boom":return "Halcyon    /    Docking boom"
-		return "Halcyon    /    Mars transfer" if flight.number==3 else "Halcyon    /    Tanker service"
-	if t>=Space.HOME and flight.views._key=="hearth" and flight.views._last_mode!=flight.Views.GROUND and not _hearth.is_empty():
+		return _orbital_source(flight)
+	if (t>=Space.HOME and flight.views._key=="hearth"
+			and flight.views._last_mode!=flight.Views.GROUND and not _hearth.is_empty()):
 		var elapsed:=floori(flight.w.elapsed if _receipt_time<0. else _receipt_time)
 		var prefix:="Recorded at" if _receipt_time>=0. else "Colony clock"
 		return _hearth+"    /    %s   %02d:%02d:%02d"%[prefix,elapsed/3600,(elapsed/60)%60,elapsed%60]
 	return _apron
 
 func _progress(b,flight:Node,y:float,t:float)->void:
-	var duration:=106. if flight.number==3 else 78.
+	var duration:float=flight.duration()
 	var width:float=b.span.x
 	var current:=width*clampf(t/duration,0.,1.)
 	D.rule(b,Vector2(0.,y),width,D.STEEL,3.)

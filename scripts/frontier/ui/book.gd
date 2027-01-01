@@ -21,6 +21,7 @@ const Career:=preload("res://scripts/frontier/sim/career.gd")
 var haul:=preload("res://scripts/frontier/ui/haul.gd").new()
 const Spaceway:=preload("res://scripts/frontier/orbit/desk.gd")
 const FieldLog:=preload("res://scripts/frontier/ui/expedition_sheet.gd")
+const LegacyBoard:=preload("res://scripts/frontier/legacy/board.gd")
 const DESK:={
 	# Keep the two columns in navigation order. A tracked list goes first.
 	"orders":["Programme","Orders and milestones","See the present bottleneck, outstanding programme stock and the next technologies. Earlier achievements count automatically."],
@@ -43,6 +44,7 @@ const DESK:={
 	"sites":["Settlements","Outposts and relays","Visit a powered mast before using it from home. Remote construction requires research and a stocked local depot."],
 	"dispatch":["Freight","Terns, trains and hoppers","Drive a route with Kestrel and record the trail. Assign a Tern service or lay an electrified line between bulk stations."],
 	"port":["Spaceport","Tankers and departures","Bring a permanent launch apron online. Replenish the local tanks and dispatch repeated service flights."],
+	"legacy":["Continuing works","Town, railway and sky survey","Build an underground town, run regional trains, operate Long Night Array and fulfil orbital tenders."],
 }
 const Delivery:=preload("res://scripts/frontier/ui/dispatch_review.gd")
 const WorkOrder:=preload("res://scripts/frontier/ui/work_order.gd")
@@ -798,12 +800,14 @@ func populate()->void:
 			if not w.pilot.checklist.is_empty():
 				row("pinned",w.works.target_name(w.pilot.checklist),"Tracked parts list","Recalculate from stock available here. Planning never spends materials.","Open list","Stop tracking","PINNED",OKAY)
 			for key in DESK:
+				if key=="legacy" and not w.legacy.unlocked():continue
 				var unlock:={"expedition":2,"dispatch":2,"orbit":6,"port":6,"sites":1,"grid":1,"blueprints":1,"research":1,"links":1}
 				if not w.sandbox and int(unlock.get(key,0))>w.era():continue
 				var d:Array=DESK[key]
 				row(key,d[0],d[1],d[2],"Open","","›",OKAY)
 		"orbit":Spaceway.populate(self)
 		"expedition":FieldLog.populate(self)
+		"legacy":LegacyBoard.populate(self)
 		"reference":Manual.populate(self)
 		"orders":_orders()
 		"haul":haul.populate(self)
@@ -884,6 +888,14 @@ func _orders()->void:
 			for note in w.ops.history:row(note,note,"Field log","Recovered during this expedition.","")
 
 func _shipment()->void:
+	if w.career.era in [7,8] and w.get("orbit") and w.orbit.get("voyage"):
+		var v=w.orbit.voyage
+		if w.career.era==7:
+			row("orbit_work","Build Cairn","Orbital programme","Commission the station and its assembly gantry before supplying Halcyon.","Programme")
+		else:
+			row("orbit_work","Supply Halcyon","%d of 5 sections   ·   %d of 3 fuel loads"%[v.sections,v.fills()],
+				"Review the orbital racks, reserve materials and check the watches before dispatch.","Shipyard")
+		return
 	if w.port.needs_watch_after_flight():
 		row("flight_receipt","Flight 03 delivered",w.career.advice(w),
 			"Halcyon received the tanker. Keep all three specialists supplied for five continuous minutes to enter free play. No further launch is required.",
@@ -1048,6 +1060,7 @@ func invoke(id:String,aux:bool)->void:
 			else:child(id,{"id":0})
 		"orbit":Spaceway.invoke(self,id,aux)
 		"expedition":FieldLog.invoke(self,id,aux)
+		"legacy":LegacyBoard.invoke(self,id,aux)
 		"reference":Manual.invoke(self,id,aux)
 		"haul":haul.invoke(self,id,aux)
 		"seam":Seam.invoke(self,id,aux)
@@ -1095,6 +1108,8 @@ func invoke(id:String,aux:bool)->void:
 			elif id in w.works.SUITES:child("plan",{"quarters":true,"suite":id,"n":1})
 			elif tab==4 and current().details.has("supply"):CrewSupport.visit(self,id,aux)
 			elif id.begins_with("design/"):child("plan",{"design":id.substr(7),"n":1})
+			elif tab==1 and id=="orbit_work":
+				child("orbit",{"mode":"programme" if w.career.era==7 else "voyage","id":w.port._pad(w.orbit.origin)})
 			elif tab==1 and id=="flight_receipt":Objectives.focus_watch(self)
 			elif tab==1 and id=="flight_review" and w.career.era in [7,8]:
 				w.port.open_checklist(self,w.port.flight_status().pad)

@@ -20,11 +20,14 @@ func exercise()->void:
 	verify(w.port.flights==2 and w.port.loaded(157),"Two past receipts and one paid tanker")
 	verify(w.career.crew==3 and w.career.staff_ok and w.career.stable>=300.,"Full watch remains qualified at load")
 	verify(w.districts.watch_ready() and w.survival.usable(2),"Working cabin and crew service · "+w.districts.watch_issue())
+	var ship=w.orbit.voyage
+	verify(ship.sections==5 and ship.fills()==0 and not ship.departed,"The old receipts did not fuel Halcyon")
+	verify(w.orbit.station.life.stable() and ship.fuel_hold()=="","Cairn can receive the first modern tanker")
 	if verify(stage.prepare(w),"Launch from the native benchmark fixture · "+stage.error):
 		await wait(90)
 		var report:Dictionary=stage.result()
 		verify(stage.error.is_empty() and report.launch_active and report.flight_seconds>0.,"Live benchmark flight advances · "+stage.error)
-		verify(w.port.flights==2,"The benchmark sample awards no campaign completion")
+		verify(w.port.flights==2 and ship.fills()==0 and not ship.departed,"The benchmark sample awards no campaign completion")
 		print("Reference transfer   ",report)
 	stage.release()
 	finish()

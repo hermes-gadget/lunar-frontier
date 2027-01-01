@@ -156,6 +156,17 @@ func drawings()->void:
 		node.sample(m,Vector3.UP,Vector3.FORWARD,43.)
 		verify(node.find_children("*","CollisionShape3D",true,false).size()>0,"Physical equipment "+kind)
 		node.free()
+		var preview:=Rig.new()
+		preview.build(t,{"kind":kind,"size":m.size},true)
+		verify(not preview.light.visible,"Unpowered catalogue model "+kind)
+		if kind in ["heliostat","rectenna","beam_dish"]:
+			verify(not preview.carrier.basis.is_equal_approx(Basis.IDENTITY),"Tracker aimed in preview "+kind)
+		if kind=="solar_tower":
+			preview.sample({"powered":true,"generation":1.},Vector3.UP,Vector3.UP,0.)
+			verify(preview.light.visible,"Generating tower lit")
+			preview.sample({"powered":true},Vector3.UP,Vector3.UP,0.)
+			verify(not preview.light.visible,"No generation reading leaves tower dark")
+		preview.free()
 		for key in n.cards[kind].cost:
 			var ok:=false
 			for r in n.recipes.values():

@@ -18,7 +18,9 @@ Compare **Map → Regions** to choose where to expand. Bring a sample back for l
 
 Choose between a field oxygen station and a first home at touchdown. Prove a water and electricity supply before you count on Hearth for recovery. As the colony grows, manage district supplies, measure real factory output, commission plant upgrades and investigate two missing survey teams. See [the new controls](docs/FRONTIER.md) and [current verification](docs/QA.md). The [previous release report](docs/RELEASE_QA.md) covers 2.0.
 
-Use the [offline process book](tools/line_book/README.md) to work out a line's ingredients, machines, power and transport. The [flight log](tools/flight_log/README.md) follows a recorded colony through the ending. It includes the unmodified saves and a Linux helper to try a checkpoint in a fresh temporary profile.
+Set up a shuttle route, fly to Cairn and float through the station you build. Make parts in orbit and send them back to your lunar workshops. The [spaceport guide](docs/FRONTIER.md#fly-from-a-permanent-spaceport) covers your first crossing.
+
+Use the [offline process book](tools/line_book/README.md) to work out a line's ingredients, machines, power and transport. The [archived flight log](tools/flight_log/README.md) follows a 2.0 colony. Its checkpoints require a compatible 2.0 build and contain story spoilers.
 
 **3.0 starts with a fresh profile.** Keep the previous installation for earlier colonies and blueprints. See [save locations](docs/PACKAGING.md#protect-an-earlier-campaign). To try a fresh profile without touching your normal saves, run the following commands from the project directory.
 

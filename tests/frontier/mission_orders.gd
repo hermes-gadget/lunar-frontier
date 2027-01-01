@@ -26,7 +26,9 @@ func check_page(era:int)->void:
 	await tap(KEY_TAB)
 	await wait(4)
 	if not verify(b.page=="desk" and b.current().id=="current","Open current job "+str(era)):return
-	var has_flight:bool=b.rows.any(func(e):return e.id=="flight")
+	var link:="gateway" if era==7 else "voyage"
+	var has_flight:bool=b.rows.any(func(e):return e.id==link)
+	verify(not b.rows.any(func(e):return e.id in ["flight","flight_receipt"]),"Only current programme controls")
 	var has_bill:bool=b.rows.any(func(e):return e.id=="plan_due")
 	var has_receipt:bool=b.rows.any(func(e):return e.id=="handover")
 	verify(has_flight==(era in [7,8]) and has_flight!=has_bill and has_bill==has_receipt,"Shipment or flight, never both")
@@ -47,10 +49,12 @@ func check_page(era:int)->void:
 		await wait(6)
 		if not verify(b.page=="desk" and b.current().id=="current","Back restores the active order"):return
 	if era==7:
-		verify(desk.texts.any(func(t):return t.s==b.current().note and "%d m"%int(w.port.RANGE) in t.s),"Visible service radius on the active order")
+		verify(b.current().details.topic=="cairn/spine" and desk.texts.any(func(t):return t.s=="GATEWAY   /   CAIRN"),"First station job on Gateway desk")
+		verify(desk.texts.any(func(t):return "nested frames" in t.s),"Display pressure spine materials")
 	if era==8:
-		verify(desk.texts.any(func(t):return t.s=="MARS   /   0 OF 3 CREW") and desk.texts.any(func(t):return "Commission Hearth" in t.s),"The seeded Mars page names the missing crew prerequisite")
-		verify(not desk.texts.any(func(t):return t.s in ["Qualification","Liquid oxygen","Tanker flight set"]),"The watch does not show qualification cargo")
+		verify(b.current().details.topic=="voyage/0" and desk.texts.any(func(t):return t.s=="HALCYON   /   MARS TRANSFER"),"Start with Halcyon assembly")
+		verify(desk.texts.any(func(t):return "Assemble the next section" in t.s),"Shipyard comes before fuel")
+		verify(not desk.texts.any(func(t):return t.s in ["Qualification","Liquid oxygen","Tanker flight set"]),"The shipyard does not show qualification cargo")
 	var last:=Mission.manifest(w,era)
 	verify(not desk.texts.any(func(t):return t.s==last),"Desk excludes the previous shipment "+last)
 	if era<=6:
@@ -60,11 +64,23 @@ func check_page(era:int)->void:
 	if images:
 		for e in b.rows:verify(find_box("row/"+e.id).has_area(),"Displayed action "+e.id)
 	if has_flight:
-		if not await pick("flight"):return
-		verify(b.page=="port" and b.context.get("checklist",false) and not w.port.in_flight(),"Review missing pad without issuing launch")
+		if not await pick(link):return
+		var mode:="programme" if era==7 else "voyage"
+		var first:="cairn/spine" if era==7 else "overview"
+		if not verify(b.page=="orbit" and b.context.get("mode")==mode and b.current().get("id")==first,"Open "+mode+" from Orders"):return
 		await capture("%02d-hold"%era)
+		if not await pick("cairn/spine" if era==7 else "section/0"):return
+		verify(b.current().get("id")==("plan/spine" if era==7 else "supply"),"Review the first bill before spending")
 		await tap(KEY_ESCAPE)
-		verify(b.page=="desk" and b.current().id=="flight","Return to flight action")
+		await tap(KEY_ESCAPE)
+		if not verify(b.page=="desk" and b.current().id==link,"Restore the orbital shortcut"):return
+		if not await pick("port"):return
+		verify(b.page=="port" and b.rows.any(func(e):return e.id=="info"),"Missing pad explained from the desk")
+		if not await pick("voyage"):return
+		verify(b.page=="orbit" and b.context.get("mode")=="voyage","Reach the shipyard through Spaceport")
+		await tap(KEY_ESCAPE)
+		await tap(KEY_ESCAPE)
+		verify(b.page=="desk" and b.current().id=="port" and not w.port.in_flight() and not w.orbit.voyage.job,"Inspecting orders neither launches nor builds")
 	else:
 		await tap(KEY_DOWN)
 		verify(b.current().id=="plan_due","Quantities available before opening plan")
@@ -164,11 +180,51 @@ func shipment_replies()->void:
 		await wait(60)
 		verify(tx.current.is_empty() and tx.played.has(id) and not tx.offer(id),"One completed call "+id)
 
-# Freeze the seeded desk readings. The initial tour has no real flights,
-# while a normal Mars watch starts after the first tanker has arrived.
+# Test the actual Mars desk after the third receipt. Seed readings on
+# this disposable, frozen colony. mars_ship exercises the real deliveries.
 func watch_panels()->void:
 	var b=w.book
 	w.set_physics_process(false)
+	shell.set_process(false)
+	w.career.era=8
+	w.career.deliveries.clear()
+	var v=w.orbit.voyage
+	v.sections=5
+	v.tickets.assign([1,2,3])
+	v.auto=true
+	w.port.flights=3
+	w.orbit.station.life.supplied=129.95
+	w.career.refresh(w)
+	b.open("desk")
+	var status:=await sample_panel("cairn-hold")
+	verify(b.current().details.get("topic")=="voyage/3" and status.texts.any(func(t):return "129 / 300 s" in t.s),"Both watches still matter after the third receipt")
+	b.choose(1)
+	verify(b.current().id=="voyage" and "5 / 5" in b.current().note and "3 / 3" in b.current().note,"The yard retains all paid work")
+	b.accept("apply")
+	b.change_tab(1-b.tab)
+	var ready:Dictionary=b.current()
+	verify(ready.id=="ready" and ready.readout=="Hold","Dispatch requires a separate clearance")
+	var check:int=b.rows.find_custom(func(e):return e.id=="check/3")
+	if verify(check>=0,"Crew readiness row"):
+		b.choose(check)
+		verify("129 / 300 s" in b.current().description and b.current().readout=="Open","Show the incomplete watch")
+		w.orbit.station.life.supplied=0.
+		b.rebuild()
+		verify(b.current().id=="check/3" and "0 / 300 s" in b.current().description,"An interruption resets the watch clock")
+		b.accept("apply")
+		verify(b.page=="orbit" and b.context.get("mode")=="utilities","Watch check opens operating controls")
+	verify(v.fills()==3 and not v.departed and not w.port.in_flight(),"A watch fault costs no fourth tanker")
+	b.close()
+	# Keep the previous desk coverage for worlds without the shipyard.
+	# No world or shell ticks run while its controller is absent.
+	w.visor.hide()
+	w.orbit.voyage=null
+	await _legacy_watch()
+	w.orbit.voyage=v
+	w.visor.show()
+
+func _legacy_watch()->void:
+	var b=w.book
 	w.career.era=8
 	w.career.crew=3
 	w.career.stable=129.95

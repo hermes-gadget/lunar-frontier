@@ -15,8 +15,25 @@ const PAGES:={
 	"make/hydrogen_liquid":["catalog","hydrogen_liquid"],"make/oxygen_liquid":["catalog","oxygen_liquid"],
 	"industry":["plan","cold"],"design/mast":["plan","mast"],
 	"goal/delivery":["orders",1],"surface":["orders",1],
-	"flight/field":["plan","pad"],"flight/load":["plan","pad"],"flight/trial":["plan","pad"],
-	"flight/turn":["plan","pad"],"flight/mars":["plan","pad"],"orbital":["plan","pad"]
+	"continuity":["orders",4],"flight/field":["plan","pad"],"orbital":["plan","pad"],
+	"spaceway/core":["orbit",["port",0,"build/pad"]],
+	"spaceway/cargo":["orbit",["port",0,"build/pad"]],
+	"spaceway/seat":["orbit",["port",0,"build/pad"]],
+	"cairn/spine":["orbit",["construction",0,"plan/spine"]],
+	"cairn/utilities":["orbit",["construction",0,"plan/wing"]],
+	"cairn/dock":["orbit",["construction",0,"plan/dock"]],
+	"cairn/work":["orbit",["construction",0,"plan/lab"]],
+	"cairn/quarters":["orbit",["construction",0,"plan/habitat"]],
+	"cairn/wheel":["orbit",["construction",0,"plan/wheel"]],
+	"cairn/yard":["orbit",["construction",0,"plan/gantry"]],
+	# No station in this projection. These pages must explain the missing core.
+	"cairn/production":["orbit",["exchange",0,"trade/locked"]],
+	"cairn/watch":["orbit",["utilities",0,"projects"]],
+	"voyage/0":["orbit",["voyage",1,"check/0"]],
+	"voyage/1":["orbit",["voyage",1,"check/1"]],
+	"voyage/2":["orbit",["voyage",1,"check/2"]],
+	"voyage/3":["orbit",["voyage",1,"check/3"]],
+	"voyage/4":["orbit",["voyage",1,"check/4"]]
 }
 
 func _paint():
@@ -43,9 +60,43 @@ func _target(page:String):
 	if b.page!=page:return null
 	match page:
 		"orders":return b.tab
+		"orbit":return [b.context.get("mode","port"),b.tab,b.current().get("id")]
 		"seam":return b.context.get("item")
 		"plan":return b.context.get("design")
 	return b.current().get("id")
+
+# Exercise the compatibility branch synchronously. The full controller
+# is restored before any frame, input event or save can run.
+func _legacy_flights()->void:
+	var b=w.book
+	var voyage=w.orbit.voyage
+	w.orbit.voyage=null
+	for phase:int in [7,8]:
+		w.career.era=phase
+		b.open("orders")
+		for id:String in (["flight/load","flight/trial"] if phase==7 else ["flight/turn","flight/mars"]):
+			var pos:int=b.rows.find_custom(func(e):return e.id==id)
+			if not verify(pos>=0,"Legacy objective "+id):continue
+			b.choose(pos)
+			b.accept("apply")
+			verify(_target("plan")=="pad","Legacy pad plan "+id)
+			b.back()
+			verify(b.page=="orders" and b.current().id==id,"Restore legacy "+id)
+			b.secondary()
+			verify(_target("build")=="pad","Legacy pad design "+id)
+			b.back()
+			verify(b.page=="orders" and b.current().id==id,"Restore legacy design "+id)
+	w.orbit.voyage=voyage
+
+func _flight_tab(phase:int)->void:
+	var b=w.book
+	b.change_tab(1-b.tab)
+	if not verify(b.current().get("id")=="orbit_work","Open Flight tab in era "+str(phase)):return
+	b.accept("apply")
+	var destination:=["programme",0,"cairn/spine"] if phase==7 else ["voyage",0,"overview"]
+	verify(_target("orbit")==destination,"Programme Flight opens "+str(destination))
+	b.back()
+	verify(b.page=="orders" and b.tab==1 and b.current().id=="orbit_work","Return to Flight tab")
 
 func _matrix():
 	var b=w.book
@@ -76,13 +127,20 @@ func _matrix():
 			if not e.aux:continue
 			b.secondary()
 			verify(b.page!="orders" and not b.rows.is_empty(),"Second action for "+id)
+			if id=="continuity":verify(_target("reference")=="forecast","Empty grid opens the power guide")
+			if id.begins_with("spaceway/"):verify(_target("build")=="shipworks","Inspect the spacecraft hall")
+			if id.begins_with("cairn/"):verify(_target("orbit")==["port",0,"build/pad"],"Review the missing shuttle pad")
+			if id.begins_with("voyage/"):verify(_target("orbit")==["voyage",0,"overview"],"Return to shipyard overview")
 			if id=="industry":verify(b.page=="reference" and b.current().id=="forecast" and b.current().details.step==2,"Open the 75 kW grid trial directly")
 			if id.begins_with("mine/"):verify(b.current().id=="pulse","Offer survey first")
 			if id.begins_with("make/"):verify(b.context.get("design")==w.net.recipes[id.substr(5)].maker,"Plan correct plant")
 			if id.begins_with("flight/") or id=="orbital":verify(b.page=="build" and b.current().id=="pad","No operations on missing pad")
 			b.back()
 			verify(b.current().id==id,"Restore after second action for "+id)
+		if phase in [7,8]:_flight_tab(phase)
 	for id in PAGES:verify(id in seen,"Exercised "+id)
+	_legacy_flights()
+	verify(not w.orbit.voyage.job and not w.orbit.voyage.departed and not w.port.in_flight() and not w.career.service,"Inspection starts no flight, assembly or power isolation")
 	w.career.era=start
 	b.open("orders")
 
@@ -127,13 +185,28 @@ func _paid():
 	var bill:Dictionary=w.port.manifests[pad_id].paid.duplicate()
 	verify(bill==w.port.PARTS and w.port._launch_hold(pad_id).is_empty(),"Cleared with paid cargo")
 	print("Programme row ",b.history.back()[3]+1,"   Flight ",index+1,"   Pad ",pad_id,"   Paid ",bill)
-	for i in index:await tap(KEY_DOWN)
-	verify(b.current().id==("flight/turn" if index==1 else "flight/mars"),"Reach the correct flight from Objectives")
-	await tap(KEY_ENTER)
+	var start:String=b.current().id
+	var modern:bool=b.rows.any(func(e):return e.id=="voyage/1")
+	if modern:
+		if not await _row("voyage/1"):return
+		await tap(KEY_ENTER)
+		if not verify(_target("orbit")==["voyage",1,"check/1"],"Review propellant deliveries from Objectives"):return
+		await tap(KEY_ENTER)
+		if not verify(b.page=="port" and b.subject()==pad_id,"Tanker check opens the selected pad"):return
+		if not await _row("launch"):return
+	else:
+		for i in index:await tap(KEY_DOWN)
+		verify(b.current().id==("flight/turn" if index==1 else "flight/mars"),"Reach the correct flight from Objectives")
+		await tap(KEY_ENTER)
 	verify(b.page=="port" and b.context.id==pad_id and b.current().id=="launch" and b.current().verb=="Launch","Review a cleared launch")
 	verify(not w.port.in_flight() and w.port.manifests[pad_id].paid==bill,"Review preserves paid cargo")
 	await tap(KEY_ESCAPE)
-	for i in index:await tap(KEY_UP)
+	if modern:
+		await tap(KEY_ESCAPE)
+		if not verify(b.page=="orders" and b.current().id=="voyage/1","Restore paid objective"):return
+		await _row(start)
+	else:
+		for i in index:await tap(KEY_UP)
 
 func _live():
 	var b=w.book

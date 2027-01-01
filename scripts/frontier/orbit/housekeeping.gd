@@ -175,15 +175,20 @@ func update_grid(dt:float)->void:
 func stable()->bool:
 	return crew>0 and water>0. and food>0. and speed>=Spin.rpm_to_rad(1.91) and s.has_live("wheel") and s.has_live("habitat")
 
+func _draw(key:String,n:int)->bool:
+	var o=s.o
+	var available:Dictionary=o.free_dry() if o.has_method("free_dry") else o.dry()
+	return available.get(key,0)>=n and M.take(o.dry(),{key:n})
+
 func refill()->void:
 	var o=s.o
 	if food<=pantry-450.:
-		if M.take(o.dry(),{"meal":1}):food+=450.
-		elif M.take(o.dry(),{"produce":2}):food+=450.
+		if _draw("meal",1):food+=450.
+		elif _draw("produce",2):food+=450.
 	if water<=air_cap-1800.:
 		if M.take(o.bulk,{"air":1}) or M.take(o.bulk,{"oxygen":1}):water+=1800.
 		elif s.has_live("habitat") and M.take(o.bulk,{"water":1}):water+=1800.
-		elif M.take(o.dry(),{"oxygen_pack":1}):water+=1800.
+		elif _draw("oxygen_pack",1):water+=1800.
 
 func shortage()->String:
 	if not crew:return ""

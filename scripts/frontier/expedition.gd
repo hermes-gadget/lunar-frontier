@@ -55,6 +55,7 @@ var expeditions:=preload("res://scripts/frontier/range/fieldwork.gd").new()
 var freight:=preload("res://scripts/frontier/play/freight.gd").new()
 var crew:=preload("res://scripts/frontier/play/specialists.gd").new()
 var orbit:=preload("res://scripts/frontier/orbit/control.gd").new()
+var legacy:=preload("res://scripts/frontier/legacy/projects.gd").new()
 var port:=preload("res://scripts/frontier/port/spaceport.gd").new()
 var visor:=preload("res://scripts/frontier/ui/visor.gd").new()
 var book:=preload("res://scripts/frontier/ui/book.gd").new()
@@ -197,6 +198,8 @@ func begin(input:Inputs,mix:Audio,level:int,entry:int,code:int,creative:bool,fre
 	port.setup(self)
 	add_child(orbit)
 	orbit.setup(self)
+	add_child(legacy)
+	legacy.setup(self)
 	port.cargo_loaded.connect(pilot.credit)
 	port.delivered.connect(career.review.bind(self))
 	add_child(crew)
@@ -310,7 +313,7 @@ func snapshot()->Dictionary:
 			"rail_step":actor.rail_step,"crouched":actor.crouched,"tucked":actor.tucked},
 		"next_id":next_id,"seconds":elapsed,"sandbox":sandbox,"unlimited":unlimited,
 		"geography":geo.snapshot(),"construction":works.snapshot(),"industry":net.snapshot(),
-		"hab":hab.save(),"range":expeditions.snapshot(),"freight":freight.snapshot(),"port":port.snapshot(),"orbit":orbit.snapshot(),"career":career.snapshot(),
+		"hab":hab.save(),"range":expeditions.snapshot(),"freight":freight.snapshot(),"port":port.snapshot(),"orbit":orbit.snapshot(),"legacy":legacy.snapshot(),"career":career.snapshot(),
 		"crew":crew.staff,"caches":caches,"ops":ops.snapshot(),"channel":channel.snapshot(),
 		"flight_kj":commission.flight_kj,"thrust":thrust,"auto_land":thrust and flight_pack.automatic,
 		"descent":descent,"pending":_sim_dt,"seams":wheel.seam,
@@ -368,6 +371,7 @@ func restore(s:Dictionary)->void:
 	_last_inside=actor.comfortable
 	hands.room(_last_inside,true)
 	orbit.restore(s.get("orbit",{}))
+	legacy.restore(s.get("legacy",{}))
 	career.refresh(self,true)
 
 func sector()->String:
@@ -1142,7 +1146,8 @@ func open_screen(key:String)->bool:
 	return true
 
 func cancel_tool()->bool:
-	if orbit.broadcast.film:orbit.broadcast.finish(self)
+	if orbit.voyage.film:orbit.voyage.finish()
+	elif orbit.broadcast.film:orbit.broadcast.finish(self)
 	elif book.visible:book.back()
 	elif orbit.away():
 		if orbit.where=="orbit" and orbit.room.survey.stop(orbit.room):return true
@@ -1376,6 +1381,7 @@ func _simulate(dt:float,suit:=true)->void:
 	career.step(self,dt)
 	if not port.in_flight():port.step(dt)
 	orbit.step(dt)
+	legacy.step(dt)
 	if orbit.away():return
 	if suit:
 		var safe:=(hab.can_stow(actor.position) or expeditions.sealed()) and not freight.riding
@@ -1496,6 +1502,10 @@ func _refresh_yard()->void:
 
 func _physics_process(dt:float)->void:
 	if not live:return
+	if orbit.voyage.resume:orbit.voyage.restore_view()
+	if orbit.voyage.film:
+		orbit.voyage.play(dt)
+		return
 	if orbit.broadcast.film:
 		orbit.broadcast.step(self,dt)
 		return

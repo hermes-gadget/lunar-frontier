@@ -34,6 +34,12 @@ static func rules(up:bool)->Dictionary:
 
 # Personal discoveries can be carried in a suit but must never become
 # commercial freight. The rescue locker is independent of the cargo racks.
+static func stowable(items:Dictionary,bag:Dictionary)->Dictionary:
+	var cargo:={}
+	for key:String in bag:
+		if Holds.valid_solid(items,key):cargo[key]=bag[key]
+	return cargo
+
 static func locker_ok(items:Dictionary,bag:Variant)->bool:
 	if not bag is Dictionary or bag.size()>items.size():return false
 	for key in bag:

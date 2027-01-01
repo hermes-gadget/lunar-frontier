@@ -17,6 +17,8 @@ var field:Node3D
 var quality:=0
 var orders:={"delivered":Vehicle.HOLD}
 var number:=0
+var modern:=false
+var ticket:=0
 var views:=Views.new()
 var loader:=Loading.new()
 var plume:Node3D
@@ -33,10 +35,37 @@ var _before:=Transform3D.IDENTITY
 var _side:=1.
 
 
+## Freeze the assignment before orbital assets begin loading. A replay
+## can be much later than dispatch, and archived numbers need not be 1–3.
+static func ticket_for(world:Node,index:int,replay:bool)->int:
+	var control=world.get("orbit")
+	if not control or not control.get("voyage"):return 0
+	var record=control.voyage
+	if record.sections!=5:return 0
+	if replay:return record.tickets.find(index)+1
+	if record.departed or record.fills()>=3:return 0
+	var port=world.port
+	var pad:int=port._voyage.get("id",0)
+	if port.manifests.get(pad,{}).get("paid",{})!=port.PARTS:return 0
+	return record.fills()+1
+
+
+func legacy_departure()->bool:
+	return number==3 and not modern
+
+
+func duration()->float:
+	return 106. if legacy_departure() else 78.
+
+
 func begin(owner:Node,surface:Node3D,index:int,start:float,view:=0,replay:=false)->bool:
 	w=owner
 	site=surface
 	number=index
+	var control=w.get("orbit")
+	modern=control!=null and control.get("voyage")!=null
+	ticket=ticket_for(w,index,replay)
+	if modern:start=minf(start,duration())
 	valley={"lighting":w.lighting}
 	field=w.geo
 	quality=w.quality
@@ -77,6 +106,7 @@ func refresh_graphics()->void:
 
 
 func advance(t:float)->bool:
+	if modern:t=minf(t,duration())
 	_elapsed=t
 	if t>=2. and not orbit.ready_for_flight:
 		var required:=t>=PREPARE_BY
@@ -94,13 +124,14 @@ func advance(t:float)->bool:
 		site.parts.LaunchHold.hide()
 		plume.hide()
 		_insert=t<Space.HOME or views.mode==Views.ORBITAL
-		orbit.render_target_update_mode=SubViewport.UPDATE_ALWAYS if _insert else SubViewport.UPDATE_DISABLED
+		orbit.render_target_update_mode=(SubViewport.UPDATE_ALWAYS if _insert
+				else SubViewport.UPDATE_DISABLED)
 		if _insert:
 			orbit.tracking=views.mode==Views.ORBITAL
 			orbit.sample(t)
 			_leg=orbit.leg
 			_detail=orbit.display
-		if number==3:
+		if legacy_departure():
 			# Bring the active surface camera over the yard before the cut, so
 			# distant terrain and machinery can stream in behind the downlink.
 			if t>=Space.HOME-4.:_home(maxf(0.,t-Space.HOME))
@@ -113,7 +144,7 @@ func delivered()->bool:
 	if not orbit.ready_for_flight and not orbit.finish_preparing(self,true):return false
 	orbit.sample(69.81)
 	if not orbit.link.engaged or orbit.oxygen!=24. or orbit.hydrogen!=24.:return false
-	orbit.sample(87. if number==3 else 76.)
+	orbit.sample(87. if legacy_departure() else 76.)
 	return true
 
 
@@ -127,9 +158,11 @@ func _surface(t:float)->void:
 		loader.sample(t)
 		var key:=loader.current_view()
 		var aspect:=get_viewport().get_visible_rect().size.aspect()
-		views.direct(key,loader.view(key),loader.field_of_view(key,aspect),loader.camera_mounts[key].near_m)
+		views.direct(key,loader.view(key),loader.field_of_view(key,aspect),
+				loader.camera_mounts[key].near_m)
 		_leg="FINAL LOAD"
-		_detail="F07 delivery" if key=="lift" else "Secure payload" if key=="delivery" else "Isolate umbilicals"
+		_detail=("F07 delivery" if key=="lift"
+				else "Secure payload" if key=="delivery" else "Isolate umbilicals")
 		return
 	if loader.active:loader.finish()
 	var age:=maxf(t-IGNITION,0.)
@@ -150,7 +183,8 @@ func _surface(t:float)->void:
 		_look("tower",site.to_global(Vector3(_side*31.,14.-(t-16.)*.6,-27.)),target,31.)
 	elif age<2.47:
 		var dolly:=clampf((t-18.76)*.19,0.,1.)
-		_look("deck",site.to_global(Vector3(_side*(19.5-dolly*2.4),4.67+dolly*2.15,22.)),target-Vector3.UP*1.73,45.+age*4.)
+		_look("deck",site.to_global(Vector3(_side*(19.5-dolly*2.4),4.67+dolly*2.15,22.)),
+				target-Vector3.UP*1.73,45.+age*4.)
 	elif age<5.93:
 		if number==2:
 			var u:=smoothstep(2.47,5.93,age)

@@ -13,7 +13,8 @@ func real_batches()->void:
 	var n:=Net.new()
 	var press:=unit(n,1,"press")
 	var bank:=unit(n,2,"battery")
-	bank.charge=.710
+	# About four seconds of work above the 50% reserve, half an eight-second die cycle.
+	bank.charge=.703
 	check(n.wire(9,"power",1,2)=="","Wire real press")
 	check(n.enqueue(1,"press",1,1)=="" and Rule.set_rule(press,50,false),"Start one protected frame")
 	press.stock.ore=2

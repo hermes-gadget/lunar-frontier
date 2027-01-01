@@ -48,9 +48,42 @@ func _run()->void:
 	var region:=Region.new()
 	region.configure(7118,0)
 	var sum:=Vector3.ZERO
-	var legacy:=region.deposits.filter(func(d):return d.kind in ["sample","seam","rare"])
+	# Ungraded worlds retain twelve paired anchors. A new region uses
+	# one specialist seam per deep cavern. The changed exclusion zones
+	# can re-roll rare finds, but do not move field samples or surface seams.
+	var bed:=Region.Bed.new()
+	bed._map=region.bed._map
+	bed._drift=region.bed._drift
+	var old:=Region.Survey.new()
+	old.generate(bed,7118,{},false)
+	var legacy:=old.deposits.filter(func(d):return d.kind in ["sample","seam","rare"])
 	for d in legacy:sum+=d.pos
 	expect(legacy.size()==432 and sum.distance_to(Vector3(-233280.5,23107.11,-45363.94))<.25,"legacy seed positions")
+	var copy_bed:=Region.Bed.new()
+	copy_bed._map=region.bed._map
+	copy_bed._drift=region.bed._drift
+	var repeated:=Region.Survey.new()
+	repeated.generate(copy_bed,7118,{})
+	var finds:={}
+	for mark in repeated.deposits:
+		if mark.kind=="rare":finds[mark.id]=mark.pos
+	var positions:={}
+	for mark in legacy:
+		if not mark.id.begins_with("deep_"):positions[mark.id]=mark.pos
+	var lodes:=0
+	for mark in region.deposits:
+		if not mark.kind in ["sample","seam","rare"]:continue
+		if mark.id.begins_with("lode_"):
+			lodes+=1
+			expect(mark.item in ["nickel","zircon"] and mark.grade>0,"regional seam grade")
+		elif mark.kind=="rare":
+			expect(positions.has(mark.id) and finds.get(mark.id)==mark.pos,"seeded instrument or mineral "+mark.id)
+			positions.erase(mark.id)
+			finds.erase(mark.id)
+		else:
+			expect(positions.get(mark.id)==mark.pos,"persistent survey mark "+mark.id)
+			positions.erase(mark.id)
+	expect(lodes==6 and positions.is_empty() and finds.is_empty(),"six specialist lodes, no missing marks")
 	var art:=Region.GalleryArt.new()
 	art.prepare(region.bed,region.survey,0)
 	root.add_child(art)
@@ -80,8 +113,14 @@ func _run()->void:
 		field._map=region.bed._map
 		field._drift=region.bed._drift
 		var survey:=Region.Survey.new()
+		var ungraded:=Region.Bed.new()
+		ungraded._map=region.bed._map
+		ungraded._drift=region.bed._drift
+		var prior:=Region.Survey.new()
+		prior.generate(ungraded,seed_value,{},false)
+		expect(prior.caves.size()==48 and prior.deposits.filter(func(d):return d.kind in ["sample","seam","rare"]).size()==432,"legacy seed counts")
 		survey.generate(field,seed_value,{})
-		expect(survey.caves.size()==48 and survey.deposits.filter(func(d):return d.kind in ["sample","seam","rare"]).size()==432,"legacy seed counts")
+		expect(survey.caves.size()==48 and survey.deposits.filter(func(d):return d.kind in ["sample","seam","rare"]).size()==426,"regional seed counts")
 		for c in survey.caves:
 			if c.major:continue
 			var points:=PackedVector2Array()

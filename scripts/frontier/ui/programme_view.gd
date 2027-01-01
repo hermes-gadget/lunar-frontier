@@ -79,7 +79,7 @@ static func draw(b,r:Rect2,e:Dictionary)->bool:
 	var state:="Locked" if era>live else "Complete" if era<live else "Current"
 	if archive:level="Mission archive"
 	elif b.tab==1 and live==9:level="Contract %03d"%(duty.contract+1)
-	if b.tab==1:state="Flight" if e.id in ["flight_review","flight_receipt"] else "Shipment"
+	if b.tab==1:state="Flight" if e.id in ["flight_review","flight_receipt","orbit_work"] else "Shipment"
 	var heading:String=Career.SURFACE[duty.surface_slot].name if b.tab==1 and live==9 else Career.ERAS[era]
 	D.heading(b,r,level,heading,state,D.RED if era>live else D.GREEN if era<live else D.NOTE)
 	var p:=r.position+Vector2.DOWN*131.
@@ -105,7 +105,7 @@ static func draw(b,r:Rect2,e:Dictionary)->bool:
 	elif b.tab==1 and e.id=="flight_review":
 		var flight:Dictionary=e.details.flight
 		detail="Pad %03d"%flight.pad if flight.pad else "No pad commissioned"
-	elif b.tab==1:
+	elif b.tab==1 and e.id!="orbit_work":
 		var requested:int=b.w.net.total(duty.demand())
 		var sent:int=b.w.net.total(duty.deliveries)
 		detail="%d / %d delivered"%[sent,requested] if requested else "Infrastructure qualification"
@@ -563,7 +563,7 @@ static func _trial(b,r:Rect2,e:Dictionary)->void:
 	D.rule(b,note,body.size.x,D.INK,2.)
 	note.y+=17.
 	var terms:="Paid deliveries start the clock. Replays give no credit."
-	if b.w.unlimited:terms="Start a campaign or choose a new sandbox with unlimited materials off to earn trials."
+	if b.w.port.free_load() and not data.earned:terms="Only paid loads count towards trials. Free supplies break the run."
 	elif data.earned:terms="Hang "+str(job.print)+" in a cabin under Wall print. A faster run replaces your record."
 	D.note(b,Rect2(note,Vector2(body.size.x,body.end.y-note.y)),e.description+" "+terms,23,D.INK)
 
@@ -610,7 +610,7 @@ static func _port(b,r:Rect2,e:Dictionary)->void:
 		var nothing:bool=records and manifest.is_empty()
 		var status:="Delivered" if records else "Automatic" if duty.automatic else "Loading" if duty.loading else "Manual"
 		if nothing:status="Unlimited materials"
-		elif not records and w.unlimited:status="Unlimited supply"
+		elif not records and port.free_load():status="Unlimited supply"
 		var cap:=r.size.x
 		b.copy(p,"Orbital delivery" if records else "Launch cargo",22,D.INK,b.strong)
 		b.copy(p+Vector2(cap,0),status,21,D.NOTE,b.strong,1.)
@@ -657,7 +657,7 @@ static func _checks(b,r:Rect2,e:Dictionary)->void:
 		y+=41.
 	if data.has("item"):
 		F.band(b,Rect2(left,y-6.,span,11.),float(data.loaded)/data.required,accent,data.required)
-		var supply:="Unlimited stock" if b.w.unlimited else "%d ready within 110 m"%data.ready
+		var supply:="Unlimited stock" if b.w.port.free_load() else "%d ready within 110 m"%data.ready
 		D.fit(b,Vector2(left,y+40.),supply,23,span,D.NOTE,b.strong)
 	var p:=Vector2(r.position.x,box.end.y+34.)
 	D.rule(b,p,r.size.x)

@@ -340,14 +340,17 @@ func at_gate(dock:=-1)->bool:
 
 func stow()->String:
 	if not safe():return "Step into a cabin to open the racks"
-	var stock:Dictionary=o.w.pilot.cargo.duplicate()
-	if not stock:return "Pack empty"
+	var bag:Dictionary=o.w.pilot.cargo
+	if not bag:return "Pack empty"
+	var stock:Dictionary=o.M.stowable(o.w.net.items,bag)
+	if not stock:return "Personal items stay in your pack   ·   "+o.w.goods(bag)
 	var all:Dictionary=o.dry().duplicate()
 	o.M.add(all,o.routes.inbound().stock)
 	o.M.add(all,stock)
 	if not o.M.Holds.fits(o.w.net.items,all,o.cells(),o.limit()):return "Clear an orbital rack"
 	for k in stock:o.w.pilot.take(k,stock[k])
 	o.M.add(o.dry(),stock)
+	if o.w.pilot.cargo:return "Freight stowed   ·   Kept "+o.w.goods(o.w.pilot.cargo)
 	return "Bag stowed in Cairn"
 
 func prompt()->String:

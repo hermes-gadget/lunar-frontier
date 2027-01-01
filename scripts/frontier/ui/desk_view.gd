@@ -112,6 +112,10 @@ func _picture(b,id:String)->Array:
 		return ["design",machine] if machine in w.works.cards else ["mark","craft"]
 	var path:=id.get_slice("/",0)
 	var tail:=id.get_slice("/",1)
+	if page=="legacy":
+		if path in ["beam","paid"] and tail in w.net.items:return ["item",tail]
+		if id=="project":return ["design",["hearth","station","mast"][b.tab]]
+		if path=="field":return ["mark","star"]
 	if page=="seam":
 		if id=="install":return ["design",w.net.extractor_for(b.context.item)]
 		if path=="kit":return ["mark",{"portable":"battery","mine":"sun","gallery":"seam","grid":"power"}.get(tail,"packing")]
@@ -169,6 +173,9 @@ func _picture(b,id:String)->Array:
 	return []
 
 func card(b,r:Rect2,e:Dictionary)->void:
+	if b.page=="legacy":
+		b.LegacyBoard.draw(b,Cards.Bench.controls(b,r,e),e)
+		return
 	if e.details.has("relay"):
 		Relay.draw(b,Cards.Bench.controls(b,r,e),e)
 		return

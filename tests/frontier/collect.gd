@@ -162,7 +162,7 @@ func workshop()->void:
 	if not verify(w.book.current().verb=="Check sources","Input shortage links to the stock list"):return
 	await pad(JOY_BUTTON_A)
 	var choice:Dictionary=w.book.current()
-	if not verify(w.book.page=="inputs" and choice.id=="wire" and choice.note=="5 needed   ·   0 carried   ·   5 stored","Exclude credited machine stock, count all external wire once"):return
+	if not verify(w.book.page=="inputs" and choice.id=="wire" and choice.note=="5 needed   ·   0 carried   ·   5 free" and choice.details=={"required":5,"carried":0,"stored":5,"short":0},"Exclude credited machine stock, count all external wire once"):return
 	await capture("06-needed")
 	await pad(JOY_BUTTON_X)
 	if not verify(w.book.page=="catalog" and not w.book.rows.is_empty(),"Find relevant production methods"):return
@@ -223,7 +223,7 @@ func producer(source:int,sink:int)->void:
 	w.net.step(2.,1.)
 	w.book.open("inputs",{"id":sink})
 	var row:Dictionary=w.book.current()
-	if not verify(row.readout=="RUNNING" and row.note.ends_with("0 stored") and row.description.contains("Producing"),"Running purifier is visible without crediting its water"):return
+	if not verify(row.readout=="RUNNING" and row.note.ends_with("0 free") and row.details.stored==0 and row.description.contains("Producing"),"Running purifier is visible without crediting its water"):return
 	await capture("08-producing")
 	await pad(JOY_BUTTON_A)
 	if not verify(w.book.current().id=="making/"+str(source),"Find a producer with an empty outlet"):return

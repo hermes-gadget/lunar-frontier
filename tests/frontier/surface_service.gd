@@ -87,14 +87,35 @@ func _catalogue()->void:
 	# another are insufficient evidence of a use outside their loop.
 	# The suit dock fits tanks directly and the Hearth rack accepts
 	# life-support kits. Neither use is a factory recipe or a shipment.
-	var sinks:={"cell":1,"traction":1,"tank_mk2":1,"tank_mk3":1,"life_kit":1}
+	var sinks:={"cell":1,"traction":1,"tank_mk2":1,"tank_mk3":1,"life_kit":1,
+		"produce":2,"meal":1} # Hearth galley, recovery and the orbital watch
 	verify(w.net.accepts({"site_kind":"hearth"},"life_kit"),"Crew supply rack receives manufactured kits")
 	for bill in w.freight.transit.VEHICLE.values():sinks.merge(bill)
 	for bill in CareerState.SHIPMENTS:sinks.merge(bill)
 	for tech in CareerState.TECH.values():sinks.merge(tech[3])
 	for job in CareerState.SURFACE:sinks.merge(job.cargo)
 	sinks.merge(Plates.Trials.PARTS)
+	# Pay for landing hardware and orbital products through the same graph.
+	# Private drill cores are field samples. Their calibration is a sink,
+	# never a prerequisite for ordinary extraction.
+	const Rig:=preload("res://scripts/frontier/range/reliefs.gd")
+	const Assay:=preload("res://scripts/frontier/sim/cores.gd")
+	const Trade:=preload("res://scripts/frontier/orbit/trade.gd")
+	const Plans:=preload("res://scripts/frontier/orbit/plans.gd")
+	const Ship:=preload("res://scripts/frontier/orbit/voyage_record.gd")
+	for key in Rig.EQUIPMENT+Rig.HARDPOINTS:sinks[key]=1
+	sinks[Trade.M.SHIP]=1
+	sinks[Trade.M.CORE]=1
+	for bill in Plans.COST.values():sinks.merge(bill)
+	for section in Ship.S+Ship.YARDS:
+		sinks.merge(section.stock)
+		sinks.merge(section.bulk)
 	var earliest:={}
+	for sample:String in Assay.Assays.ASSAYS:
+		var key:="core_"+sample
+		verify(sample in w.net.Catalog.RAW and key in w.net.items and "assay_"+sample in w.net.recipes,"Mine and study "+sample)
+		earliest[key]=w.net.Catalog.PULSE_ERA[sample]
+		sinks[key]=1
 	# The miner unlocks after a player can already hand-cut the three
 	# starting minerals. Follow standard recipes in prerequisite order.
 	for key in w.net.items:
@@ -111,6 +132,16 @@ func _catalogue()->void:
 				if r.maker!="field" and w.net.cards[r.maker].era>era:continue
 				for product in r.outputs:
 					if product not in earliest:earliest[product]=era
+			if era>=6 and earliest.has(Trade.M.CORE) and earliest.has(Trade.M.SHIP):
+				for line in Trade.LINES.values():
+					if not earliest.has_all(Plans.COST[line.kind].keys()):continue
+					if not earliest.has_all(line.stock.keys()) or not earliest.has_all(line.bulk.keys()):continue
+					for product in line.goods.keys()+line.fluid.keys():
+						if product not in earliest:earliest[product]=era
+	for module in Plans.COST:
+		verify(earliest.has_all(Plans.COST[module].keys()),"Build station module "+module)
+	for key in Rig.KIT:
+		verify(earliest.get(key,99)<=Rig.KIT[key][1],"Manufacture field gear on time   "+key)
 	var equipment:={"tank_mk2":2,"tank_mk3":4,"life_kit":3}
 	for part in equipment:
 		var unlock:int=equipment[part]
@@ -122,6 +153,11 @@ func _catalogue()->void:
 	var previous:=-1
 	while previous!=sinks.size():
 		previous=sinks.size()
+		for line in Trade.LINES.values():
+			for product in line.goods.keys()+line.fluid.keys():
+				if product in sinks:
+					sinks.merge(line.stock)
+					sinks.merge(line.bulk)
 		for r in w.net.recipes.values():
 			for product in r.outputs:
 				if product in sinks:sinks.merge(r.inputs)

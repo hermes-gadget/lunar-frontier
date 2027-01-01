@@ -250,6 +250,12 @@ static func populate(b)->void:
 			b.row("current",w.career.objective(w),note,"","Mining kits" if details.has("deposit") else "Details","","",b.TEXT,details)
 			if w.port.needs_watch_after_flight():
 				b.row("flight_receipt","Flight 03 delivered","No further launch required","","Crew watch")
+			elif w.career.era==7 and w.get("orbit") and w.orbit.get("voyage"):
+				b.row("gateway","Orbital programme","Cairn   ·   Station commissioning","","Review")
+			elif w.career.era==8 and w.get("orbit") and w.orbit.get("voyage"):
+				var v=w.orbit.voyage
+				var status:="%d / 5 sections   ·   %d / 3 tankers"%[v.sections,v.fills()]
+				b.row("voyage","Mars programme",status,"","Shipyard")
 			elif w.career.era in [7,8]:
 				var flight:Dictionary=w.port.flight_status()
 				b.row("flight","Flight %02d   /   %s"%[flight.number,flight.title],"Ready to review" if flight.ready else flight.hold,"","Checklist","","",b.OKAY if flight.ready else b.WARN,{"pad":flight.pad})
@@ -260,9 +266,11 @@ static func populate(b)->void:
 				var verb:="Mark" if target.id and not target.near else "Review"
 				b.row("handover","Shipment",Plate.desk_label(w,target),"",verb,"","",b.TEXT,{"desk_advice":Plate.shipment_advice(w,target)})
 		for key in ["grid","dispatch","research","expedition","orbit","port"]:
-			if key=="port" and not w.sandbox and w.career.era in [7,8]:continue
+			if key=="port" and not w.sandbox and w.career.era in [7,8]:
+				if not (w.get("orbit") and w.orbit.get("voyage")):continue
 			if w.era()>=int({"grid":1,"dispatch":2,"research":2,"expedition":2,"orbit":6,"port":6}[key]):
 				b.row(key,b.DESK[key][0],b.DESK[key][1],"","Open")
+		if w.legacy.unlocked():b.row("legacy",b.DESK.legacy[0],b.DESK.legacy[1],"","Open")
 		b.row("journal","Journal","Radio, logs and leads","","Read")
 	if not w.pilot.packing.is_empty():
 		b.row("packing","Packing list","Prepare an expedition","","Open")
@@ -440,9 +448,12 @@ static func invoke(b,id:String)->bool:
 		b.child("orders")
 		b.Objectives.focus_watch(b)
 	elif id=="plan_due":b.child("plan",{"shipment":w.career.era,"n":1})
+	elif id=="gateway":b.child("orbit",{"mode":"programme","id":w.port._pad(w.orbit.origin)})
+	elif id=="voyage":b.child("orbit",{"mode":"voyage","id":w.port._pad()})
 	elif id=="flight":w.port.open_checklist(b,b.current().details.pad)
 	elif id=="orbit":b.child("orbit")
 	elif id=="expedition":b.child("expedition")
+	elif id=="legacy":b.child("legacy")
 	elif id=="journal":
 		b.close()
 		w.map.open_journal()
@@ -801,7 +812,7 @@ static func draw(b)->void:
 		elif e.details.has("machine"):machine(b,e.details.machine,pic)
 		elif e.id in ["mark","install","ramp"]:machine(b,"hearth",pic)
 		elif e.id=="basalt":Art.specimen(b,"tiles",pic.get_center(),size)
-		else:Mark.draw(b,{"frost":"scanner","valve":"oxygen","materials":"plan","proof":"pressure","hose":"pipe","supply":"power","iron":"scanner","handover":"deposit","seal_guide":"reference","current":"orders","plan_due":"packing","flight":"port","flight_receipt":"port","journal":"reference","expedition":"scanner","pinned":"pin"}.get(e.id,e.id),pic.grow(-size*.22),MINT)
+		else:Mark.draw(b,{"frost":"scanner","valve":"oxygen","materials":"plan","proof":"pressure","hose":"pipe","supply":"power","iron":"scanner","handover":"deposit","seal_guide":"reference","current":"orders","plan_due":"packing","flight":"port","voyage":"port","gateway":"port","flight_receipt":"port","journal":"reference","expedition":"scanner","pinned":"pin"}.get(e.id,e.id),pic.grow(-size*.22),MINT)
 		var name_x:=left+size+29.
 		var available:float=span-(name_x-left)-(192.+b.measure(e.readout,25,b.strong) if e.readout!="" else 184.)
 		var compact:=line.size.y<62.

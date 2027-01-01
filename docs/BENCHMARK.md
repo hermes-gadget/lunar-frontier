@@ -63,6 +63,8 @@ The South Pole route runs inside the 16 × 16 km campaign. It uses three isolate
 
 For the 2.2 refit the benchmark colony received parts for an ice station on Landing Bench, a power lead from Bank 043 and a water hose to Hearth 002. We stocked the rack with 12 kits and ran the normal simulation until it passed both power tests and the five-minute crew watch. The original two paid flight receipts and the third loaded tanker are preserved. A benchmark checks the executable and supplies no evidence of an unaided campaign.
 
+In 3.0, ignition pairs that surface save with Cairn from a separate shipyard test. All five Halcyon sections are installed and the watch is on duty. The first two legacy receipts stay in the flight log and give Halcyon no fuel. The third launch uses the original paid manifest and current clearance rules.
+
 | Key | Seconds measured | What to watch |
 |---|---:|---|
 | habitat | 16 | Look around the pressurised science wing. Check the furniture, interior light and suited transition. The room must stay breathable. |

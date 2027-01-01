@@ -41,7 +41,7 @@ func _index()->void:
 	life.update_grid(0.)
 	# The pad audit and both modes of spacecraft always quote against
 	# the same rack limits, even when there is no mounted scene.
-	o.w.port.freight.racks=count("rack")
+	o.w.port.freight.racks=count("rack")+int(o.get("voyage")!=null and o.voyage.yard>0)
 
 func snapshot()->Dictionary:
 	return {"version":1,"modules":modules.duplicate(true),"serial":serial,"project":project.duplicate(true),
@@ -139,6 +139,7 @@ static func encloses(piece:Dictionary,point:Vector3)->bool:
 
 func begin(kind:String,parent:int,face:int,method:String)->String:
 	if o.where!="orbit":return "Run assembly from Cairn"
+	if o.get("voyage") and o.voyage.job:return "Wait for Halcyon assembly or refund its section"
 	if o.boarding():return "Release your seat before starting a lift"
 	if method=="crane" and not o.room.safe():return "Return to a cabin to operate the crane"
 	var q:=quote(kind,parent,face,method)
@@ -158,6 +159,7 @@ func cancel()->void:
 func refunds()->Dictionary:
 	var reserved:Dictionary=project.get("cost",{}).duplicate()
 	if life.call:M.add(reserved,Life.TRANSFER)
+	if o.get("voyage") and o.voyage.job:M.add(reserved,o.voyage.refunds())
 	return reserved
 
 func signal_event(title:String,body:String)->void:
@@ -193,6 +195,7 @@ func switch_module(id:int)->String:
 func release_reason(id:int)->String:
 	if not id in modules or id==1:return "The core is permanent"
 	if project:return "Finish the current lift"
+	if o.get("voyage") and id==o.voyage.anchor:return "The transfer shipyard occupies this gantry"
 	if o.where!="orbit" or not o.room.safe():return "Return to a cabin"
 	var m:Dictionary=modules[id]
 	if encloses(m,o.room.at):return "Step outside the module first"

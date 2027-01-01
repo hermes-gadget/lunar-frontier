@@ -148,7 +148,7 @@ func apply_vehicle_settings()->void:
 	for light in rover.art.lights:light.shadow_enabled=w.lamp.shadow_enabled
 
 func can_remove(id:int)->String:
-	if w.get("expeditions") and w.expeditions.car.get("id",-1)==id:return w.expeditions.can_remove()
+	if w and w.get("expeditions") and w.expeditions.car.get("id",-1)==id:return w.expeditions.can_remove()
 	if id!=vehicle:return transit.can_remove(id)
 	if swing.active:return "Finish the jack cycle first"
 	if driving:return "Leave the driver's seat first"
@@ -159,7 +159,7 @@ func can_remove(id:int)->String:
 	return ""
 
 func remove(id:int)->Dictionary:
-	if w.get("expeditions") and w.expeditions.car.get("id",-1)==id:return w.expeditions.remove()
+	if w and w.get("expeditions") and w.expeditions.car.get("id",-1)==id:return w.expeditions.remove()
 	if id!=vehicle:return transit.remove(id)
 	w.net.grid.dock(0,0.,false)
 	charging=false

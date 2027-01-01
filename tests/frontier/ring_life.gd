@@ -98,8 +98,19 @@ func residents()->bool:
 	var r:=order()
 	if not verify(s.life.call==1 and not s.life.crew,"Invite a group, no instant residents"):return false
 	var previous:int=line.stocks(uid).oxygen_liquid
-	r.empty=true
+	r.empty=false
 	r.dock=1
+	r.up=M.rules(true)
+	r.up.fill=false
+	# Ground service can be cooling down after the previous powered trip.
+	for slice in 300:
+		if not w.port._block(uid):break
+		run_clock(.5)
+	r.up.minimum=1
+	if not verify(line.quote(r).issue.begins_with("Below minimum"),"A booked crew respects a freight minimum   "+str(line.quote(r))):return false
+	r.up.minimum=0
+	var lift:Dictionary=line.quote(r)
+	if not verify(lift.ready and lift.fuel==10 and not M.count(lift.load),"Crew-only booking pays for all three seats at zero cargo minimum   "+lift.issue):return false
 	r.back.filter={"vacuum_spindle":1}
 	if not verify(not line.queue(r,"once"),"Schedule a relief flight"):return false
 	if not leg("climb"):return false
@@ -116,6 +127,8 @@ func residents()->bool:
 	if not leg("stand",55.):return false
 	if not verify(w.net.machines[uid].stock.get("vacuum_spindle")==1,"Orbital product reached the Moon"):return false
 	order().back=M.rules(false)
+	if not verify(not line.quote(order()).ready,"No empty service after a watch arrives"):return false
+	order().up=M.rules(true)
 	var preview:=order().duplicate(true)
 	preview.request="back"
 	verify(not line.quote(preview).load.loose.has("vacuum_spindle"),"Spare space does not re-export a returned part")

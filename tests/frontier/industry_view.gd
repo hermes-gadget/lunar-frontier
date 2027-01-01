@@ -51,16 +51,22 @@ func exercise()->void:
 		by_kind[key]=i
 		var ore:="frost" if key=="oxy_station" else "ore"
 		assert(net.add(i,key,Vector3((i%6)*20.,0.,floori(i/6.)*20.),0.,ore),"Failed to create "+key)
-	net.wire(50,"belt",by_kind.digger,by_kind.press)
-	net.wire(51,"lift",by_kind.press,by_kind.depot)
-	net.wire(52,"pipe",by_kind.tank,by_kind.pump)
-	net.wire(53,"power",by_kind.solar,by_kind.digger)
+	# Machines and lines share one ID space. Reserve IDs after every installed card.
+	var belt_id:=i+1
+	for connection in [["belt","digger","press"],["lift","press","depot"],
+			["pipe","tank","pump"],["power","solar","digger"]]:
+		i+=1
+		var error:String=net.wire(i,connection[0],by_kind[connection[1]],by_kind[connection[2]])
+		if error!="":
+			push_error("Cannot wire %s %d: %s"%[connection[0],i,error])
+			quit(1)
+			return
 	net.step(10.)
 	for mode:String in ["power","belt","pipe","lift",""]:
 		view.ports(mode)
 		view.refresh(Vector3.ZERO)
 		await process_frame
-	if net.links.size()!=4 or view.stations.size()!=net.cards.size() or net.links[50].packets.is_empty():
+	if net.links.size()!=4 or view.stations.size()!=net.cards.size() or net.links[belt_id].packets.is_empty():
 		push_error("Missing view members")
 		quit(1)
 		return

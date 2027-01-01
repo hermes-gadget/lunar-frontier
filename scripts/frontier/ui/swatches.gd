@@ -57,18 +57,41 @@ const INDEX:={
 	"spent_kit":245,"morrow_probe":246,"sable_probe":247,"mineral_fines":248,
 }
 
+const Freight:=preload("res://scripts/frontier/orbit/freight_prints.gd")
+const Kit:=preload("res://scripts/frontier/range/reliefs.gd")
+const Designs:=preload("res://scripts/frontier/ui/prints.gd")
+const Plates:=[preload("res://scripts/frontier/ui/forge_prints.gd"),
+	preload("res://scripts/frontier/ui/cabinet_prints.gd"),
+	preload("res://scripts/frontier/ui/pressure_prints.gd"),
+	preload("res://scripts/frontier/ui/assay_prints.gd")]
+
+static func has_sample(key:String)->bool:
+	if key in INDEX or key in Minerals.INDEX or key in Freight.KEYS:return true
+	if key in Kit.KIT:return key in Designs.ORDER
+	for book in Plates:
+		if key in book.ITEMS:return true
+	return false
+
 static func draw(canvas:Control,key:String,box:Rect2)->void:
-	if key in preload("res://scripts/frontier/orbit/freight_prints.gd").KEYS:
-		preload("res://scripts/frontier/orbit/freight_prints.gd").draw(canvas,key,box)
+	if not box.has_area():return
+	if key in Freight.KEYS:
+		Freight.draw(canvas,key,box)
 		return
-	if key in preload("res://scripts/frontier/range/reliefs.gd").KIT:
-		preload("res://scripts/frontier/ui/prints.gd").draw(canvas,key,box)
+	if key in Kit.KIT:
+		Designs.draw(canvas,key,box)
 		return
 	if key in Minerals.INDEX:
 		Minerals.draw(canvas,key,box)
 		return
 	var i:int=INDEX.get(key,-1)
-	if i<0:return
+	if i<0:
+		for book in Plates:
+			if key in book.ITEMS:
+				var page=book.new()
+				page.mount(canvas,box)
+				page.paint(key)
+				break
+		return
 	var uv:=Rect2(Vector2(i%COLUMNS,i/COLUMNS)*TILE,Vector2.ONE*TILE)
 	var side:=Vector2.ONE*minf(box.size.x,box.size.y)
 	canvas.draw_texture_rect_region(SHEET,Rect2(box.get_center()-side*.5,side),uv)

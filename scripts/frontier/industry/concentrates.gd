@@ -11,13 +11,15 @@ const LABELS:={"ice":"Ice","ilmenite":"Ilmenite","sulphur":"Sulphur","nickel":"N
 
 static func valid(state:Dictionary)->bool:
 	if not state.career.get("counts",{}) is Dictionary:return false
+	var learned:Variant=state.industry.get("learned",{})
+	if not learned is Dictionary:return false
 	var counts:Dictionary=state.career.get("counts",{})
 	if not state.geography.get("graded",false) is bool:return false
 	for key:String in ASSAYS:
 		var taken:Variant=counts.get("sampled_"+key,0)
 		var taught:Variant=counts.get("assayed_"+key,0)
 		if not taken is int or taken not in [0,1] or not taught is int or taught not in [0,1] or taught>taken:return false
-		if not is_same(state.industry.learned.get("assay_"+key,false),taught==1):return false
+		if not is_same(learned.get("assay_"+key,false),taught==1):return false
 	return true
 
 static func populate(c)->void:

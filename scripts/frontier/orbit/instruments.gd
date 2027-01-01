@@ -112,15 +112,7 @@ static func draw(h,o)->void:
 	var right:float=h.span.x-32.
 	var mid:float=h.center.x
 	var y:float=h.span.y-83.
-	if h.radio_t>0. and h.subtitles and not h.caption.is_empty():
-		var font_px:=roundi(22.*h.caption_scale)
-		var width:=minf(915.,h.span.x-128.)
-		var lines:PackedStringArray=h.wrap_text(h.caption,font_px,width)
-		var height:=lines.size()*font_px*1.28+22.
-		var box:=Rect2(mid-width*.5-17.,122.,width+34.,height)
-		h._plaque(box)
-		for i in lines.size():
-			h.copy(Vector2(mid,box.position.y+11.+(i+.5)*font_px*1.28),lines[i],font_px,LABEL,h.strong,.5)
+	captions(h)
 	if cabin.survey.active:
 		_plate(h,32.,27.,422.,cabin.survey.subject(cabin),LABEL,23)
 		_plate(h,32.,y,652.,"%s   %s    Focus      Move   Zoom      Look   Rotate"%[c.hint("left"),c.hint("right")],LABEL,21)
@@ -129,7 +121,7 @@ static func draw(h,o)->void:
 	if cabin.hand.active():
 		_rig(h,cabin,right,mid,y)
 		return
-	if cabin.destination and o._time<=0. and not o.waiting():
+	if cabin.destination and not o.waiting():
 		preload("res://scripts/frontier/orbit/wayboard.gd").visor(h,cabin)
 	if not h.minimal or cabin.eva:
 		_meter(h,cabin)
@@ -149,3 +141,15 @@ static func draw(h,o)->void:
 		h.copy(Vector2(mid,y-70.),o._notice.left(50),23,h.ok,h.strong,.5)
 		h.copy(Vector2(mid,y-39.),o._detail.left(68),20,LABEL,h.strong,.5)
 	if o.waiting():_plate(h,right-480.,y,480.,"%s   End watch    ·    %ds"%[c.hint("use"),ceili(o._advance)],h.warn,23,.5)
+
+static func captions(h)->void:
+	var mid:float=h.center.x
+	if h.radio_t>0. and h.subtitles and not h.caption.is_empty():
+		var font_px:=roundi(22.*h.caption_scale)
+		var width:=minf(915.,h.span.x-128.)
+		var lines:PackedStringArray=h.wrap_text(h.caption,font_px,width)
+		var height:=lines.size()*font_px*1.28+22.
+		var box:=Rect2(mid-width*.5-17.,122.,width+34.,height)
+		h._plaque(box)
+		for i in lines.size():
+			h.copy(Vector2(mid,box.position.y+11.+(i+.5)*font_px*1.28),lines[i],font_px,LABEL,h.strong,.5)

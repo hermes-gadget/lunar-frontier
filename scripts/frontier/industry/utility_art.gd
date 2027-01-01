@@ -174,9 +174,11 @@ func _exchanger(t)->void:
 	t.rod(Vector3(-1.29,3.3,0),Vector3(1.29,3.3,0),.26,"copper")
 
 func sample(m:Dictionary,sun:Vector3,axis:Vector3,clock:float)->void:
-	light.visible=m.powered and (kind!="solar_tower" or m.generation>0.)
+	# Catalogue and placement models have no grid state, but still aim their panels.
+	var powered:bool=m.get("powered",false)
+	light.visible=powered and (kind!="solar_tower" or m.get("generation",0.)>0.)
 	if kind in ["reactor_pod","reactor_hall"]:
-		carrier.rotation.y=fmod(clock*1.24,TAU) if m.powered else 0.
+		carrier.rotation.y=fmod(clock*1.24,TAU) if powered else 0.
 	if kind not in ["heliostat","rectenna","beam_dish"]:return
 	if axis.length_squared()<.01:axis=Vector3(0.,.82,-.58)
 	var normal:Vector3=axis.normalized()

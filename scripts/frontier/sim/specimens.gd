@@ -295,7 +295,14 @@ static func valid(state:Dictionary)->bool:
 	if not state.get("ops",{}) is Dictionary:return false
 	var ops:Dictionary=state.get("ops",{})
 	if not state.get("freight",{}) is Dictionary or Investigations.untracked(state.get("freight",{}).get("cargo",{})):return false
-	if not ops.has("collection"):return Investigations.legacy(state)
+	var orbital:Variant=state.get("orbit",{})
+	if not orbital is Dictionary or not orbital.get("specimens",{}) is Dictionary or not orbital.get("locker",{}) is Dictionary:return false
+	var finds:=CATEGORIES.keys()+Investigations.SITES.keys()
+	if not ops.has("collection"):
+		if orbital.get("specimens",{}):return false
+		for key in finds:
+			if orbital.get("locker",{}).has(key):return false
+		return Investigations.legacy(state)
 	if not ops.collection is Dictionary or not ops.get("fragments") is Dictionary or not ops.get("part_ids") is Dictionary:return false
 	var data:Dictionary=ops.collection
 	for key in ["drawers","studies","credits","surveys","notes"]:
@@ -316,9 +323,15 @@ static func valid(state:Dictionary)->bool:
 		var item:Variant=ops.fragments[serial]
 		if not _register(taken,seen,serial,item):return false
 		counts[item]=counts.get(item,0)+1
-	var finds:=CATEGORIES.keys()+Investigations.SITES.keys()
 	for key in finds:
 		if counts.get(key,0)!=state.pilot.cargo.get(key,0):return false
+	counts.clear()
+	for serial in orbital.get("specimens",{}):
+		var item:Variant=orbital.specimens[serial]
+		if not _register(taken,seen,serial,item):return false
+		counts[item]=counts.get(item,0)+1
+	for key in finds:
+		if counts.get(key,0)!=orbital.get("locker",{}).get(key,0):return false
 	for cache in state.get("caches",{}).values():
 		if not cache is Dictionary or not cache.get("specimens",{}) is Dictionary:return false
 		if not cache.get("stock",{}) is Dictionary:return false

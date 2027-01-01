@@ -129,7 +129,7 @@ static func _crew(b)->void:
 			elif g.call:
 				action="Cancel call"
 				status="Booked"
-				text+="\nThree meals and one life-support kit reserved. Schedule a freight trip without a passenger."
+				text+="\nThree meals and one life-support kit reserved. Send Oriole without booking a pilot seat. At zero minimum the crew may fly without freight."
 				if reason:text+="\n"+reason
 			elif reason:
 				status="Held"
@@ -140,7 +140,7 @@ static func _crew(b)->void:
 			else:
 				action="Invite three"
 				status="Ready"
-				text+="\nReserve three meals and one life-support kit. Schedule an uncrewed cargo flight for pickup."
+				text+="\nReserve three meals and one life-support kit. Send Oriole without a pilot. Set the cargo minimum to zero for a crew-only flight."
 		elif n>current:text+="\nWelcome the previous watch first."
 		b.row("watch/"+str(n),title,roster,text,action,"Exchange",status,ICE if n<current else GOLD,{"crew":g.crew,"call":g.call})
 

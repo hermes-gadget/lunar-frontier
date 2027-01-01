@@ -314,7 +314,7 @@ func _milestone_event(id: String) -> void:
 
 func _in_flight() -> bool:
 	# The fixed region owns its departure directly, without a spaceport.
-	return world.flight != null if _fixed_region() else world.port.in_flight()
+	return world.flight != null if _fixed_region() else (world.port.in_flight() or world.orbit.voyage.film!=null)
 
 
 func _process(dt: float) -> void:

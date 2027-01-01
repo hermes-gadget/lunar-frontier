@@ -119,6 +119,54 @@ func move()->bool:
 	await capture("22-gate")
 	return verify(cabin.at_gate(),"Can board again")
 
+# The locker holds the equivalent of six earlier 12-ore evacuations.
+# Collect one personal find and some commercial ore while carrying the
+# original frame. Neither return vehicle can take this mixed pack.
+func private_stow()->bool:
+	var rack:Dictionary=carrier.dry()
+	var before:=rack.duplicate()
+	var locked:={"ore":72}
+	M.add(carrier.locker,{"ore":72,"crystal":1})
+	if not verify(w.geo.take("crystal_002")==1,"Register one real crystal"):return false
+	carrier.specimens["crystal_002"]="crystal"
+	if not account("Full personal locker"):return false
+	carrier.pickup("crystal",true,1)
+	verify(w.ops.fragments.get("crystal_002")=="crystal" and carrier.specimens.is_empty(),"Restore serial to passenger")
+	var duplicate:Dictionary=w.snapshot().duplicate(true)
+	duplicate.orbit.specimens["crystal_002"]="crystal"
+	duplicate.orbit.locker.crystal=1
+	verify(not Ledger.valid(duplicate),"A returned specimen cannot remain in the locker")
+	carrier.pickup("ore",false,6)
+	var mixed_bag:={"frame":1,"crystal":1,"ore":6}
+	if not verify(w.pilot.cargo==mixed_bag and carrier.locker==locked,
+			"Collect private find and six ore beside the paid return gate"):return false
+	var trial:=order().duplicate(true)
+	trial.request="back"
+	if not verify(carrier.passage_hold(trial).contains("45 kg") and carrier.evacuate()!=""
+			and carrier.where=="orbit","Pack exceeds seat and remaining capsule allowance"):return false
+	# Leave enough room for the frame alone. A failed transfer must not
+	# commit that first eligible item or disturb either personal store.
+	var free_kg:float=carrier.limit()-M.Holds.mass(w.net.items,rack)
+	var ballast:={"ore":floori(free_kg/8.)-1}
+	M.add(rack,ballast)
+	var full:=rack.duplicate()
+	carrier.stow(uid)
+	if not verify(rack==full and carrier.dry()==full and w.pilot.cargo==mixed_bag
+			and carrier.locker==locked,"Reject the whole commercial batch atomically"):return false
+	if not verify(M.take(carrier.dry(),ballast),"Remove only the temporary rack ballast"):return false
+	var feedback:String=carrier.stow(uid)
+	var expected:=before.duplicate()
+	M.add(expected,{"frame":1})
+	if not verify(carrier.dry()==expected and carrier.locker==locked
+			and w.pilot.cargo=={"crystal":1},"Stow only the commercial goods"):return false
+	verify(feedback.contains(w.item("crystal")),"Name the retained find   "+feedback)
+	carrier.stow(uid)
+	verify(w.pilot.cargo=={"crystal":1} and carrier.dry()==expected and carrier.locker==locked,
+			"Stowing again with only a private find moves nothing")
+	carrier.pickup("frame",false,1)
+	return verify(carrier.dry()==before and w.pilot.cargo=={"crystal":1,"frame":1}
+			and carrier.passage_hold(trial)=="","Paid return is possible with the find")
+
 func return_to_pad()->bool:
 	var r:=order()
 	if not verify(line.queue(r,"once",false,"back")=="","Call a lunar ship from orbit"):return false
@@ -156,5 +204,14 @@ func exercise()->void:
 	seed(48211)
 	if await fresh(1):
 		attach_world()
-		if await build_site() and await deploy_core() and await board() and await move() and await return_to_pad():await capsule()
+		if await build_site() and await deploy_core() and await board() and await move():
+			if private_stow() and await return_to_pad():
+				verify(w.pilot.cargo=={"crystal":1,"frame":1},"Bring the personal find home")
+				if await capsule():
+					verify(carrier.specimens=={"crystal_002":"crystal"} and not w.ops.fragments,"Locker holds the serial after cold recovery")
+					var damaged:Dictionary=w.snapshot().duplicate(true)
+					damaged.orbit.specimens.clear()
+					verify(not Ledger.valid(damaged),"A crystal in storage still needs its serial")
+					verify(carrier.locker=={"ore":72,"frame":1,"crystal":1},
+							"Later capsule deposits both items into the same locker once")
 	finish()

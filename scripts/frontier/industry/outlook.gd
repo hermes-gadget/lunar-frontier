@@ -9,6 +9,7 @@ class CircuitCopy extends RefCounted:
 	var revision:=0
 	var machines:={}
 	var links:={}
+	var serviced_radiators:={}
 	var clock:=0.
 	var sun_direction:=Vector3.ZERO
 	var solar:Variant
@@ -37,6 +38,7 @@ static func sample(net:RefCounted,id:int,solar:Variant,horizon:int=360,local:Dic
 		if m.kind=="fuel_cell" or m.stock.has("coolant"):m.stock=m.stock.duplicate()
 		if m.kw>4. or m.heat>=45. or m.kind=="fission" or m.tripped:hot.append(m)
 		model.machines[uid]=m
+		if uid in net.serviced_radiators:model.serviced_radiators[uid]=true
 		if m.kind not in Grid.STORAGE or m.tripped or not m.enabled or not m.commissioned:continue
 		banks.append(m)
 		capacity+=Grid.STORAGE[m.kind][0]
@@ -60,6 +62,7 @@ static func sample(net:RefCounted,id:int,solar:Variant,horizon:int=360,local:Dic
 	var first_trip:=-1.
 	var peak_heat:float=bus.hottest
 	var trip_id:=0
+	var initial_cooling:=0.
 	var backup:float=local.get("charge",0.)
 	var engine:=Grid.new()
 	# A paused compressor is still wanted. Offer the full load at every
@@ -80,6 +83,7 @@ static func sample(net:RefCounted,id:int,solar:Variant,horizon:int=360,local:Dic
 			model.machines[uid].kw+=engine.paused_docks[uid]
 		engine.evaluate(model,dt,model.light)
 		var predicted:Dictionary=engine.networks[model.machines[id].bus]
+		if i==0:initial_cooling=predicted.cooling
 		available.append(predicted.generation)
 		demand.append(predicted.request+predicted.loss)
 		served.append(predicted.served)
@@ -106,6 +110,6 @@ static func sample(net:RefCounted,id:int,solar:Variant,horizon:int=360,local:Dic
 		if shed and first<0.:first=i
 		if first>=0. and recover<0. and not shed:recover=i
 	return {"generation":available,"reserve":reserve,"deficit":deficit,"storm":storms,"served":served,"losses":losses,
-		"demand":demand,"deferred":deferred,"hold":first_hold,"trip":first_trip,"trip_id":trip_id,"peak_heat":peak_heat,
+		"demand":demand,"deferred":deferred,"hold":first_hold,"trip":first_trip,"trip_id":trip_id,"peak_heat":peak_heat,"cooling":initial_cooling,
 		"peak":peak,"capacity":capacity,"stored":stored,"kw":kw,"local":not local.is_empty(),
 		"shortfall":first,"recovery":recover,"span":horizon,"conditional":not bus.cells.is_empty()}

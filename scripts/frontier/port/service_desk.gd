@@ -46,7 +46,8 @@ static func store_fault(w,site:int)->String:
 static func _review(port,id:int,next:String,board:Dictionary)->String:
 	match next:
 		"ground":return port._launch_hold(id)
-		"controls":return "Enable automatic turnaround for the second flight." if port.flights==1 else "Load once or enable automatic turnaround in Operations."
+		"unpaid":return "Remove free supplies, then load from local stores. Paid stock stays on this pad."
+		"controls":return "Enable automatic turnaround for the second delivery." if port._second() else "Load once or enable automatic turnaround in Operations."
 		"support":return crew_advice(port)
 		"crew":return "%d / 300 s. "%int(port.w.career.stable)+crew_advice(port)
 		"verify":return "Confirm the loaded set under automatic turnaround."
@@ -88,7 +89,7 @@ static func populate(port,b,id:int)->void:
 		var issue:String=port._crew_hold()
 		var crew=port.w.career
 		var hint:="%d / 3   ·   "%crew.crew+("Hold" if issue else "Cleared")
-		if port.flights==2 or port.needs_watch_after_flight():
+		if port._deliveries()==2 or port.needs_watch_after_flight():
 			hint="%d / 3   ·   %d / 300 s"%[crew.crew,mini(300,int(crew.stable))]
 		b.row("crew","Crew service",hint,crew_advice(port),"Crew quarters")
 
@@ -123,7 +124,7 @@ static func invoke(port,b,command:String,aux:bool)->void:
 		elif (next in ["ground","support"])!=aux:
 			port.open_checklist(b,id)
 		else:
-			var focus:="auto" if port.flights==1 else "load"
+			var focus:="clear_free" if next=="unpaid" else "auto" if port._second() else "load"
 			_operations(b,id,"launch" if next=="ready" else focus)
 	elif command=="crew":
 		b.child("orders")

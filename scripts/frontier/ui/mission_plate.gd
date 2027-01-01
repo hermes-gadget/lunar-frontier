@@ -11,7 +11,7 @@ const FLOW:={
 	5:["roadheader","bore","Mine below the surface","Bring a Gallery borer to a deep seam, or bring a core home for local processing."],
 	6:["receiver","cold","Prepare flight propellant","Keep 75 kW available on the cryogenic plant’s grid for one continuous minute."],
 	7:["assembly_hall","pad","Commission the spaceport","Connect the assembly hall, telemetry and launch apron. Check the tanker and both propellants."],
-	8:["tank","pad","Repeat tanker service","Set up automatic turnaround and supply two more flights. Launch approval stays with you."],
+	8:["shipworks","pad","Assemble Halcyon","Fit five sections at Cairn before sending the first paid tanker."],
 	9:["kestrel","terminal","Surface contracts","Keep flying tankers or supply optional contracts from Hearth and the depots."]
 }
 const INK:=Color("17252a")
@@ -164,6 +164,18 @@ static func _task(b,topic:String,note:String)->Dictionary:
 			kind="battery"
 			category="TOWN CONTINUITY"
 			advice="Review the test in Orders. Keep Hearth powered for 75 s and deliver fresh cargo within 4 min."
+		"spaceway/core":
+			kind="shipworks"
+			category="ORBITAL ASSEMBLY"
+			advice="Make Oriole and the Cairn core at the spacecraft hall. Fit Oriole at the pad and launch the core from Shuttle service."
+		"spaceway/cargo":
+			kind="pad"
+			category="SHUTTLE SERVICE"
+			advice="Stage cargo in the selected hold. Start regular service and let Oriole deliver the load and return."
+		"spaceway/seat":
+			kind="pad"
+			category="PASSENGER SERVICE"
+			advice="Stand 6–38 m from the pad with up to 45 kg. Reserve a seat in Shuttle service and stay close until liftoff."
 		"industrial":
 			kind="cold"
 			category="GRID QUALIFICATION"
@@ -189,6 +201,7 @@ static func draw(b,pane:Rect2)->void:
 	var goods:={}
 	var have:={}
 	var pair:=[]
+	var vessel:=false
 	var hero:=""
 	if not w.sandbox and era in FLOW:
 		var topic:String=e.get("details",{}).get("topic","")
@@ -209,6 +222,21 @@ static func draw(b,pane:Rect2)->void:
 			else:
 				detail=e.details.get("desk_advice","")
 				if detail.is_empty():detail=shipment_advice(w,w.career.handover_target(w))
+		elif mode=="gateway":
+			caption="GATEWAY   /   CAIRN"
+			title="Commission the station"
+			detail="Supply Cairn by Oriole. Build out the station, support a resident watch and commission the gantry before fitting Halcyon."
+			pair=["shipworks","pad"]
+		elif mode=="current" and topic.begins_with("cairn/"):
+			caption="GATEWAY   /   CAIRN"
+			title=e.name
+			detail=preload("res://scripts/frontier/orbit/programme.gd").find(topic.get_slice("/",1))[4]
+			pair=["shipworks","pad"]
+		elif mode=="voyage" or (mode=="current" and topic.begins_with("voyage/")):
+			vessel=true
+			caption="HALCYON   /   MARS TRANSFER"
+			title=e.name
+			detail=e.note if mode=="current" else "Fit five sections at Cairn, complete three tanker deliveries and review clearance before dispatch."
 		elif paid_watch or (mode=="current" and era==8 and topic=="watch"):
 			# Flight 02 can run during the watch. Only departure requires
 			# the full five minutes. A paid flight remains delivered.
@@ -244,7 +272,10 @@ static func draw(b,pane:Rect2)->void:
 	D.rule(b,p+Vector2(0,45),width,RULE,2.)
 	D.fit(b,p+Vector2(0,87),title,34,width,INK,b.strong)
 	var diagram:=Rect2(p+Vector2(0,129),Vector2(width,minf(246.,r.size.y*.42)))
-	if not goods.is_empty():_tally(b,diagram,goods,have)
+	if vessel:
+		var v=w.orbit.voyage
+		preload("res://scripts/frontier/orbit/voyage_print.gd").draw(b,diagram,v.sections,v.fills(),w.elapsed,not v.departed)
+	elif not goods.is_empty():_tally(b,diagram,goods,have)
 	elif hero!="":D.Prints.draw(b,hero,diagram)
 	elif not pair.is_empty():_pair(b,diagram,pair,GREEN)
 	else:D.Marks.draw(b,mode,Rect2(diagram.get_center()-Vector2(53,53),Vector2(106,106)),GREEN)

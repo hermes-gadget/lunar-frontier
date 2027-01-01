@@ -302,6 +302,7 @@ static func continuity(b,goal:Dictionary)->void:
 	elif check:
 		if not q.home or not w.career.staff_ok:
 			primary="Crew watch"
+			if not q.home and w.works.sites.is_empty():secondary="Grid guide"
 			help="Restore crew service at %s before isolating a power source."%destination
 		elif not q.ready or not q.meters:
 			primary="Supply plan"
@@ -325,6 +326,9 @@ static func operate(b,aux:bool)->void:
 	var action:String=data.secondary.verb if aux else row.verb
 	b.context.erase("outage")
 	b.context.erase("test_home")
+	if action=="Grid guide":
+		Manual.article(b,"forecast",2)
+		return
 	if action in ["View power","Grid"]:
 		b.child("grid",{})
 		return

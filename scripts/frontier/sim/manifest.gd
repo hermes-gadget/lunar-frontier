@@ -44,6 +44,7 @@ static func valid(state:Dictionary)->bool:
 			for key in box.stock:
 				if not key is String or not box.stock[key] is int or box.stock[key]<=0:return false
 	if not Districts.valid(state):return false
+	if not preload("res://scripts/frontier/legacy/record.gd").valid(state):return false
 	if not Carrier.valid(state.freight):return false
 	var orbital_boxes:=[]
 	if not preload("res://scripts/frontier/orbit/archive.gd").valid(state,orbital_boxes):return false

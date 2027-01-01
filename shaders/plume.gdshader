@@ -5,6 +5,7 @@ render_mode blend_add, unshaded, cull_disabled, shadows_disabled, depth_draw_nev
 // The rig samples absolute clock and valve positions even while the scene is paused.
 uniform sampler2D opaque_depth : hint_depth_texture, filter_nearest, repeat_disable;
 uniform float burn = 0.;
+uniform float srgb_gain = 1.;
 uniform float clock_phase = 0.;
 uniform float reach = 14.;
 uniform float support = 14.;
@@ -124,6 +125,7 @@ void fragment() {
 	vec3 energy = integrated*(step_width*intensity*burn);
 	if (OUTPUT_IS_SRGB) {
 		energy = mix(energy*12.92,1.055*pow(energy,vec3(1./2.4))-.055,step(vec3(.0031308),energy));
+		energy *= srgb_gain;
 	}
 	ALBEDO = energy;
 	ALPHA = 1.;

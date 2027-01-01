@@ -1,0 +1,363 @@
+[gd_resource type="Resource" format=3]
+
+[resource]
+metadata/orbit = {
+"bulk": {
+"air": 3
+},
+"deliveries": 1,
+"epoch": 31.500000000000178,
+"escape": 0.0,
+"fleet": {},
+"fractions": 0.2999999999999999,
+"home": Vector3(202, 0.36404812, -1),
+"last_window": 28,
+"locker": {},
+"log": [{
+"box": 0,
+"bulk": {},
+"core": false,
+"dock": 0,
+&"finish": 2578.5999999987503,
+"fuel": 9,
+"id": 4,
+"pad": 157,
+"passenger": "back",
+"pumped": {},
+"recall": false,
+"regular": false,
+"returned": {},
+"start": 2520.499999998803,
+"up": {},
+"watch": 0
+}, {
+"box": 0,
+"bulk": {},
+"core": false,
+"dock": 1,
+&"finish": 784.6000000001098,
+"fuel": 10,
+"id": 3,
+"pad": 157,
+"passenger": "",
+"pumped": {},
+"recall": false,
+"regular": false,
+"returned": {
+"cartridge": 1,
+"cell": 2,
+"liner": 1,
+"mineral_fines": 8,
+"ore": 15,
+"ration": 5,
+"regulator": 1,
+"vacuum_spindle": 1
+},
+"start": 726.5000000000966,
+"up": {},
+"watch": 1
+}, {
+"box": 0,
+"bulk": {},
+"core": false,
+"dock": 0,
+&"finish": 238.59999999999073,
+"fuel": 11,
+"id": 2,
+"pad": 157,
+"passenger": "up",
+"pumped": {},
+"recall": false,
+"regular": false,
+"returned": {},
+"start": 180.49999999999403,
+"up": {
+"cartridge": 1,
+"cell": 2,
+"flight_ribs": 2,
+"liner": 3,
+"ore": 15,
+"panel": 2,
+"ration": 5,
+"regulator": 1,
+"wire": 4
+},
+"watch": 0
+}, {
+"box": 0,
+"bulk": {},
+"core": true,
+"dock": 0,
+&"finish": 63.600000000000634,
+"fuel": 20,
+"id": 1,
+"pad": 157,
+"passenger": "",
+"pumped": {},
+"recall": false,
+"regular": false,
+"returned": {},
+"start": 5.4999999999999964,
+"up": {
+"station_core": 1
+},
+"watch": 0
+}],
+"motion": {
+"assisted": true,
+"at": Vector3(1.2847421e-06, 0.22021484, 4.553875),
+"eva": false,
+"pitch": -0.059,
+"returning": false,
+"rim": {},
+"route": 0,
+"v": Vector3(0, 0, 0),
+"yaw": 0.0
+},
+"origin": 157,
+"receipts": {
+"cartridge": 1,
+"cell": 2,
+"flight_ribs": 2,
+"liner": 3,
+"ore": 15,
+"panel": 2,
+"ration": 5,
+"regulator": 1,
+"wire": 4
+},
+"ride": 0,
+"runs": 0,
+"serial": 5,
+"specimens": {},
+"station": {
+"builds": {
+"crane": 18,
+"eva": 1
+},
+"life": {
+"call": 0,
+"charge": 3.2293399999999286,
+"crew": 3,
+"food": 3546.5999999990004,
+"phase": 1.9201414298739998,
+"record": 1853.3999999998105,
+"service": 0.0,
+"speed": 0.20106192982974674,
+"supplied": 1853.3999999998105,
+"water": 7135.79999999887
+},
+"modules": {
+1: {
+"cell": Vector3i(0, 0, 0),
+"enabled": true,
+"face": 0,
+"kind": "core",
+"parent": 0,
+"yaw": 0
+},
+2: {
+"cell": Vector3i(0, 0, -1),
+"enabled": true,
+"face": 0,
+"kind": "spine",
+"parent": 1,
+"yaw": 0
+},
+3: {
+"cell": Vector3i(-1, 0, 0),
+"enabled": true,
+"face": 1,
+"kind": "wing",
+"parent": 1,
+"yaw": 1
+},
+4: {
+"cell": Vector3i(1, 0, 0),
+"enabled": true,
+"face": 3,
+"kind": "radiator",
+"parent": 1,
+"yaw": 3
+},
+5: {
+"cell": Vector3i(-1, 0, -1),
+"enabled": true,
+"face": 1,
+"kind": "wing",
+"parent": 2,
+"yaw": 1
+},
+6: {
+"cell": Vector3i(1, 0, -1),
+"enabled": true,
+"face": 3,
+"kind": "radiator",
+"parent": 2,
+"yaw": 3
+},
+7: {
+"cell": Vector3i(0, 0, -2),
+"enabled": true,
+"face": 0,
+"kind": "lab",
+"parent": 2,
+"yaw": 0
+},
+8: {
+"cell": Vector3i(-1, 0, -2),
+"enabled": true,
+"face": 1,
+"kind": "workshop",
+"parent": 7,
+"yaw": 1
+},
+9: {
+"cell": Vector3i(1, 0, -2),
+"enabled": true,
+"face": 3,
+"kind": "rack",
+"parent": 7,
+"yaw": 3
+},
+10: {
+"cell": Vector3i(0, 0, -3),
+"enabled": true,
+"face": 0,
+"kind": "spine",
+"parent": 7,
+"yaw": 0
+},
+11: {
+"cell": Vector3i(-1, 0, -3),
+"enabled": true,
+"face": 1,
+"kind": "wing",
+"parent": 10,
+"yaw": 1
+},
+12: {
+"cell": Vector3i(1, 0, -3),
+"enabled": true,
+"face": 3,
+"kind": "spine",
+"parent": 10,
+"yaw": 3
+},
+13: {
+"cell": Vector3i(0, 0, -4),
+"enabled": true,
+"face": 0,
+"kind": "habitat",
+"parent": 10,
+"yaw": 0
+},
+14: {
+"cell": Vector3i(-1, 0, -4),
+"enabled": true,
+"face": 1,
+"kind": "radiator",
+"parent": 13,
+"yaw": 1
+},
+15: {
+"cell": Vector3i(1, 0, -4),
+"enabled": true,
+"face": 3,
+"kind": "farm",
+"parent": 13,
+"yaw": 3
+},
+16: {
+"cell": Vector3i(0, 0, -5),
+"enabled": true,
+"face": 0,
+"kind": "gallery",
+"parent": 13,
+"yaw": 0
+},
+17: {
+"cell": Vector3i(-1, 0, -5),
+"enabled": true,
+"face": 1,
+"kind": "dock",
+"parent": 16,
+"yaw": 3
+},
+18: {
+"cell": Vector3i(0, 0, -6),
+"enabled": true,
+"face": 0,
+"kind": "spine",
+"parent": 16,
+"yaw": 0
+},
+19: {
+"cell": Vector3i(0, 0, -7),
+"enabled": true,
+"face": 0,
+"kind": "wheel",
+"parent": 18,
+"yaw": 0
+},
+20: {
+"cell": Vector3i(2, 0, -3),
+"enabled": true,
+"face": 3,
+"kind": "gantry",
+"parent": 12,
+"yaw": 3
+}
+},
+"project": {},
+"serial": 21,
+"version": 1
+},
+"trade": {
+"completed": {
+"draw": 3,
+"drift": 1,
+"float": 3,
+"spindle": 5
+},
+"jobs": {},
+"version": 1
+},
+"trips": 2,
+"turns": 4,
+"version": 1,
+"voyage": {
+"anchor": 20,
+"auto": false,
+"departed": false,
+"installed": 2433.2999999988824,
+"job": {},
+"launch": 0.0,
+"sections": 5,
+"source": "cairn",
+"target": "mars",
+"tickets": [],
+"version": 1,
+"yard": 0
+},
+"watch": {
+"contacts": {},
+"cursor": 0,
+"journal": [],
+"last": 0,
+"limits": {
+"factory": 60,
+"power": 20,
+"rail": 60,
+"town": 300
+},
+"muted": {},
+"quiet": 0.0
+},
+"where": "moon"
+}
+metadata/rack = {
+"apex_glass": 2,
+"hollow_fibre": 1,
+"mineral_fines": 9
+}

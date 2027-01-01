@@ -57,7 +57,7 @@ static func _numbers(b,r:Rect2,data:Dictionary,selected:String)->void:
 		D.fit(b,at+Vector2.RIGHT*(side+15.),Watch.LABEL[key],24,width*.44-side-24.,D.INK,b.strong)
 		var ready:bool=item.installed==item.required
 		var count:="%d / %d"%[item.installed,item.required]
-		var local:="∞" if b.w.unlimited else str(item.ready)
+		var local:="∞" if b.w.port.free_load() else str(item.ready)
 		b.copy(at+Vector2.RIGHT*(width*columns[0]),count,27,D.GREEN if ready else D.INK,D.TITLE,1.)
 		b.copy(at+Vector2.RIGHT*(width*columns[1]),local,27,D.INK,D.TITLE,1.)
 		b.copy(at+Vector2.RIGHT*(width*columns[2]),str(item.missing) if item.missing else "—",27,D.RED if item.missing else D.NOTE,D.TITLE,1.)

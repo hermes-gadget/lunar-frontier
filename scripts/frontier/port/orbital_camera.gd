@@ -4,15 +4,21 @@ extends "res://scripts/world/rendezvous.gd"
 const Coatings:=preload("res://scripts/frontier/industry/coatings.gd")
 const Hood:=preload("res://scripts/frontier/port/observation_hood.gd")
 const Contract:=preload("res://scripts/frontier/port/contract_ship.gd")
-var _hood:=Hood.new()
+const Odyssey:=preload("res://scripts/frontier/orbit/odyssey.gd")
+const Hull:=preload("res://scripts/frontier/orbit/hull.gd")
 var tracking:=false
 var number:=0
+var _yard:Odyssey
+var _ticket:=0
+var _departure:=false
+var _hood:=Hood.new()
 var _painted:=false
 var _seconds:=0.
 var _side:=1.
 var _work:Dictionary[SpotLight3D,float]={}
 
-func _lamp(parent:Node3D,p:Vector3,aim:Vector3,tone:Color,radius:float,angle:float,power:float)->void:
+func _lamp(parent:Node3D,p:Vector3,aim:Vector3,tone:Color,
+		radius:float,angle:float,power:float)->void:
 	var beam:=SpotLight3D.new()
 	beam.transform=Transform3D(Basis.looking_at(aim-p),p)
 	beam.light_color=tone
@@ -40,7 +46,10 @@ func finish_preparing(game:Node,wait:bool)->bool:
 	if ready_for_flight:return true
 	if not super.finish_preparing(game,wait):return false
 	number=game.number
-	if number>3:Contract.paint(halcyon,link)
+	_ticket=game.ticket
+	_departure=game.legacy_departure()
+	if _ticket:_fit_yard(game.w.orbit,game.quality)
+	elif number>3:Contract.paint(halcyon,link)
 	_painted=true
 	_finish_hulls(game.quality)
 	_side=1. if _day.x>=0. else -1.
@@ -74,16 +83,51 @@ func finish_preparing(game:Node,wait:bool)->bool:
 	cabin.light_specular=.27
 	return true
 
+# The receipt still belongs to the parent rendezvous. It owns both
+# flights' transforms, both sets of valves and the only coupler.
+func _fit_yard(o,q:int)->void:
+	_yard=Odyssey.new()
+	_yard.name="CairnBerth"
+	_yard.hide()
+	add_child(_yard)
+	_yard.position=Vector3.UP*Odyssey.Visit.SEAT-Odyssey.DATUM
+	_yard.ship=halcyon
+	_yard.make(q)
+	_yard.sample(5,_ticket-1,0.)
+	# Copy the actual support and nearby modules around the gantry pivot.
+	# Stationary hulls only, with no extra camera, collision or crew.
+	var station=o.station
+	var id:int=station.first("gantry")
+	if "anchor" in o.voyage and o.voyage.anchor in station.modules:id=o.voyage.anchor
+	if not id:
+		_yard.add_child(Hull.build("gantry",q,false))
+		return
+	var local:=Hull.P.location(station.modules[id]).affine_inverse()
+	for key:int in station.modules:
+		var m:Dictionary=station.modules[key]
+		var pose:=local*Hull.P.location(m)
+		if pose.origin.length_squared()>26.*26.:continue
+		var part:=Hull.build(m.kind,q,false)
+		_yard.add_child(part)
+		part.transform=pose
+		if m.kind=="wheel":part.rotation.z=station.life.phase
+		else:Hull.Architecture.animate(part,m.kind,o.age(),station.online(key))
+
+
 func sample(t:float)->void:
+	if number==3 and not _departure:t=minf(t,78.)
 	_seconds=t
+	if _yard:_yard.visible=t>=APPROACH
 	super.sample(t)
+	if _yard and _yard.visible:
+		_yard.gauge_levels(Vector2.ONE*(_ticket-1)+Vector2(oxygen,hydrogen)/24.)
 	var flood:=1.-smoothstep(55.7,56.4,t)+smoothstep(70.3,71.1,t)
 	for light:SpotLight3D in _work:
 		light.visible=t>=APPROACH and gap<13. and flood>0.
 		light.light_energy=_work[light]*flood*(1.-smoothstep(6.,13.,gap))
-	# Service flights end with the vehicles clear. Only the third order
-	# should announce a burn, even during the last second before the cut.
-	if t>=77.2 and number!=3:
+	# An active yard keeps Halcyon until explicit dispatch, even when
+	# this happens to be the third flight in the old surface log.
+	if t>=77.2 and not _departure:
 		leg="RELEASE"
 		display="Port clear    /    %.2f m"%gap
 
@@ -96,7 +140,8 @@ func _camera(shot:String,pose:Transform3D,angle:float,clip:=.05,framed:=false)->
 	if tracking and t>=APPROACH:
 		_track(t)
 		return
-	if number!=3 and shot=="drift":shot="free"
+	if not _departure and shot=="drift":shot="free"
+	if _yard and _yard_lens(shot,t):return
 	match shot:
 		"ascent":
 			# A pass from behind the lit flank. Leave the exhaust clear of
@@ -169,6 +214,29 @@ func _camera(shot:String,pose:Transform3D,angle:float,clip:=.05,framed:=false)->
 			# Use the authored lenses for the gauges and liquid manifold.
 			super._camera(shot,pose,angle,clip,framed)
 
+# Match the deployed span on the wide cuts. The ring, inspection and
+# counter shots still come from the real moving mounts of the parent.
+func _yard_lens(key:String,t:float)->bool:
+	match key:
+		"meet":
+			var u:=smoothstep(APPROACH,44.8,t)
+			var eye_at:=Vector3(_side*(101.-9.*u),29.-14.*u,-47.+20.*u)
+			_frame(key,eye_at,Vector3(0.,1.5-.28*gap,7.),42.,_side*(6.-5.*u))
+		"tanks":
+			# Starboard oxygen bank. A row of eight bars per load,
+			# with the copper coolant manifold above the rising marks.
+			var u:=smoothstep(60.4,63.96,t)
+			var datum:=_yard._motion.global_position
+			var eye_at:=datum+Vector3(21.4-1.2*u,4.3-.75*u,17.9+2.2*u)
+			_frame("stores",eye_at,datum+Vector3(9.5,.4,19.31),42.,3.-4.*u)
+		"free":
+			var u:=smoothstep(71.22,78.,t)
+			var eye_at:=Vector3(_side*(84.+14.*u),10.+10.*u,12.+13.*u)
+			_frame(key,eye_at,Vector3(0.,2.-.33*gap,7.),44.,_side*(4.-5.*u))
+		_:return false
+	return true
+
+
 func _track(t:float)->void:
 	# One continuous exterior shot for the manual orbital camera, including
 	# a full-size tracking pass after the director returns to the ground.
@@ -176,6 +244,9 @@ func _track(t:float)->void:
 	var departing:=smoothstep(RELEASE-3.,BURN+7.,t)
 	var bearing:=lerpf(-.61,1.09,smoothstep(APPROACH,HOME+6.,t))
 	var distance:=99.-approach*22.+departing*41.
-	var offset:=Vector3(_side*cos(bearing)*distance,39.-approach*31.+departing*28.,sin(bearing)*distance)
+	if _yard:distance+=12.
+	var offset:=Vector3(_side*cos(bearing)*distance,
+			39.-approach*31.+departing*28.,sin(bearing)*distance)
 	var target:=halcyon.position+Vector3(0.,approach*2.-.21*gap*(1.-departing),departing*10.)
+	if _yard:target.z+=6.
 	_frame("tracking",target+offset,target,46.)

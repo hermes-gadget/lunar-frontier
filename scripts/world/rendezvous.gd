@@ -69,18 +69,23 @@ func prepare(game:Node,launch:Vector3) -> void:
 	_sun.directional_shadow_blend_splits=true
 	_sun.directional_shadow_max_distance=220.
 	add_child(_sun)
-	_sky=ShaderMaterial.new()
-	_sky.shader=Lighting.SKY_SHADER
-	_sky.set_shader_parameter("earth_map",Lighting.EARTH_MAP)
-	_sky.set_shader_parameter("earth_vector",Lighting.HOME)
+	# Keep one radiance map for this world's repeat flights. Each pass
+	# rotates its own lens without allocating another incremental sky.
+	var weather:Lighting=game.valley.lighting
+	_env=weather.env.duplicate()
+	if not weather.rendezvous_sky:
+		_sky=ShaderMaterial.new()
+		_sky.shader=Lighting.SKY_SHADER
+		_sky.set_shader_parameter("earth_map",Lighting.EARTH_MAP)
+		_sky.set_shader_parameter("earth_vector",Lighting.HOME)
+		weather.rendezvous_sky=Sky.new()
+		weather.rendezvous_sky.sky_material=_sky
+		weather.rendezvous_sky.process_mode=Sky.PROCESS_MODE_INCREMENTAL
+		weather.rendezvous_sky.radiance_size=Sky.RADIANCE_SIZE_64
+	_env.sky=weather.rendezvous_sky
+	_sky=_env.sky.sky_material
 	_sky.set_shader_parameter("sun_vector",_day)
-	Lighting.copy_sky(game.valley.lighting.sky_surface,_sky)
-	var source:Environment=game.valley.lighting.env
-	_env=source.duplicate()
-	_env.sky=Sky.new()
-	_env.sky.sky_material=_sky
-	_env.sky.process_mode=Sky.PROCESS_MODE_INCREMENTAL
-	_env.sky.radiance_size=Sky.RADIANCE_SIZE_64
+	Lighting.copy_sky(weather.sky_surface,_sky)
 	var background:=WorldEnvironment.new()
 	background.environment=_env
 	add_child(background)

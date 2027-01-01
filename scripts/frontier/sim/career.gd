@@ -49,7 +49,7 @@ const FOCUS:=[
 	"Locate deep seams. Check Polar atlas → Caves for a nearby entrance or open Orders → Tools → Excavation to tunnel. Fit a gallery borer on the seam.",
 	"Make Oriole and the folded Cairn core. Deploy from the spaceport and run the first cargo service.",
 	"Extend Cairn, supply a rotating habitat and commission your orbital shipyard.",
-	"Supply two follow-up flights without cutting power or air to the crew. Confirm Mars departure.",
+	"Build Halcyon at the gantry. Deliver three tanker loads, sustain crew service and clear departure.",
 	"Keep building or take a supply contract."
 ]
 const TECH:={
@@ -399,12 +399,22 @@ func checks(w:Node)->Array:
 		7:
 			if w.get("orbit"):_checks.append_array(preload("res://scripts/frontier/orbit/programme.gd").list(w.orbit))
 			_line("Commission the spaceport",w.port.ready_site(),"Power services within %d m of pad"%int(w.port.RANGE),"flight/field")
-			_line("Load a flight set",w.port.loaded() or w.port.flights>0,"Deliver a tanker and both cryogens","flight/load")
-			_line("Qualify the tanker",w.port.flights>0,"Complete a trial docking","flight/trial")
+			# Halcyon must exist before it can receive the first tanker.
+			if not (w.get("orbit") and w.orbit.get("voyage")):
+				_line("Load a flight set",w.port.loaded() or w.port.flights>0,"Deliver a tanker and both cryogens","flight/load")
+				_line("Qualify the tanker",w.port.flights>0,"Complete a trial docking","flight/trial")
 		8:
-			_watch(w,"Sustain all three crew",300)
-			_line("Restore service automatically",w.port.flights>=2,"Enable automatic turnaround","flight/turn")
-			_line("Supply the Mars transfer",w.port.flights>=3,"Complete the third flight","flight/mars")
+			if w.get("orbit") and w.orbit.get("voyage"):
+				# The final check is actual departure. A paid docking on
+				# its own cannot finish the programme or start free play.
+				var stages:Array=w.orbit.voyage.checks()
+				for i in stages.size():
+					var stage:Dictionary=stages[i]
+					_line(stage.title,stage.done,stage.note,"voyage/"+str(i))
+			else:
+				_watch(w,"Sustain all three crew",300)
+				_line("Restore service automatically",w.port.flights>=2,"Enable automatic turnaround","flight/turn")
+				_line("Supply the Mars transfer",w.port.flights>=3,"Complete the third flight","flight/mars")
 		9:
 			var flights:=maxi(0,w.port.flights-3)
 			_line("Orbital contracts",flights>0,"Additional tankers delivered    /    %d"%flights,"orbital")

@@ -1,6 +1,6 @@
 extends RefCounted
-## Every scene starts from an independent copy of a checkpoint played
-## through the expedition controls. No player archives or inputs are used.
+## Each scene has a private colony. Ignition pairs the surface checkpoint
+## with a separate shipyard run. No player archives or inputs are used.
 const Manifest:=preload("res://scripts/frontier/sim/manifest.gd")
 const Flight:=preload("res://scripts/frontier/port/flight.gd")
 const CASES:={
@@ -32,6 +32,15 @@ func state(key:String,short_run:bool)->Dictionary:
 	duration=CASES[key][1]
 	var source:=load("res://scenes/profiling/%s.tres"%CASES[key][2]) as Resource
 	var save:Dictionary=source.get_meta("state",{}).duplicate(true) if source else {}
+	if id=="ignition" and save:
+		# Two legacy flights predate Halcyon. Keep their receipts and use
+		# the actual paid third load for the newly assembled ship.
+		var orbital:=load("res://scenes/profiling/halcyon.tres") as Resource
+		if not orbital or not orbital.has_meta("orbit") or not orbital.has_meta("rack"):
+			error="Missing Cairn benchmark data"
+			return {}
+		save.orbit=orbital.get_meta("orbit").duplicate(true)
+		save.port.orbital_store=orbital.get_meta("rack").duplicate()
 	if not Manifest.valid(save) or save.seed!=115810 or save.sandbox:
 		error="Missing or invalid South Pole benchmark data"
 		return {}

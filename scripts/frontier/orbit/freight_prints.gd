@@ -22,15 +22,17 @@ var _scale:float
 var _fine:bool
 
 
-static func draw(b,key:String,r:Rect2)->void:
+func mount(b:CanvasItem,r:Rect2)->void:
 	var side:=minf(r.size.x,r.size.y)
-	if side<=0. or key not in KEYS:return
+	_b=b
+	_scale=side*.01
+	_fine=side>=62.
+	_space=Transform2D(Vector2.RIGHT*_scale,Vector2.DOWN*_scale,r.get_center()-Vector2.ONE*side*.5)
+
+static func draw(b,key:String,r:Rect2)->void:
+	if not r.has_area() or key not in KEYS:return
 	var page:=new()
-	page._b=b
-	page._scale=side*.01
-	page._fine=side>=62.
-	page._space=Transform2D(Vector2.RIGHT*page._scale,Vector2.DOWN*page._scale,
-		r.get_center()-Vector2.ONE*side*.5)
+	page.mount(b,r)
 	match key:
 		"flight_ribs":page._ribs()
 		"wing_fold":page._blanket()
@@ -155,6 +157,15 @@ func _turn(x:float,y:float,r:float,z:float,q:float,c:Color)->void:
 			colours.append(c*Color(shade,shade,shade,1.))
 	_b.draw_polygon(_space*points,colours)
 
+
+# A steep taper can intersect its own ellipse at the shoulders.
+# Separate the band and end cap so each polygon remains convex.
+func _taper(x:float,y:float,r:float,z:float,q:float,c:Color)->void:
+	_oval(Vector2(x,z),q,q*.18,c.darkened(.35))
+	for i in 8:
+		var a:=i*.25-1.
+		var b:=a+.25
+		_fill(c.darkened(.4*absf(a+.3)),[Vector2(x+a*r,y),Vector2(x+b*r,y),Vector2(x+b*q,z),Vector2(x+a*q,z)])
 
 func _bell()->void:
 	for s:float in RAIL:

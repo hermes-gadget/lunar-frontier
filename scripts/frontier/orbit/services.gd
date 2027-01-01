@@ -90,13 +90,14 @@ func attach(r:Dictionary,mount:bool)->String:
 	var source:Dictionary=net.machines[r.pad]
 	if o.w.port.in_flight() or source.get("lashed",false) or assigned(r.pad,r.pad):return "Release the launch bay first"
 	if mount:
-		if o.w.port.manifests[r.pad].stock:return "Clear the Harrier before switching vehicles"
+		# Park Harrier in the integration hall. Its manifest stays with this pad.
 		if net.withdraw(r.pad,M.SHIP,1)!=1:return "Stage one Oriole in the pad hold"
 		o.w.port.manifests[r.pad].loading=false
 		o.w.port.manifests[r.pad].automatic=false
 	else:
 		if net.manual_space(r.pad,M.SHIP)<1 or net.deposit(r.pad,M.SHIP,1)!=1:return "Clear a bay slot for Oriole"
 	r.installed=mount
+	o.w.port._pose(r.pad)
 	o.redraw(r.pad)
 	return ""
 
@@ -180,7 +181,7 @@ func _tanks(r:Dictionary,amounts:Dictionary)->Dictionary:
 	return splits
 
 func inbound(except:=0)->Dictionary:
-	var due:={"stock":o.station.refunds(),"bulk":{}}
+	var due:={"stock":o.station.refunds(),"bulk":o.voyage.refunds(true) if o.get("voyage") else {}}
 	for r:Dictionary in fleet.values():
 		if r.pad==except or r.phase not in ["climb","approach"]:continue
 		M.add(due.stock,M.solids(r.load))
@@ -301,7 +302,9 @@ func quote(r:Dictionary)->Dictionary:
 		q.fuel=_charge(r,M.kg(net.items,q.load)+carry)
 		var units:=M.count(q.load)
 		if r.request=="":
-			if not units and not r.empty:
+			# A confirmed watch is a paid payload. Carry the residents even
+			# when the freight hold is empty. Keep both route limits.
+			if not units and not r.empty and carry==0.:
 				q.issue=EMPTY
 				if stock and (r.up.fill or stock.keys().any(func(k):return k in r.up.filter)):
 					q.issue="Orbital store full" if H.used(net.items,room)>=o.cells() or H.mass(net.items,room)>o.limit()-1. else "No eligible stacks fit"
@@ -391,14 +394,17 @@ func _admit(r:Dictionary)->String:
 		var after:Dictionary=o.dry().duplicate()
 		M.add(after,incoming)
 		M.add(after,o.station.refunds())
-		if not H.fits(o.w.net.items,after,o.cells(),o.limit()):return "Orbital racks full   ·   make space or recall"
-		if M.sum(o.bulk)+M.sum(r.load.bulk)>o.bulk_capacity():return "Orbital tanks full"
+		var fits:bool=o.rack_fits(after) if o.has_method("rack_fits") else H.fits(o.w.net.items,after,o.cells(),o.limit())
+		if not fits:return "Orbital racks full   ·   make space or recall"
+		var committed_bulk:=M.sum(o.voyage.refunds(true)) if o.get("voyage") else 0
+		if M.sum(o.bulk)+M.sum(r.load.bulk)+committed_bulk>o.bulk_capacity():return "Orbital tanks full"
 		# An invitation stays escrowed if the manifest cannot cross the
 		# receiving hatch. Recall and retry must never strand a group.
 		if r.ticket.get("watch",0):o.station.life.arrive(r.ticket.watch)
 		M.add(o.dry(),incoming)
 		M.add(o.bulk,r.load.bulk)
 		M.add(receipts,incoming)
+		if incoming and o.w.get("legacy"):o.w.legacy.delivered(incoming)
 		M.add(receipts,r.load.bulk)
 		if M.count(r.load):
 			deliveries+=1
@@ -432,7 +438,7 @@ func _back(r:Dictionary)->String:
 	var load:Dictionary=r.load
 	if not r.core and not r.recall:
 		var capacity:=_tank_space(r.pad,r.back.fluid) if r.back.fluid else 0
-		var available:Dictionary=o.dry()
+		var available:Dictionary=o.free_dry() if o.has_method("free_dry") else o.dry()
 		if r.back.fill and r.ticket.up:
 			available=available.duplicate()
 			for k in r.ticket.up:
@@ -480,7 +486,12 @@ func _unload(r:Dictionary)->String:
 	if r.phase!="apron":return "Waiting for touchdown"
 	var net=o.w.net
 	var hold:Dictionary=net.machines[r.stand]
-	if not o.w.works.power(r.pad) or not o.w.works.power(r.stand):return "Restore power to the pad and hold"
+	if not o.w.works.power(r.pad):
+		if o.w.port.has_method("_utility"):
+			var reason:String=o.w.port._utility(r.pad)
+			if reason:return reason
+		return "Restore power to pad %03d"%r.pad
+	if not o.w.works.power(r.stand):return "Restore power to hold %03d"%r.stand
 	if hold.get("lashed",false):return "Release the bay latches"
 	var next:Dictionary=hold.stock.duplicate()
 	M.add(next,net.incoming(r.stand))

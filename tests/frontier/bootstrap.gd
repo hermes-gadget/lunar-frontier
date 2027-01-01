@@ -73,6 +73,12 @@ func _initialize():
 		"actor":{"p":Vector3(7800,112,-200),"v":Vector3.ZERO,"yaw":0.0,"pitch":0.0},
 		"pilot":pilot.snapshot(),"geography":{},"hab":{},"industry":{},"construction":{},"freight":{},"port":{},"career":{"era":0}}
 	var retired:Dictionary=record.duplicate(true)
+	assert(Archive.Expansion.valid(record))
+	retired.industry.learned=[]
+	assert(not Archive.Expansion.valid(retired))
+	retired.industry.learned={"assay_ice":true}
+	assert(not Archive.Expansion.valid(retired))
+	retired=record.duplicate(true)
 	retired.schema=2
 	assert(not Archive.Expansion.valid(retired))
 	assert(archive.save("slot1",record,"Test","Order 1"),archive.error)

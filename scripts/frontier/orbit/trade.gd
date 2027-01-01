@@ -167,7 +167,7 @@ static func _missing(source: Dictionary, cost: Dictionary) -> Dictionary:
 
 func shortage(key: String) -> Dictionary:
 	var line: Dictionary = LINES[key]
-	var short := _missing(o.dry(),line.stock)
+	var short := _missing(o.free_dry() if o.has_method("free_dry") else o.dry(),line.stock)
 	M.add(short,_missing(o.bulk,line.bulk))
 	return short
 
@@ -178,7 +178,8 @@ func _room(stock: Dictionary, fluid: Dictionary) -> String:
 		var rack: Dictionary = o.dry().duplicate()
 		M.add(rack,due.stock)
 		M.add(rack,stock)
-		if not M.Holds.fits(o.w.net.items,rack,o.cells(),o.limit()):
+		var fits: bool = o.rack_fits(rack) if o.has_method("rack_fits") else M.Holds.fits(o.w.net.items,rack,o.cells(),o.limit())
+		if not fits:
 			return "Clear a cargo slot and check the mass limit. Inbound freight has priority."
 	if fluid and M.sum(o.bulk) + M.sum(due.bulk) + M.sum(fluid) > o.bulk_capacity():
 		return "Free space in the station tanks. Inbound liquids have priority."

@@ -77,21 +77,84 @@ func check_freight()->void:
 		await wait(6)
 		verify(b.page=="reference","Freight guide opens the field manual")
 
-func check_pad(era:int)->void:
+func _at(page:String,key:String,tab:=0,mode:="")->bool:
 	var b=w.book
-	if not await open_goal(era,"flight/trial" if era==7 else "flight/mars"):return
+	var actual:Array=[b.page,b.current().get("id",""),b.tab,b.context.get("mode","")]
+	return verify(b.visible and actual==[page,key,tab,mode],"Expected %s / %s / %d / %s, got %s"%[page,key,tab,mode,actual])
+
+func _back(page:String,key:String,tab:=0,mode:="")->bool:
+	await tap(KEY_ESCAPE)
+	return _at(page,key,tab,mode)
+
+func check_programme(era:int)->void:
+	var b=w.book
+	var gateway:=era==7
+	var key:="cairn/spine" if gateway else "voyage/0"
+	if not await open_goal(era,key):return
 	b.change_tab(1-b.tab)
 	await wait(6)
-	verify(b.tabs[b.tab]=="Flight","Flight tab reflects the required delivery")
+	if not _at("orders","orbit_work",1):return
+	verify(b.tabs[b.tab]=="Flight","Orbital work replaces surface shipments")
 	var words:=await read_goal("09-flight-"+str(era))
-	verify("No cargo due" not in words and b.current().verb!="","Flight tab offers an action")
-	verify(words.contains(w.port.flight_status().hold),"Missing facility visible in flight order")
+	verify("No cargo due" not in words and "Infrastructure qualification" not in words and b.current().verb!="","Flight tab offers the current programme")
+	verify(b.current().note in words,"Show "+b.current().note)
 	await tap(KEY_ENTER)
-	await wait(4)
-	if verify(b.page=="port" and b.context.get("checklist",false),"Enter reaches flight checks without a pad"):
-		verify(b.current().id=="plan_pad" and not w.port.in_flight(),"First hold, never a launch")
-		await tap(KEY_ESCAPE)
-		verify(b.page=="orders" and b.tab==1,"Back restores the flight tab")
+	if gateway:
+		if not _at("orbit","cairn/spine",0,"programme"):return
+		await tap(KEY_ENTER)
+		if not _at("orbit","plan/spine",0,"construction"):return
+		await tap(KEY_ENTER)
+		if not _at("orbit","supply",0,"resupply"):return
+		verify(b.context.design=="spine" and not b.current().details.offer,"Spine bill blocked until deployment")
+		if not await _back("orbit","plan/spine",0,"construction"):return
+		if not await _back("orbit","cairn/spine",0,"programme"):return
+	else:
+		if not _at("orbit","overview",0,"voyage"):return
+		await tap(KEY_DOWN)
+		if not _at("orbit","section/0",0,"voyage"):return
+		await tap(KEY_ENTER)
+		if not _at("orbit","supply",0,"resupply"):return
+		verify(b.context.section==0 and not b.current().details.offer,"Keel supply quote makes no commitment")
+		if not await _back("orbit","section/0",0,"voyage"):return
+	if not await _back("orders","orbit_work",1):return
+	b.change_tab(-1)
+	_at("orders",key)
+
+func check_residents()->void:
+	if not await open_goal(7,"cairn/watch"):return
+	if not await click("next/primary"):return
+	if not _at("orbit","projects",0,"utilities"):return
+	verify(w.book.current().name=="Deploy Cairn","Explain why a watch cannot be invited yet")
+	await tap(KEY_ENTER)
+	if not _at("orbit","plan/spine",0,"construction"):return
+	if not await _back("orbit","projects",0,"utilities"):return
+	await _back("orders","cairn/watch")
+
+func check_mars()->void:
+	var b=w.book
+	for n:int in [1,3,4]:
+		var goal:="voyage/"+str(n)
+		var row:="check/"+str(n)
+		if not await open_goal(8,goal):return
+		await tap(KEY_ENTER)
+		if not _at("orbit",row,1,"voyage"):return
+		await tap(KEY_ENTER)
+		if n==1:
+			if not _at("port","plan_pad"):return
+			verify(b.context.get("checklist",false) and not w.port.in_flight(),"Missing pad opens the actual launch check")
+			await tap(KEY_ENTER)
+			verify(b.page=="plan" and b.context.get("design")=="pad","Inspect the missing pad bill")
+			if not await _back("port","plan_pad"):return
+			if not await _back("orbit",row,1,"voyage"):return
+		elif n==3:
+			if not _at("orbit","projects",0,"utilities"):return
+			if not await _back("orbit",row,1,"voyage"):return
+		else:
+			if not _at("orbit","launch/station",2,"voyage"):return
+			verify(b.current().verb=="Checks" and b.current().readout=="Hold","Premature departure only offers checks")
+			await tap(KEY_ENTER)
+			if not _at("orbit","ready",1,"voyage"):return
+		if not await _back("orders",goal):return
 
 func check_promotion()->void:
 	var b=w.book
@@ -131,7 +194,12 @@ func exercise():
 	await check_build(6,"make/oxygen_liquid","cold",5)
 	await check_build(7,"flight/field","pad",6)
 	await check_freight()
-	for era in [7,8]:await check_pad(era)
+	var station:Dictionary=w.orbit.snapshot()
+	var port:Dictionary=w.port.snapshot()
+	for era in [7,8]:await check_programme(era)
+	await check_residents()
+	await check_mars()
+	verify(w.orbit.snapshot()==station and w.port.snapshot()==port,"No assembly, invitation, booking, cargo or launch from review")
 	verify(w.pilot.cargo==stock and not w.port.in_flight(),"Review spends nothing and leaves the ship grounded")
 	b.close()
 	finish()

@@ -12,6 +12,7 @@ var w
 var routes:=Service.new()
 var station:=preload("res://scripts/frontier/orbit/station.gd").new()
 var surface:=preload("res://scripts/frontier/orbit/watch.gd").new()
+var voyage:=preload("res://scripts/frontier/orbit/voyage.gd").new()
 var trade:=preload("res://scripts/frontier/orbit/trade.gd").new()
 var rig:=View.new()
 var room:=Cabin.new()
@@ -30,6 +31,7 @@ var trips:=0
 var runs:=0
 var escape:=0.
 var locker:={}
+var specimens:={}
 var _skip:=false
 var _advance:=0.
 var _clock:=0.
@@ -47,16 +49,19 @@ func setup(world:Node)->void:
 	routes.o=self
 	station.bind(self)
 	trade.o=self
+	voyage.o=self
 	w.net.shuttle_hold=routes.committed
 	w.port.freight.reserve=station.refunds
 	rig.o=self
 	room.o=self
 	add_child(intercom)
+	voyage.transfer=preload("res://scripts/frontier/orbit/transfer_mix.gd").new()
+	voyage.transfer.bind(self)
 
 func snapshot()->Dictionary:
 	return {"version":1,"where":where,"origin":origin,"epoch":epoch,"home":home,"runs":runs,
-		"ride":boarding_pad,"trips":trips,"escape":escape,"motion":room.snapshot(),"locker":locker.duplicate(),
-		"station":station.snapshot() if online() else {},"watch":surface.snapshot(),"trade":trade.snapshot(),
+		"ride":boarding_pad,"trips":trips,"escape":escape,"motion":room.snapshot(),"locker":locker.duplicate(),"specimens":specimens.duplicate(),
+		"station":station.snapshot() if online() else {},"watch":surface.snapshot(),"trade":trade.snapshot(),"voyage":voyage.snapshot(),
 		"bulk":bulk.duplicate(),"fleet":routes.fleet.duplicate(true),"serial":routes.serial,"log":routes.logbook.duplicate(true),
 		"last_window":routes._last_window,"fractions":routes.fractions,"turns":routes.turns,
 		"deliveries":routes.deliveries,"receipts":routes.receipts.duplicate()}
@@ -73,6 +78,7 @@ func restore(s:Dictionary)->void:
 	escape=s.escape
 	bulk=s.bulk.duplicate()
 	locker=s.locker.duplicate()
+	specimens=s.get("specimens",{}).duplicate()
 	routes.fleet=s.fleet.duplicate(true)
 	routes.serial=s.serial
 	routes.logbook=s.log.duplicate(true)
@@ -81,6 +87,7 @@ func restore(s:Dictionary)->void:
 	routes.turns=s.turns
 	routes.deliveries=s.deliveries
 	routes.receipts=s.receipts.duplicate()
+	voyage.restore(s.get("voyage",{}))
 	station.restore(s.get("station",{}))
 	surface.restore(s.get("watch",{}))
 	var valid:bool=trade.restore(s.get("trade",{}))
@@ -94,10 +101,30 @@ func restore(s:Dictionary)->void:
 
 func online()->bool:return origin>0
 func dry()->Dictionary:return w.port.freight.stock
-func cells()->int:return w.port.freight.CELLS+station.count("rack")*32
-func limit()->float:return w.port.freight.LIMIT+station.count("rack")*2400.
+# Harrier exchanges sealed cargo only at contact. Goods stay in their
+# original stores throughout the burn. Test every stow against the
+# current rack and the rack that will exist immediately after exchange.
+func free_dry()->Dictionary:
+	var collect:Dictionary=w.port._voyage.get("freight",{}).get("collect",{})
+	if not collect:return dry()
+	var stock:=dry().duplicate()
+	if not M.take(stock,collect):return {}
+	return stock
+
+func rack_fits(stock:Dictionary)->bool:
+	var items:Dictionary=w.net.items
+	if not M.Holds.fits(items,stock,cells(),limit()):return false
+	var load:Dictionary=w.port._voyage.get("freight",{})
+	if not load:return true
+	var settled:=stock.duplicate()
+	if not M.take(settled,load.collect):return false
+	M.add(settled,load.send)
+	return M.Holds.fits(items,settled,cells(),limit())
+
+func cells()->int:return w.port.freight.CELLS+(station.count("rack")+int(voyage.yard>0))*32
+func limit()->float:return w.port.freight.LIMIT+(station.count("rack")+int(voyage.yard>0))*2400.
 func docks()->int:return station.dock_count()
-func bulk_capacity()->int:return 384+station.count("rack")*96
+func bulk_capacity()->int:return 384+station.count("rack")*96+160*int(voyage.yard>=2)
 func away()->bool:return where!="moon"
 func flying()->bool:return where in ["up","back","escape"]
 func age()->float:return maxf(0.,w.elapsed-epoch) if online() else 0.
@@ -105,6 +132,7 @@ func waiting()->bool:return _watch!=0 or _advance>0.
 
 func docking_time()->float:
 	# The surface watch controls the capture arm from mission control.
+	if voyage.yard==2:return 4.
 	return 6. if w.districts.town.enabled(10) else 10.
 
 func commission(id:int)->void:
@@ -151,8 +179,9 @@ func stow(id:int)->String:
 	# instrument in a cargo slot that cannot take it.
 	if where=="orbit":return room.stow()
 	if not id in w.port.manifests or w.actor.position.distance_to(w.port.stations[id].pos)>38.:return "Approach the pad"
-	var stock:Dictionary=w.pilot.cargo
-	if not stock:return "Pack empty"
+	if not w.pilot.cargo:return "Pack empty"
+	var stock:Dictionary=M.stowable(w.net.items,w.pilot.cargo)
+	if not stock:return "Personal items stay in your pack   ·   "+w.goods(w.pilot.cargo)
 	var pending:={}
 	for k in stock:
 		if w.net.manual_space(id,k,pending)<stock[k]:return "No room in this hold for "+w.item(k)
@@ -161,6 +190,7 @@ func stow(id:int)->String:
 		var n:int=w.net.deposit(id,k,pending[k])
 		assert(n==pending[k])
 		w.pilot.take(k,n)
+	if w.pilot.cargo:return "Freight stowed   ·   Kept "+w.goods(w.pilot.cargo)
 	return "Pack unloaded to pad %03d"%id
 
 func wait_for(id:int)->String:
@@ -231,6 +261,9 @@ func evacuate()->String:
 	M.add(staged,w.pilot.cargo)
 	if not M.locker_ok(w.net.items,staged):return "Make space in the personal locker before leaving"
 	locker=staged
+	# Serial numbers follow the finds into the locker, including during a cold resume.
+	specimens.merge(w.ops.fragments)
+	w.ops.fragments.clear()
 	for key in w.pilot.cargo.keys():w.pilot.take(key,w.pilot.cargo[key])
 	_prepare()
 	_leave_station()
@@ -253,6 +286,7 @@ func arrive(id:int,up:bool)->void:
 	var capsule:=where=="escape"
 	rig.finish()
 	intercom.quiet()
+	voyage.transfer.stop()
 	w.audio.one("latch","Vehicles",-4.,.8)
 	where="orbit" if up else "moon"
 	advance_stop()
@@ -300,6 +334,10 @@ func advance_stop()->void:
 	_advance=0.
 
 func handle(event:InputEvent)->bool:
+	if voyage.film:
+		if w.controls.pressed(event,"use") or w.controls.pressed(event,"back"):voyage.finish()
+		elif w.controls.pressed(event,"camera"):voyage.film.cycle()
+		return true
 	if broadcast.film:
 		if w.controls.pressed(event,"use") or w.controls.pressed(event,"back"):broadcast.finish(w)
 		return true
@@ -323,8 +361,12 @@ func step(dt:float)->void:
 		if where=="orbit":room.breathe(dt)
 		station.tick(dt)
 		trade.step(dt)
+		voyage.step(dt)
 		surface.tick(self,dt)
-		if _advance and station.life.shortage():
+		if _advance and voyage.delay():
+			advance_stop()
+			station.signal_event("Assembly paused",voyage.delay())
+		elif _advance and station.life.shortage():
 			advance_stop()
 			station.signal_event("Watch interrupted",station.life.shortage())
 	if where=="escape":
@@ -357,6 +399,7 @@ func travel(dt:float)->void:
 		if w.free_look and not w.book.visible and not _advance:room.tick(dt)
 		else:room.tick(dt,false)
 	intercom.sample(self,dt)
+	voyage.transfer.yard()
 	w.channel.tick(dt,not w.book.visible and not flying())
 	w.career.refresh(w)
 	w.visor.queue_redraw()
@@ -375,9 +418,17 @@ func pickup(k:String,personal:bool,amount:int)->String:
 	var stock:Dictionary=locker if personal else dry()
 	if not stock.has(k):return "Already collected"
 	var count:=mini(stock[k],amount)
+	var serials:=[]
+	if personal and w.ops.is_rare(k):
+		for serial:String in specimens:
+			if specimens[serial]==k:serials.append(serial)
+		if serials.size()!=stock[k]:return "Check the specimen register"
 	var moved:int=w.pilot.retain(k,count)
 	if not moved:return "Clear some pack space"
 	M.take(stock,{k:moved})
+	for i in mini(moved,serials.size()):
+		w.ops.fragments[serials[i]]=k
+		specimens.erase(serials[i])
 	return "%d × %s in pack"%[moved,w.item(k)]
 
 func position_name()->String:

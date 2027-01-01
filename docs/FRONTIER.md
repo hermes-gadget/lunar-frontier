@@ -651,7 +651,7 @@ Use this service for a small batch of urgent parts. One flight carries up to eig
 
 Open **Programme → Objectives** to inspect the next job. Select a mine for kit costs, power draw, output rate and the survey action. A process opens the actual recipe, with a second action for the machine. Delivery orders open **Shipment**. An order opens its tools for review. You still confirm the batch, build, handover or launch yourself.
 
-Choose an era number along the bottom of the page to inspect unlocks. Use **Back** to return from a guide or tool. On a flight order, check the flight number and the selected pad. After the first docking, **Flight 02** must prove automatic service before the **Flight 03** Mars transfer can leave. **Service watch** follows the pad as it reloads.
+Choose an era number along the bottom of the page to inspect unlocks. Use **Back** to return from a guide or tool. For Gateway, open **Orbital programme** to inspect Cairn. Once you reach the Mars programme, **Review check** opens the selected requirement and **Shipyard** shows the section bills.
 
 After the Mars transfer, you can keep building, continue regular tanker flights or take surface contracts. Open **Programme → Surface contracts** for the next order. Track the full shipment, then use the same handover desk as before. Partial deliveries count. A completed contract clears its pin and opens another request.
 
@@ -663,8 +663,12 @@ After the Mars transfer, you can keep building, continue regular tanker flights 
 | Traverse party | 2 long-range EVA packs and 3 field service kits |
 | Winter quarters | 1 air circulation unit and 4 airlock overhaul kits |
 | Night freight | 1 Tern drive kit and 2 tracking array kits |
+| Isolation ward | 2 clinical cabinets and 2 laminar flow hoods |
+| Basement rocks | 2 rock spectrometers and 1 crawler hull |
+| Wide loads | 1 container chassis and 1 payload saddle |
+| Shadow laboratory | 1 orbital cold store and 1 station service spine |
 
-Six completed contracts unlock **Freight yard** in the cabin print menu. The customers then repeat. Long-range EVA packs are freight for the geologists. To fly yourself, research Orbital engineering.
+Six completed contracts unlock **Freight yard** in the cabin print menu. The customer list repeats after ten deliveries. Long-range EVA packs are freight for the geologists. To fly yourself, research Orbital engineering.
 
 Open **Programme → Shipment**. Each line shows how many units you carry and how many you have already sent. Choose **Pin handover** to find a desk. Within 13 m of Hearth or a depot, the page counts eligible local stock and previews the exact delivery. **Deliver here** spends only the outstanding quantity, using the pack first, then parked rovers and depots within 22 m of the desk. Partial deliveries count. Return to **Objectives** to check any remaining work.
 
@@ -724,9 +728,47 @@ The industrial test measures the grid while the chiller runs. Check qualificatio
 
 ### Fly from a permanent spaceport
 
-Each apron includes a 32-slot cargo hold with a 2,400 kg payload limit. Feed it from a miner, any dry output, a nearby rail platform or your pack. On the apron the cyan lock takes incoming cargo. The orange lock supplies an outgoing belt. Open **Spaceport → Launch cargo** to inspect the staged load, choose to keep it here, set return quantities or review orbital stock. The separate tanker and propellant stores still need ground service.
+Build a Harrier pad on level ground with a clear sky. Keep the integration hall, mission control, supply depot and separate cryogenic tanks within 110 m of the pad. The pad draws 20 kW even when idle. Inspect any of the three flight buildings in person and choose **Power and service** to open its breaker during shade. Restore all three before loading.
 
-Takeoff seals the current manifest. A successful docking exchanges the cargo exactly once. A return load must fit on the apron alongside anything left behind and inbound reservations. Orbital stores have room for 96 stacks and 7,200 kg. The flight log lists dry freight separately from the rocket supplies. A replay only shows the flight.
+Check the pad temperature and forecast on **Orders → Tools → Spaceport**. A thermal trip at 90 °C stops ground service. It resets automatically below 45 °C. Fit a powered radiator on the same grid if the sustained temperature is too high.
+
+#### Send the first shuttle
+
+Use **Spaceport → Shuttle service**. Build **Oriole** at a Spacecraft hall. Keep nested hull frames in the hall by filtering its output belt to the finished shuttle. Feed the shuttle into the pad’s cyan inlet. The orange outlet sends cargo away, so check its filter too. Choose **Fit Oriole** to free 1,320 kg in the pad hold.
+
+Change the hall’s output filter to the **Cairn orbital core**. Stage the 995 kg core in the hold selected under **Route**. Review **Launch Cairn** and schedule the flight. Allow **20 units each of liquid oxygen and liquid hydrogen** for deployment. Later shuttle trips draw 8–16 units of each at liftoff, including the return journey.
+
+For your first regular delivery, try the parts for a pressure spine. Load two nested hull frames, two insulated panels, two pressure liners and four aluminium wire. Set the outward order under **Route**, check the return order and **Start regular service**. Use **Stand by** to advance to the next event. Let a loaded trip deliver and return to complete the scheduled cargo objective. Stop the service and let the ship land before editing the route.
+
+- The pad and a linked cargo bay are separate holds. Load the one named on the flight desk. A shuttle has 32 bays and a 2,400 kg payload limit. A sealed box takes 16 bays.
+- For liquids and gases, select **Tank cell** on the outward or return order. One cell takes four bays and carries up to 80 units of a single fluid. Supply outward loads from powered tanks near the pad.
+- To collect goods without sending cargo, allow **Empty departure** with an outward minimum of zero. Check the return minimum too. A ship can wait at the collar for the rest of an order.
+
+Choose **Travel to Cairn** or **Ride next departure**. Stand on foot 6–38 m from the pad with at most 45 kg in your pack. At Cairn, open **Cabin routes** to find the assigned collar for the journey home. Stay there until boarding. The emergency capsule leaves your luggage in a personal locker.
+
+#### Extend Cairn
+
+Open **Cairn → Orbital programme**. Review designs from either end of the shuttle route. At the station, use **Aim crane** to choose an open attachment or work outside within 7.5 m of the socket. Interact on EVA to reel in the tether. Keep an open north face on a pressure spine and leave 42 m clear on each side for the habitat wheel.
+
+Start with a solar wing and a thermal wing. Check charge, heat rejection and the time to eclipse in **Power and life support**. The core stores 96 stacks, 7,200 kg of solids and 384 units of fluid. Each cargo rack adds 32 slots, 2,400 kg and 96 fluid units. Fit a second docking arm with a clear 96 m approach.
+
+In **Orbital industry**, float optical blanks from glass, mineral salts and argon. Draw hollow fibre with a blank, resin and helium. The workshop uses fibre to true a vacuum spindle. Keep two blanks for the wheel and two spindles for the gantry. To use a spindle on the Moon, request it on the return order and carry it to a compatible machine’s **Service** page.
+
+Fit quarters and a farm, then mount the wheel and bring it up to 1.92 rpm. Float to the hub centre to choose a spoke and ride out. To return, move to the centre of a spoke and ride back to the hub.
+
+Reserve **three meals and one life-support kit** for the Garden watch under **Power and life support → Crew**. Send a freight trip without a passenger. Include cargo or allow an empty ascent. Keep meals or fresh produce available, along with air, oxygen or water. Support the watch for 120 continuous seconds. Attach the assembly gantry to a spine with a clear 36 × 96 m work area. Use **Surface watch** to check lunar services while you are away.
+
+#### Build Halcyon
+
+Open **Mars programme → Shipyard**. Fit the keel, propulsion stages, storm shelter, crew quarters and life support in order. **Supply plan** compares the bill with delivered stock and incoming cargo. Review the outbound filter, stage the listed parts and dispatch once. Replan after each docking. Choose a lab or workshop part to open its orbital recipe.
+
+Send tank loads separately. The engines need 6 helium, the shelter needs 64 water, and life support needs 24 water and 40 air. Confirming **Set tank** replaces the outward order with one fluid and keeps your return settings. Check that the return order leaves the new supplies at Cairn.
+
+**Review build** shows what assembly will spend. Keep the gantry powered and the watch supplied. Refunding an unfinished section returns the materials and loses its assembly progress.
+
+#### Fuel the transfer ship
+
+Finish all five sections and return to the Moon. Use a second launch pad for Harrier or **Unberth Oriole** on the first. Leave 1,320 kg free for the parked shuttle. Check **Launch cargo** before takeoff so you keep any goods needed on the ground. The pad’s dry freight is separate from the tanker and its propellant.
 
 Select the pad in **Spaceport → Operations**, then open **Service watch**. The coloured tanks show what has actually loaded. **Local** counts powered stores within 110 m. **Short** excludes that stock. Pick a cargo row to inspect the feeder, see what is ahead of your order or find finished supplies elsewhere.
 
@@ -734,19 +776,23 @@ To wait for a handover, start ground service and choose **Start watch** on stabl
 
 Open **Spaceport → Launch Harrier → Check hold** to see every launch requirement. A fault selects its own row. Choose **Power and service** to inspect the breaker, or select a cargo line and **Find stock**. If the tanks are empty, **View recipes** lists ways to make that fluid. Back returns to your previous check. The pad still needs a separate launch command.
 
-Build a Harrier pad on level ground with a clear sky. Keep the integration hall, mission control, supply depot and separate cryogenic tanks within 110 m of the pad. The pad draws 20 kW even when idle. Inspect any of the three flight buildings in person and choose **Power and service** to open its breaker during shade. Restore all three before loading.
+Each of the three paid deliveries needs **one tanker, 24 liquid oxygen and 24 liquid hydrogen**. Put the tanker in the depot, supply the reservoirs and start **Ground service**. Even in unlimited sandbox, use local stock for the Mars deliveries. If prompted, choose **Remove free supplies** and load again.
 
-Check the pad temperature and forecast on **Orders → Tools → Spaceport**. A thermal trip at 90 °C stops ground service. It resets automatically below 45 °C. Fit a powered radiator on the same grid if the sustained temperature is too high.
-
-Move a tanker into the depot and supply 24 units each of liquid oxygen and hydrogen. Start **Ground service** and check the stock counters. After qualification enable **Automatic turnaround** for repeat service. Each launch needs your clearance. The final five-minute crew watch starts when all Gateway objectives are complete. Keep the three crew supplied until departure. The launch desk checks each posting, its rooms and live utilities again when you give clearance. The final flight takes 106 seconds. A short kit reserve gives a warning. Refill the indicated rack or keep freight delivering while you watch the flight.
+After the first delivery, enable **Automatic turnaround** for the second. Authorise each launch yourself. Before the third, sustain both the three lunar specialists and the resident watch at Cairn for five continuous minutes. Check the air, food, crew kits and power reserves at both ends.
 
 Two pads within reach of the same reservoirs can each load half a flight. Look for **Shared** on the stock rows. If you only have enough for one launch, select the other pad and pause **Ground service** before transfer begins. Parts and liquid already on board stay with that pad. Top up the reservoirs to finish a partial load.
 
-For a close view of the docking collar, choose **Director** on approach. The ground and control-room feeds keep an orbital link open while Harrier is out of sight. Watch both propellant counters. Flight 03 ends over your settlement. Later flights supply a new carrier.
+For a close view of the docking collar, choose **Director** on approach. The ground and control-room feeds keep an orbital link open while Harrier is out of sight. Watch both propellant counters.
 
-If a crew posting loses support during Flight 03, the docking still counts. Open **Orders → Crew watch**. Restore support and keep all three specialists supplied for five continuous minutes to enter free play. Your flight log keeps the delivery. You can leave the pad empty.
+If either watch loses support after a delivery, restore service and let its timer recover. The paid delivery stays on the record.
 
 During flight press **V** or **D-pad down** to switch between the director, ground camera, control room when available and orbit. A nearby control room gets a live instrument view even if its window faces away from the pad. The factory keeps working. Press **E** or your Use button to skip the remaining sequence. Choose a recorded delivery on the **Flight log** tab to watch again over the current settlement. Replays pause production and spend no cargo.
+
+### Authorise departure
+
+Open **Mars programme → Checks**. Finish station work and clear the shuttle approach. Under **Departure**, choose Cairn, mission control or the lunar settlement. Review the departure and select **Send to Mars**. This final command releases Halcyon. Your colony continues in free play.
+
+Return to **Shipyard** to expand the yard. Under **Continuing works**, develop Lantern Deep around a Hearth at least 8 m underground, run passenger and freight services on the Meridian Line or build the Long Night Array at a survey relay. Check **Exchange** for changing orbital orders.
 
 ### Service trials after departure
 
@@ -758,7 +804,7 @@ After Flight 03, open **Lunar spaceport → Service trials**. Each trial unlocks
 | Two towers | Deliver the next tanker from a different pad within 30 minutes. Load both pads before sending the first. | Second light |
 | Triple watch | Deliver three more tankers within four hours. Use one or several pads. | Formation |
 
-Each fully paid flight, starting with the Mars delivery, opens a new attempt on the colony clock. Shift advances count. A missed window has no penalty. Each new delivery starts another window, and your best result stays in the log. Loads using any unlimited materials interrupt the sequence. Replays leave your records untouched.
+Each fully paid flight from Flight 03 onwards opens a new attempt on the colony clock. Shift advances count. A missed window has no penalty. Each new delivery starts another window, and your best result stays in the log. Loads using any unlimited materials interrupt the sequence. Replays leave your records untouched.
 
 ## Default inputs
 
